@@ -23,6 +23,12 @@ const CHANNELS = [
   { id: "WHATSAPP", label: "WhatsApp", icon: "messageCircle" },
 ] as const;
 
+const CALL_DURATIONS = [
+  { id: "15m", label: "15 minutes", price: "$1" },
+  { id: "30m", label: "30 minutes", price: "$1" },
+  { id: "30m+", label: "More than 30 minutes", price: "$2" },
+] as const;
+
 function todayIso() {
   const d = new Date();
   const y = d.getFullYear();
@@ -57,10 +63,14 @@ export function ArtworkConsultation({
   const [preferredTime, setPreferredTime] = useState("14:00");
   const [timezone, setTimezone] = useState("UTC");
   const [channel, setChannel] = useState<"VIDEO" | "PHONE" | "WHATSAPP">("VIDEO");
+  const [duration, setDuration] = useState<(typeof CALL_DURATIONS)[number]["id"]>("30m");
   const [notes, setNotes] = useState("");
   const [bookingCall, setBookingCall] = useState(false);
   const [callBooked, setCallBooked] = useState(false);
   const [callError, setCallError] = useState("");
+
+  const selectedDuration =
+    CALL_DURATIONS.find((item) => item.id === duration) ?? CALL_DURATIONS[1];
 
   useEffect(() => {
     try {
@@ -125,7 +135,9 @@ export function ArtworkConsultation({
           preferredTime,
           timezone,
           channel,
-          notes,
+          notes: [`Duration: ${selectedDuration.label} (${selectedDuration.price})`, notes.trim()]
+            .filter(Boolean)
+            .join("\n"),
           productId,
           productTitle,
         }),
@@ -402,6 +414,24 @@ export function ArtworkConsultation({
             </div>
 
             <div className="cm-field cm-field--full">
+              <span className="cm-label">Call duration</span>
+              <div className="work-consult__channels">
+                {CALL_DURATIONS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`work-consult__channel${duration === item.id ? " is-active" : ""}`}
+                    onClick={() => setDuration(item.id)}
+                  >
+                    <span>
+                      {item.label} ({item.price})
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="cm-field cm-field--full">
               <label htmlFor="consult-call-notes" className="cm-label">
                 Discussion topics <span className="cm-optional">(Optional)</span>
               </label>
@@ -430,7 +460,9 @@ export function ArtworkConsultation({
                 disabled={bookingCall}
                 aria-busy={bookingCall}
               >
-                <span>{bookingCall ? "Scheduling…" : "Request Private Call"}</span>
+                <span>
+                  {bookingCall ? "Scheduling…" : `Request Private Call (${selectedDuration.price})`}
+                </span>
                 <Icon name="arrowRight" className="h-4 w-4" />
               </button>
             ) : (
