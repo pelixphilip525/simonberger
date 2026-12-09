@@ -80,10 +80,10 @@ export function HeroSlider({
     };
     document.addEventListener("visibilitychange", onVisibility);
 
-    // Dismiss the loader if buffering is slow — do NOT unmount the video
+    // Safety fallback only if the network stalls completely
     const readyFallback = window.setTimeout(() => {
       if (!cancelled) signalReady();
-    }, 2500);
+    }, 12000);
 
     // Keep nudging play while the element is still in a loading state
     const playNudge = window.setInterval(() => {
@@ -115,12 +115,14 @@ export function HeroSlider({
       id="studio-hero"
       className="relative z-[1] -mt-[var(--header-h)] mb-[var(--header-h)] h-[100svh] min-h-[560px] overflow-hidden bg-[#1a1a18] md:min-h-[640px]"
     >
-      <img
-        src={image.src}
-        alt={image.alt}
-        className="absolute inset-0 h-full w-full scale-[1.02] object-cover object-[42%_center] transition-[object-position] duration-300 min-[769px]:object-[72%_center] lg:object-center"
-        decoding="async"
-      />
+      {!showVideo && (
+        <img
+          src={image.src}
+          alt={image.alt}
+          className="absolute inset-0 h-full w-full scale-[1.02] object-cover object-[42%_center] transition-[object-position] duration-300 min-[769px]:object-[72%_center] lg:object-center"
+          decoding="async"
+        />
+      )}
 
       {showVideo && (
         <video
@@ -131,7 +133,6 @@ export function HeroSlider({
           loop
           playsInline
           preload="auto"
-          poster={image.src}
           aria-hidden
         >
           <source src={video} type="video/mp4" />

@@ -40,7 +40,7 @@ export function LoadingGateProvider({ children }: { children: React.ReactNode })
   // Safety: never block forever if video fails
   useEffect(() => {
     if (!home || heroReady) return;
-    const id = window.setTimeout(() => setHeroReady(true), 5000);
+    const id = window.setTimeout(() => setHeroReady(true), 12000);
     return () => window.clearTimeout(id);
   }, [home, heroReady, pathname]);
 
