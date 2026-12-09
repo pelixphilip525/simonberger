@@ -219,8 +219,10 @@ export function ProductCard({
                 <button
                   type="button"
                   role="menuitem"
-                  className={cn("artwork-card__menu-item", wished && "is-active")}
-                  tabIndex={menuOpen ? 0 : -1}
+                  className={cn("artwork-card__menu-item", wished && "is-active", !ui.user && "cursor-not-allowed opacity-45")}
+                  disabled={!ui.user}
+                  title={!ui.user ? "Sign in to save artworks" : undefined}
+                  tabIndex={menuOpen && ui.user ? 0 : -1}
                   onClick={() => ui.toggleWish(product.id).catch(() => undefined)}
                 >
                   <Icon name="heart" className={cn("artwork-card__menu-icon", wished && "fill-current")} />
@@ -229,9 +231,10 @@ export function ProductCard({
                 <button
                   type="button"
                   role="menuitem"
-                  className="artwork-card__menu-item"
-                  disabled={pending || sold}
-                  tabIndex={menuOpen ? 0 : -1}
+                  className={cn("artwork-card__menu-item", (!ui.user || pending || sold) && "cursor-not-allowed opacity-45")}
+                  disabled={!ui.user || pending || sold}
+                  title={!ui.user ? "Sign in to add to basket" : undefined}
+                  tabIndex={menuOpen && ui.user ? 0 : -1}
                   onClick={add}
                 >
                   <Icon name="bag" className="artwork-card__menu-icon" />

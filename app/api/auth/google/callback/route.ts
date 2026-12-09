@@ -125,7 +125,7 @@ export async function GET(request: Request) {
 
     const next = saved.next && saved.next.startsWith("/") && !saved.next.startsWith("//")
       ? saved.next
-      : "/account";
+      : "/";
     return NextResponse.redirect(new URL(next, base));
   } catch (error) {
     console.error("Google OAuth callback error:", error);

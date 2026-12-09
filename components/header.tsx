@@ -95,10 +95,10 @@ export function Header({ brand }: { brand: BrandSettings }) {
     - 375–499: Search + Bag + hamburger
     - <375: hamburger only
   */
-  const showSearch = (w >= 375 && w < DESKTOP_MIN) || w >= 880;
-  const showAccount = (w >= 500 && w < DESKTOP_MIN) || w >= 1024;
-  const showWishlist = (w >= 500 && w < DESKTOP_MIN) || w >= 960;
-  const showBag = w >= 375;
+  const showSearch = Boolean(user) && ((w >= 375 && w < DESKTOP_MIN) || w >= 880);
+  const showAccount = true;
+  const showWishlist = Boolean(user) && ((w >= 500 && w < DESKTOP_MIN) || w >= 960);
+  const showBag = Boolean(user) && w >= 375;
   const showMenu = w < DESKTOP_MIN;
 
   const overlay = home && !solid && !menu;

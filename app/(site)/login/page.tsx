@@ -13,7 +13,7 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
-  const { next = "/account", error } = await searchParams;
+  const { next = "/", error } = await searchParams;
   const oauthError = error ? OAUTH_ERRORS[error] : null;
 
   return (

@@ -6,7 +6,7 @@ import { api, type PublicUser } from "@/lib/client";
 import { useUi } from "@/components/providers";
 import { Button, Field } from "@/components/ui";
 
-export function AuthForms({ mode, next = "/account" }: { mode: "login" | "register" | "forgot"; next?: string }) {
+export function AuthForms({ mode, next = "/" }: { mode: "login" | "register" | "forgot"; next?: string }) {
   const ui = useUi();
   const router = useRouter();
   const [error, setError] = useState("");
@@ -30,7 +30,9 @@ export function AuthForms({ mode, next = "/account" }: { mode: "login" | "regist
       } else if (mode === "register") {
         const data = await api<{ user: PublicUser; message: string }>("/api/auth/register", { method: "POST", body: JSON.stringify(body) });
         ui.setUser(data.user);
-        setInfo(data.message);
+        ui.close();
+        ui.setNotice(data.message || "Account created.", "normal");
+        router.push(next);
         router.refresh();
       } else {
         const data = await api<{ message: string }>("/api/auth/forgot", { method: "POST", body: JSON.stringify(body) });

@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 const STATE_COOKIE = "sb_oauth_state";
 
 function safeNext(value: string | null) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/account";
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
   return value;
 }
 
