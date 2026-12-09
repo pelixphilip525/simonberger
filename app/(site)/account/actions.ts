@@ -5,9 +5,7 @@ import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { hashPassword, hashToken, requireUser } from "@/lib/auth";
-import { sendMail, siteUrl } from "@/lib/email";
-import { rateLimit } from "@/lib/rate-limit";
+import { hashPassword, requireUser } from "@/lib/auth";
 import { cleanText } from "@/lib/utils";
 
 export async function saveAddress(formData: FormData) {
@@ -67,36 +65,6 @@ export async function updateProfile(formData: FormData): Promise<{ ok: boolean; 
   revalidatePath("/account");
   revalidatePath("/account/profile");
   return { ok: true };
-}
-
-export async function resendVerificationEmail(): Promise<{ ok: boolean; message: string }> {
-  const session = await requireUser();
-  if (session.emailVerified) {
-    return { ok: true, message: "Your email address is already verified." };
-  }
-  if (!rateLimit(`verify:${session.id}`, 3, 15 * 60 * 1000).ok) {
-    return { ok: false, message: "Please wait a few minutes before requesting another verification email." };
-  }
-  const token = randomBytes(24).toString("hex");
-  await prisma.authToken.create({
-    data: {
-      userId: session.id,
-      purpose: "VERIFY",
-      tokenHash: hashToken(token),
-      expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
-    },
-  });
-  try {
-    await sendMail({
-      to: session.email,
-      subject: "Confirm your email",
-      text: `Confirm your account:\n${siteUrl()}/verify-email?token=${token}\n\nThis link expires in 24 hours.`,
-    });
-  } catch (error) {
-    console.error("Failed to send verification email:", error);
-    return { ok: false, message: "Could not send verification email. Please check SMTP settings and try again." };
-  }
-  return { ok: true, message: "Verification email sent. Please check your inbox." };
 }
 
 const AVATAR_MIME_EXT: Record<string, string> = {

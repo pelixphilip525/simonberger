@@ -15,6 +15,7 @@ export async function POST(request: Request) {
   const password = String(body?.password || "");
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || !(await verifyPassword(password, user.passwordHash))) return jsonError("Email or password is incorrect.", 401);
+
   const guest = await readGuestKey();
   await createSession(user.id, user.role);
   if (guest) await mergeGuestCart(user.id, guest).catch(() => undefined);
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
       name: user.name,
       role: user.role,
       phone: user.phone,
-      emailVerified: Boolean(user.emailVerifiedAt),
+      emailVerified: true,
     },
   });
 }

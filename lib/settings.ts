@@ -115,8 +115,8 @@ export async function getSettings(): Promise<Settings> {
     };
     cachedSettings = { value, expiresAt: Date.now() + SETTINGS_TTL_MS };
     return value;
-  } catch (error) {
-    console.error("Failed to load SiteSetting from database, using fallback:", error);
+  } catch {
+    console.warn("SiteSetting query timed out; using cached/default settings.");
     return cachedSettings?.value ?? defaultSettings;
   }
 }

@@ -3,7 +3,6 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { formatUsd, formatWhen, statusLabel } from "@/lib/utils";
 import { Icon } from "@/components/icons";
-import { EmailVerificationNotice } from "@/components/email-verification-notice";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Account" };
@@ -41,8 +40,6 @@ export default async function AccountPage() {
           Manage your artwork acquisitions, commissions and personal details in one place.
         </p>
       </header>
-
-      {!session.emailVerified && <EmailVerificationNotice />}
 
       <section className="account-summary" aria-label="Account summary">
         <Link href="/account/orders" className="account-stat">

@@ -47,15 +47,19 @@ export function AuthForms({
         router.push(next);
         router.refresh();
       } else if (mode === "register") {
-        const data = await api<{ user: PublicUser; message: string }>("/api/auth/register", {
+        const data = await api<{ user?: PublicUser; requiresVerification?: boolean; message: string }>("/api/auth/register", {
           method: "POST",
           body: JSON.stringify(body),
         });
-        ui.setUser(data.user);
-        ui.close();
-        ui.setNotice(data.message || "Account created.", "normal");
-        router.push(next);
-        router.refresh();
+        if (data.requiresVerification) {
+          setInfo(data.message);
+        } else if (data.user) {
+          ui.setUser(data.user);
+          ui.close();
+          ui.setNotice(data.message || "Account created.", "normal");
+          router.push(next);
+          router.refresh();
+        }
       } else {
         const data = await api<{ message: string }>("/api/auth/forgot", {
           method: "POST",
