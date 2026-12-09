@@ -84,18 +84,41 @@ function merge<T>(base: T, value: unknown): T {
   return { ...(base as object), ...(value as object) } as T;
 }
 
+let cachedSettings: { value: Settings; expiresAt: number } | null = null;
+const SETTINGS_TTL_MS = 60_000;
+
+async function fetchSettingsRows() {
+  try {
+    return await prisma.siteSetting.findMany();
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    return await prisma.siteSetting.findMany();
+  }
+}
+
 export async function getSettings(): Promise<Settings> {
-  const rows = await prisma.siteSetting.findMany();
-  const map = new Map(rows.map((row) => [row.key, row.value]));
-  return {
-    brand: merge(defaultSettings.brand, map.get("brand")),
-    contact: merge(defaultSettings.contact, map.get("contact")),
-    social: merge(defaultSettings.social, map.get("social")),
-    homepage: merge(defaultSettings.homepage, map.get("homepage")),
-    about: merge(defaultSettings.about, map.get("about")),
-    policies: merge(defaultSettings.policies, map.get("policies")),
-    commissions: merge(defaultSettings.commissions, map.get("commissions")),
-  };
+  if (cachedSettings && cachedSettings.expiresAt > Date.now()) {
+    return cachedSettings.value;
+  }
+
+  try {
+    const rows = await fetchSettingsRows();
+    const map = new Map(rows.map((row) => [row.key, row.value]));
+    const value: Settings = {
+      brand: merge(defaultSettings.brand, map.get("brand")),
+      contact: merge(defaultSettings.contact, map.get("contact")),
+      social: merge(defaultSettings.social, map.get("social")),
+      homepage: merge(defaultSettings.homepage, map.get("homepage")),
+      about: merge(defaultSettings.about, map.get("about")),
+      policies: merge(defaultSettings.policies, map.get("policies")),
+      commissions: merge(defaultSettings.commissions, map.get("commissions")),
+    };
+    cachedSettings = { value, expiresAt: Date.now() + SETTINGS_TTL_MS };
+    return value;
+  } catch (error) {
+    console.error("Failed to load SiteSetting from database, using fallback:", error);
+    return cachedSettings?.value ?? defaultSettings;
+  }
 }
 
 export async function saveSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
@@ -104,4 +127,5 @@ export async function saveSetting<K extends keyof Settings>(key: K, value: Setti
     create: { key, value },
     update: { value },
   });
+  cachedSettings = null;
 }
