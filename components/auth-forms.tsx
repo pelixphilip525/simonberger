@@ -44,6 +44,7 @@ export function AuthForms({
         });
         ui.setUser(data.user);
         ui.close();
+        ui.setNotice("Signed in successfully.", "normal");
         router.push(next);
         router.refresh();
       } else if (mode === "register") {
@@ -53,6 +54,7 @@ export function AuthForms({
         });
         if (data.requiresVerification) {
           setInfo(data.message);
+          ui.setNotice(data.message, "normal");
         } else if (data.user) {
           ui.setUser(data.user);
           ui.close();
@@ -66,9 +68,12 @@ export function AuthForms({
           body: JSON.stringify(body),
         });
         setInfo(data.message);
+        ui.setNotice(data.message || "Password reset instructions sent.", "normal");
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not continue.");
+      const msg = reason instanceof Error ? reason.message : "Could not continue.";
+      setError(msg);
+      ui.setNotice(msg, "error");
     } finally {
       setLoading(false);
     }

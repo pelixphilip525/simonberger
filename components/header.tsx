@@ -27,7 +27,8 @@ const DESKTOP_MIN = 769;
 
 export function Header({ brand }: { brand: BrandSettings }) {
   const pathname = usePathname();
-  const { user, cartCount, open } = useUi();
+  const { user, cartCount, wishes, open } = useUi();
+  const wishCount = wishes.length;
   const { width: w } = useResponsive();
   const [menu, setMenu] = useState(false);
   const [solid, setSolid] = useState(false);
@@ -242,18 +243,31 @@ export function Header({ brand }: { brand: BrandSettings }) {
                 pathname === "/wishlist" && "text-teal after:absolute after:bottom-1 after:left-1/2 after:h-[2px] after:w-5 after:-translate-x-1/2 after:bg-teal",
                 !showWishlist && "is-collapsed",
               )}
-              aria-label="Wishlist"
+              aria-label={wishCount > 0 ? `Wishlist, ${wishCount} items` : "Wishlist"}
               aria-current={pathname === "/wishlist" ? "page" : undefined}
               tabIndex={showWishlist ? undefined : -1}
               aria-hidden={!showWishlist}
             >
               <Glyph name="heart" />
+              {wishCount > 0 && (
+                <span className="pointer-events-none absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-teal px-1 text-[10px] font-medium leading-none text-white">
+                  {wishCount}
+                </span>
+              )}
             </Link>
 
-            <Link href="/cart" className={cn("header-icon relative grid place-items-center", hoverIcon, !showBag && "is-collapsed")} aria-label={`Cart, ${cartCount} items`} tabIndex={showBag ? undefined : -1} aria-hidden={!showBag}>
+            <Link
+              href="/cart"
+              className={cn("header-icon relative grid place-items-center", hoverIcon, !showBag && "is-collapsed")}
+              aria-label={cartCount > 0 ? `Cart, ${cartCount} items` : "Cart"}
+              tabIndex={showBag ? undefined : -1}
+              aria-hidden={!showBag}
+            >
               <Glyph name="bag" />
               {cartCount > 0 && (
-                <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center bg-teal px-0.5 text-[10px] text-white">{cartCount}</span>
+                <span className="pointer-events-none absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-teal px-1 text-[10px] font-medium leading-none text-white">
+                  {cartCount}
+                </span>
               )}
             </Link>
 

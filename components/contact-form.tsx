@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/client";
 import { Icon } from "@/components/icons";
+import { useUi } from "@/components/providers";
 import type { ContactSettings } from "@/lib/settings";
 
 const INQUIRY_OPTIONS = [
@@ -55,6 +56,7 @@ export function ContactForm({
   productTitle?: string;
   contact?: ContactSettings;
 }) {
+  const ui = useUi();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [topic, setTopic] = useState(initialTopic);
@@ -65,6 +67,7 @@ export function ContactForm({
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!ui.requireAuth("send a message")) return;
     if (loading) return;
     setLoading(true);
     setError("");
@@ -87,8 +90,11 @@ export function ContactForm({
         }),
       });
       setDone(true);
+      ui.setNotice("Message sent to the studio.", "normal");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Your message could not be sent. Please try again.");
+      const msg = reason instanceof Error ? reason.message : "Your message could not be sent. Please try again.";
+      setError(msg);
+      ui.setNotice(msg, "error");
     } finally {
       setLoading(false);
     }
@@ -271,19 +277,30 @@ export function ContactForm({
                 </p>
               )}
 
-              <button type="submit" className="contact-submit" disabled={loading} aria-busy={loading}>
-                {loading ? (
-                  <>
-                    <span className="contact-spinner" aria-hidden />
-                    <span>Sending Message...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Send Message</span>
-                    <Icon name="send" className="contact-submit__icon" />
-                  </>
-                )}
-              </button>
+              {ui.user ? (
+                <button type="submit" className="contact-submit" disabled={loading} aria-busy={loading}>
+                  {loading ? (
+                    <>
+                      <span className="contact-spinner" aria-hidden />
+                      <span>Sending Message...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Send Message</span>
+                      <Icon name="send" className="contact-submit__icon" />
+                    </>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="contact-submit"
+                  onClick={() => ui.open({ name: "register" })}
+                >
+                  <span>Login</span>
+                  <Icon name="arrow" className="contact-submit__icon" />
+                </button>
+              )}
 
               <p className="contact-privacy">
                 <span className="contact-privacy__icon" aria-hidden>

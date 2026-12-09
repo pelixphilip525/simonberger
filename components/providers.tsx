@@ -42,6 +42,7 @@ type UiValue = {
   wished: (id: string) => boolean;
   toggleWish: (id: string) => Promise<void>;
   addToCart: (productId: string) => Promise<void>;
+  requireAuth: (actionLabel?: string) => boolean;
   notice: string | null;
   setNotice: (value: string | null, tone?: NoticeTone) => void;
 };
@@ -146,6 +147,16 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
   }, [initialUser, refreshCart]);
 
   const value = useMemo<UiValue>(() => {
+    const requireAuth = (actionLabel?: string) => {
+      if (user) return true;
+      setNotice(
+        `Please sign in or create an account to ${actionLabel || "continue"}.`,
+        "warning",
+      );
+      setModal({ name: "login" });
+      return false;
+    };
+
     return {
       user,
       setUser,
@@ -157,25 +168,26 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
       wishes,
       notice,
       setNotice,
+      requireAuth,
       wished: (id) => wishes.includes(id),
       toggleWish: async (id) => {
-        const next = wishes.includes(id) ? wishes.filter((item) => item !== id) : [...wishes, id];
+        if (!requireAuth("save favorites")) return;
+        const removing = wishes.includes(id);
+        const next = removing ? wishes.filter((item) => item !== id) : [...wishes, id];
         setWishes(next);
-        if (user) {
-          const data = await api<{ ids: string[] }>("/api/wishlist", { method: "POST", body: JSON.stringify({ productId: id }) });
-          setWishes(data.ids);
-        } else {
-          window.localStorage.setItem(WISH_KEY, JSON.stringify(next));
-        }
+        const data = await api<{ ids: string[] }>("/api/wishlist", { method: "POST", body: JSON.stringify({ productId: id }) });
+        setWishes(data.ids);
+        setNotice(removing ? "Removed from favorites." : "Added to favorites.", "normal");
       },
       addToCart: async (productId) => {
+        if (!requireAuth("add items to your basket")) return;
         await api("/api/cart", { method: "POST", body: JSON.stringify({ productId, quantity: 1 }) });
         await refreshCart();
-        setNotice("Added to cart.");
+        setNotice("Added to basket.", "normal");
         router.refresh();
       },
     };
-  }, [user, modal, cartCount, refreshCart, wishes, notice, router]);
+  }, [user, modal, cartCount, refreshCart, wishes, notice, setNotice, router]);
 
   return (
     <UiContext.Provider value={value}>

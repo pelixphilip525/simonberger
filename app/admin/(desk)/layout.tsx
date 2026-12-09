@@ -14,6 +14,7 @@ const links = [
   ["/admin/wallets", "Wallets"],
   ["/admin/customers", "Customers"],
   ["/admin/messages", "Messages"],
+  ["/admin/calls", "Call schedules"],
   ["/admin/options", "Commission options"],
   ["/admin/shipping", "Shipping"],
   ["/admin/content", "Content"],

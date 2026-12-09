@@ -28,12 +28,12 @@ export async function GET() {
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return jsonError("The request was rejected.", 403);
   const body = await request.json().catch(() => null);
-  const { session, guestKey } = await identity();
-  if (!guestKey && !session) return jsonError("Cart could not be opened.");
+  const session = await getSession();
+  if (!session) return jsonError("Please sign in or create an account to add items to your basket.", 401);
   try {
     await addToCart({
-      userId: session?.id || null,
-      guestKey: guestKey || session?.id || "",
+      userId: session.id,
+      guestKey: session.id,
       productId: String(body?.productId || ""),
       quantity: Number(body?.quantity || 1),
     });

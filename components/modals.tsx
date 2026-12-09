@@ -50,16 +50,21 @@ export function Modals() {
         />
       )}
       {modal.name === "remove" && (
-        <Dialog open title="Remove from cart" onClose={ui.close}>
-          <p className="text-sm text-stone">Remove {modal.title} from your cart?</p>
+        <Dialog open title="Remove from basket" onClose={ui.close}>
+          <p className="text-sm text-stone">Remove {modal.title} from your basket?</p>
           <div className="mt-5 flex gap-3">
             <Button
               variant="danger"
               onClick={async () => {
-                await api(`/api/cart/${modal.itemId}`, { method: "DELETE" });
-                ui.close();
-                await ui.refreshCart();
-                router.refresh();
+                try {
+                  await api(`/api/cart/${modal.itemId}`, { method: "DELETE" });
+                  ui.close();
+                  await ui.refreshCart();
+                  ui.setNotice("Removed from basket.", "normal");
+                  router.refresh();
+                } catch (reason) {
+                  ui.setNotice(reason instanceof Error ? reason.message : "Could not remove item.", "error");
+                }
               }}
             >
               Remove
@@ -77,9 +82,14 @@ export function Modals() {
             <Button
               variant="danger"
               onClick={async () => {
-                await api(`/api/orders/${modal.reference}/cancel`, { method: "POST" });
-                ui.close();
-                router.refresh();
+                try {
+                  await api(`/api/orders/${modal.reference}/cancel`, { method: "POST" });
+                  ui.close();
+                  ui.setNotice("Order cancelled.", "normal");
+                  router.refresh();
+                } catch (reason) {
+                  ui.setNotice(reason instanceof Error ? reason.message : "Could not cancel order.", "error");
+                }
               }}
             >
               Cancel order
@@ -162,9 +172,12 @@ function AcquireDialog({ productId, title }: { productId: string; title: string 
         body: JSON.stringify({ productId, ...Object.fromEntries(form.entries()) }),
       });
       ui.close();
+      ui.setNotice("Acquisition request sent.", "normal");
       router.push(`/checkout/confirmation/${data.reference}`);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not send the request.");
+      const msg = reason instanceof Error ? reason.message : "Could not send the request.";
+      setError(msg);
+      ui.setNotice(msg, "error");
       setLoading(false);
     }
   }
@@ -193,9 +206,15 @@ function AcquireDialog({ productId, title }: { productId: string; title: string 
           <textarea className="field min-h-28" name="note" />
         </Field>
         {error && <p className="text-sm text-red-800">{error}</p>}
-        <Button type="submit" loading={loading}>
-          Send request
-        </Button>
+        {ui.user ? (
+          <Button type="submit" loading={loading}>
+            Send request
+          </Button>
+        ) : (
+          <Button type="button" onClick={() => ui.open({ name: "register" })}>
+            Login
+          </Button>
+        )}
       </form>
     </Dialog>
   );

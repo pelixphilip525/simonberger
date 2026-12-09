@@ -1,21 +1,26 @@
 "use client";
 
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
+import { useUi } from "@/components/providers";
+import { removeAvatar, uploadAvatar } from "@/app/(site)/account/actions";
 
 const NAV_ITEMS = [
   { href: "/account", label: "Overview", icon: "dashboard", exact: true },
-  { href: "/account/orders", label: "Orders", icon: "bag", exact: false },
-  { href: "/account/commissions", label: "Commissions", icon: "filePen", exact: false },
-  { href: "/account/addresses", label: "Addresses", icon: "pin", exact: false },
   { href: "/account/profile", label: "Profile", icon: "user", exact: false },
+  { href: "/account/addresses", label: "Addresses", icon: "pin", exact: false },
+  { href: "/account/calls", label: "Calls", icon: "phone", exact: false },
   { href: "/wishlist", label: "Wishlist", icon: "heart", exact: false },
+  { href: "/account/commissions", label: "Commissions", icon: "filePen", exact: false },
+  { href: "/account/orders", label: "Orders", icon: "bag", exact: false },
 ] as const;
 
 const PAGE_LABELS: Record<string, string> = {
   "/account/orders": "Orders",
   "/account/commissions": "Commissions",
+  "/account/calls": "Calls",
   "/account/addresses": "Addresses",
   "/account/profile": "Profile",
 };
@@ -41,8 +46,55 @@ export function AccountShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() || "/account";
+  const router = useRouter();
+  const ui = useUi();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [currentAvatar, setCurrentAvatar] = useState<string | null>(avatarUrl ?? null);
+  const [uploading, setUploading] = useState(false);
   const subLabel = PAGE_LABELS[pathname];
   const initials = getInitials(name);
+
+  async function onAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || uploading) return;
+    setUploading(true);
+    const data = new FormData();
+    data.set("avatar", file);
+    try {
+      const result = await uploadAvatar(data);
+      if (result.ok && result.avatarUrl) {
+        setCurrentAvatar(result.avatarUrl);
+        ui.setNotice("Profile photo updated.", "normal");
+        router.refresh();
+      } else {
+        ui.setNotice(result.error || "Could not upload profile photo.", "error");
+      }
+    } catch {
+      ui.setNotice("Could not upload profile photo. Please try again.", "error");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function onRemoveAvatar() {
+    if (!currentAvatar || uploading) return;
+    setUploading(true);
+    try {
+      const result = await removeAvatar();
+      if (result.ok) {
+        setCurrentAvatar(null);
+        ui.setNotice("Profile photo removed.", "normal");
+        router.refresh();
+      } else {
+        ui.setNotice(result.error || "Could not remove profile photo.", "error");
+      }
+    } catch {
+      ui.setNotice("Could not remove profile photo. Please try again.", "error");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   return (
     <div className="account-page page-shell">
@@ -85,11 +137,44 @@ export function AccountShell({
       <div className="account-layout">
         <aside className="account-sidebar" aria-label="Account navigation">
           <div className="account-identity">
-            <div className="account-avatar" aria-hidden={!avatarUrl}>
-              {avatarUrl ? (
-                <img src={avatarUrl} alt={`${name} profile photo`} className="account-avatar__img" />
-              ) : (
-                initials
+            <div className="account-avatar-wrap">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={onAvatarChange}
+                disabled={uploading}
+              />
+              <button
+                type="button"
+                className="account-avatar account-avatar--interactive"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                aria-busy={uploading}
+                aria-label="Change profile photo"
+                title="Click to change profile photo"
+              >
+                {currentAvatar ? (
+                  <img src={currentAvatar} alt={`${name} profile photo`} className="account-avatar__img" />
+                ) : (
+                  initials
+                )}
+                <span className="account-avatar__overlay" aria-hidden>
+                  <Icon name="image" className="h-4 w-4" />
+                </span>
+              </button>
+              {currentAvatar && (
+                <button
+                  type="button"
+                  className="account-avatar__remove"
+                  onClick={onRemoveAvatar}
+                  disabled={uploading}
+                  aria-label="Remove profile photo"
+                  title="Remove profile photo"
+                >
+                  <Icon name="close" className="h-3 w-3" />
+                </button>
               )}
             </div>
             <div className="account-identity__copy">

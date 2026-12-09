@@ -1,23 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { useUi } from "@/components/providers";
-import { removeAvatar, updateProfile, uploadAvatar } from "@/app/(site)/account/actions";
-
-function getInitials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "C";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
+import { updateProfile } from "@/app/(site)/account/actions";
 
 export function AccountProfileForms({
   initialName,
   email,
   initialPhone,
-  initialAvatarUrl,
 }: {
   initialName: string;
   email: string;
@@ -26,10 +18,6 @@ export function AccountProfileForms({
 }) {
   const ui = useUi();
   const router = useRouter();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatarUrl ?? null);
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const [avatarError, setAvatarError] = useState("");
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState(initialPhone);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -39,50 +27,6 @@ export function AccountProfileForms({
   const [showPassword, setShowPassword] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState("");
-
-  async function onAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || uploadingAvatar) return;
-    setUploadingAvatar(true);
-    setAvatarError("");
-    const data = new FormData();
-    data.set("avatar", file);
-    try {
-      const result = await uploadAvatar(data);
-      if (result.ok && result.avatarUrl) {
-        setAvatarUrl(result.avatarUrl);
-        ui.setNotice("Profile photo updated.", "normal");
-        router.refresh();
-      } else {
-        setAvatarError(result.error || "Could not upload profile photo.");
-      }
-    } catch {
-      setAvatarError("Could not upload profile photo. Please try again.");
-    } finally {
-      setUploadingAvatar(false);
-    }
-  }
-
-  async function onRemoveAvatar() {
-    if (!avatarUrl || uploadingAvatar) return;
-    setUploadingAvatar(true);
-    setAvatarError("");
-    try {
-      const result = await removeAvatar();
-      if (result.ok) {
-        setAvatarUrl(null);
-        ui.setNotice("Profile photo removed.", "normal");
-        router.refresh();
-      } else {
-        setAvatarError(result.error || "Could not remove profile photo.");
-      }
-    } catch {
-      setAvatarError("Could not remove profile photo. Please try again.");
-    } finally {
-      setUploadingAvatar(false);
-    }
-  }
 
   async function onProfileSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -130,62 +74,6 @@ export function AccountProfileForms({
 
   return (
     <div className="account-profile-stack">
-      <section className="account-card" aria-labelledby="profile-avatar-heading">
-        <div className="account-card__head">
-          <div>
-            <h2 id="profile-avatar-heading" className="account-card__title">
-              Profile Photo
-            </h2>
-            <p className="account-card__subtitle">Upload a personal portrait (JPEG, PNG, or WebP, up to 4 MB).</p>
-          </div>
-        </div>
-
-        <div className="account-avatar-picker">
-          <div className="account-avatar account-avatar--lg">
-            {avatarUrl ? (
-              <img src={avatarUrl} alt={`${name} profile photo`} className="account-avatar__img" />
-            ) : (
-              getInitials(name)
-            )}
-          </div>
-          <div className="account-avatar-picker__actions">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="sr-only"
-              onChange={onAvatarChange}
-              disabled={uploadingAvatar}
-            />
-            <button
-              type="button"
-              className="account-btn account-btn--primary"
-              disabled={uploadingAvatar}
-              aria-busy={uploadingAvatar}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              {uploadingAvatar ? "Uploading…" : avatarUrl ? "Change Photo" : "Upload Photo"}
-            </button>
-            {avatarUrl && (
-              <button
-                type="button"
-                className="account-btn account-btn--ghost"
-                disabled={uploadingAvatar}
-                onClick={onRemoveAvatar}
-              >
-                Remove
-              </button>
-            )}
-          </div>
-        </div>
-
-        {avatarError && (
-          <p className="account-error" role="alert">
-            {avatarError}
-          </p>
-        )}
-      </section>
-
       <section className="account-card" aria-labelledby="profile-personal-heading">
         <div className="account-card__head">
           <div>

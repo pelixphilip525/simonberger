@@ -9,6 +9,7 @@ export async function POST(request: Request) {
   if (!rateLimit(`acquire:${clientIp(request.headers)}`, 10, 60 * 60 * 1000).ok) return jsonError("Too many requests.", 429);
   const body = await request.json().catch(() => ({}));
   const session = await getSession();
+  if (!session) return jsonError("Please sign in or create an account to request an acquisition.", 401);
   try {
     const order = await requestAcquisition({
       productId: String(body?.productId || ""),

@@ -8,6 +8,7 @@ import { Gallery } from "@/components/gallery";
 import { Icon } from "@/components/icons";
 import { ProductGrid } from "@/components/product-card";
 import { PurchaseActions } from "@/components/purchase-actions";
+import { ArtworkConsultation } from "@/components/artwork-consultation";
 import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
@@ -199,6 +200,8 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
           </aside>
         </div>
       </div>
+
+      <ArtworkConsultation productId={product.id} productTitle={product.title} />
 
       {related.length > 0 && (
         <section className="work-related" aria-labelledby="work-related-heading">

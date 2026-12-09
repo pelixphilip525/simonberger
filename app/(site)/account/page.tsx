@@ -9,7 +9,7 @@ export const metadata = { title: "Account" };
 
 export default async function AccountPage() {
   const session = await requireUser();
-  const [orders, commissions, orderCount, commissionCount, wishlistCount] = await Promise.all([
+  const [orders, commissions, orderCount, commissionCount, wishlistCount, scheduledCalls] = await Promise.all([
     prisma.order.findMany({
       where: { userId: session.id },
       orderBy: { createdAt: "desc" },
@@ -24,6 +24,26 @@ export default async function AccountPage() {
     prisma.order.count({ where: { userId: session.id } }),
     prisma.commission.count({ where: { userId: session.id } }),
     prisma.wishlistItem.count({ where: { userId: session.id } }),
+    prisma.$queryRaw<
+      {
+        id: string;
+        productTitle: string | null;
+        preferredDate: string;
+        preferredTime: string;
+        timezone: string;
+        channel: string;
+        status: string;
+        meetingLink: string | null;
+      }[]
+    >`
+      SELECT c."id", p."title" AS "productTitle", c."preferredDate", c."preferredTime",
+             c."timezone", c."channel", c."status", c."meetingLink"
+      FROM "CallSchedule" c
+      LEFT JOIN "Product" p ON p."id" = c."productId"
+      WHERE c."userId" = ${session.id}
+      ORDER BY c."preferredDate" ASC, c."preferredTime" ASC
+      LIMIT 5
+    `,
   ]);
 
   const firstName = session.name.trim().split(/\s+/)[0] || session.name;
@@ -46,24 +66,44 @@ export default async function AccountPage() {
           <span className="account-stat__icon" aria-hidden>
             <Icon name="bag" />
           </span>
-          <span className="account-stat__value">{orderCount}</span>
-          <span className="account-stat__label">Orders</span>
+          <span className="account-stat__body">
+            <span className="account-stat__value">{orderCount}</span>
+            <span className="account-stat__label">Orders</span>
+          </span>
+          <Icon name="chevronRight" className="account-stat__arrow" />
         </Link>
 
         <Link href="/account/commissions" className="account-stat">
           <span className="account-stat__icon" aria-hidden>
             <Icon name="filePen" />
           </span>
-          <span className="account-stat__value">{commissionCount}</span>
-          <span className="account-stat__label">Commissions</span>
+          <span className="account-stat__body">
+            <span className="account-stat__value">{commissionCount}</span>
+            <span className="account-stat__label">Commissions</span>
+          </span>
+          <Icon name="chevronRight" className="account-stat__arrow" />
+        </Link>
+
+        <Link href="/account/calls" className="account-stat">
+          <span className="account-stat__icon" aria-hidden>
+            <Icon name="phone" />
+          </span>
+          <span className="account-stat__body">
+            <span className="account-stat__value">{scheduledCalls.length}</span>
+            <span className="account-stat__label">Calls</span>
+          </span>
+          <Icon name="chevronRight" className="account-stat__arrow" />
         </Link>
 
         <Link href="/wishlist" className="account-stat">
           <span className="account-stat__icon" aria-hidden>
             <Icon name="heart" />
           </span>
-          <span className="account-stat__value">{wishlistCount}</span>
-          <span className="account-stat__label">Wishlist</span>
+          <span className="account-stat__body">
+            <span className="account-stat__value">{wishlistCount}</span>
+            <span className="account-stat__label">Wishlist</span>
+          </span>
+          <Icon name="chevronRight" className="account-stat__arrow" />
         </Link>
       </section>
 
@@ -174,6 +214,54 @@ export default async function AccountPage() {
           </ul>
         )}
       </section>
+
+      {scheduledCalls.length > 0 && (
+        <section className="account-card" aria-labelledby="scheduled-calls-heading">
+          <div className="account-card__head">
+            <h2 id="scheduled-calls-heading" className="account-card__title">
+              Scheduled Calls
+            </h2>
+            <Link href="/account/calls" className="account-card__link">
+              <span>View all calls</span>
+              <Icon name="chevronRight" className="account-card__link-icon" />
+            </Link>
+          </div>
+
+          <ul className="account-list">
+            {scheduledCalls.map((call) => (
+              <li key={call.id} className="account-list__row">
+                <div className="account-list__main">
+                  <p className="account-list__title">
+                    {call.productTitle ? `Consultation: ${call.productTitle}` : "Studio Consultation"}
+                  </p>
+                  <p className="account-list__meta">
+                    <span>{call.preferredDate}</span>
+                    <span>·</span>
+                    <span>
+                      {call.preferredTime} ({call.timezone})
+                    </span>
+                    <span>·</span>
+                    <span>{call.channel}</span>
+                  </p>
+                </div>
+                <div className="account-list__right">
+                  <span className="account-status">{statusLabel(call.status)}</span>
+                  {call.meetingLink && (
+                    <a
+                      href={call.meetingLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="account-row-link"
+                    >
+                      Join Call →
+                    </a>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

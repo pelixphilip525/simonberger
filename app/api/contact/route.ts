@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 import { sendMail } from "@/lib/email";
 import { getSettings } from "@/lib/settings";
 import { rateLimit } from "@/lib/rate-limit";
@@ -7,6 +8,8 @@ import { cleanText, clientIp, jsonError, sameOrigin } from "@/lib/utils";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return jsonError("The request was rejected.", 403);
+  const session = await getSession();
+  if (!session) return jsonError("Please sign in or create an account to send a message.", 401);
   if (!rateLimit(`contact:${clientIp(request.headers)}`, 8, 60 * 60 * 1000).ok) return jsonError("Too many messages.", 429);
   const body = await request.json().catch(() => ({}));
   if (body?.company) return NextResponse.json({ ok: true });

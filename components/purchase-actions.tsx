@@ -15,6 +15,7 @@ export function PurchaseActions({ product }: { product: Card }) {
   const sold = product.availability === "SOLD";
 
   async function add(buyNow = false) {
+    if (!ui.requireAuth(buyNow ? "proceed to checkout" : "add items to your basket")) return;
     setLoading(true);
     try {
       await ui.addToCart(product.id);
@@ -46,7 +47,10 @@ export function PurchaseActions({ product }: { product: Card }) {
           <button
             type="button"
             className="work-actions__primary"
-            onClick={() => ui.open({ name: "acquire", productId: product.id, title: product.title })}
+            onClick={() => {
+              if (!ui.requireAuth("request an acquisition")) return;
+              ui.open({ name: "acquire", productId: product.id, title: product.title });
+            }}
           >
             <Icon name="chat" className="work-actions__icon" />
             <span>Request to Acquire</span>
