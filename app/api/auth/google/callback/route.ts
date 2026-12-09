@@ -5,7 +5,6 @@ import { prisma } from "@/lib/db";
 import { createSession, hashPassword, readGuestKey } from "@/lib/auth";
 import { mergeGuestCart } from "@/lib/checkout";
 import { audit } from "@/lib/audit";
-import { siteUrl } from "@/lib/email";
 import { cleanText, clientIp } from "@/lib/utils";
 
 const STATE_COOKIE = "sb_oauth_state";
@@ -22,7 +21,7 @@ export async function GET(request: Request) {
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   const errorParam = url.searchParams.get("error");
-  const base = siteUrl();
+  const base = url.origin;
 
   const jar = await cookies();
   const rawState = jar.get(STATE_COOKIE)?.value;

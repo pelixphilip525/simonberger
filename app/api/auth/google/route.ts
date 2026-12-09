@@ -1,7 +1,6 @@
 import { randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { siteUrl } from "@/lib/email";
 
 const STATE_COOKIE = "sb_oauth_state";
 
@@ -12,12 +11,13 @@ function safeNext(value: string | null) {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  const origin = url.origin;
   const next = safeNext(url.searchParams.get("next"));
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
 
   if (!clientId || !clientSecret) {
-    return NextResponse.redirect(new URL("/login?error=google_not_configured", siteUrl()));
+    return NextResponse.redirect(new URL("/login?error=google_not_configured", origin));
   }
 
   const state = randomBytes(24).toString("hex");
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     maxAge: 60 * 10,
   });
 
-  const redirectUri = `${siteUrl()}/api/auth/google/callback`;
+  const redirectUri = `${origin}/api/auth/google/callback`;
   const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   authUrl.searchParams.set("client_id", clientId);
   authUrl.searchParams.set("redirect_uri", redirectUri);
