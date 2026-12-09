@@ -1,0 +1,120 @@
+import Link from "next/link";
+import { prisma } from "@/lib/db";
+import { getSession, readGuestKey } from "@/lib/auth";
+import { getSettings } from "@/lib/settings";
+import { toDraft } from "@/lib/commissions";
+import { mediaUrl } from "@/lib/files";
+import { Icon } from "@/components/icons";
+import { CommissionWizard } from "@/components/commission-wizard";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Your Portrait in Glass — Bespoke Commission" };
+
+export default async function NewCommissionPage() {
+  const session = await getSession();
+  const guest = await readGuestKey();
+  const settings = await getSettings();
+
+  const [existing, options, addresses, portraitWork, sculptureWork] = await Promise.all([
+    prisma.commission.findFirst({
+      where: {
+        status: "DRAFT",
+        ...(session ? { userId: session.id } : guest ? { guestKey: guest } : { id: "__none__" }),
+      },
+      include: { uploads: { orderBy: { createdAt: "asc" } } },
+      orderBy: { updatedAt: "desc" },
+    }),
+    prisma.commissionOption.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
+    session
+      ? prisma.address.findMany({ where: { userId: session.id }, orderBy: { createdAt: "desc" } })
+      : Promise.resolve([]),
+    prisma.product.findFirst({
+      where: { published: true, category: { slug: "portraits" } },
+      include: { images: { orderBy: { sortOrder: "asc" }, take: 1 } },
+      orderBy: { sortOrder: "asc" },
+    }),
+    prisma.product.findFirst({
+      where: { published: true, category: { slug: "sculptures" } },
+      include: { images: { orderBy: { sortOrder: "asc" }, take: 1 } },
+      orderBy: { sortOrder: "asc" },
+    }),
+  ]);
+
+  const artworkImages: Record<string, string> = {
+    "framed portrait": portraitWork?.images[0]?.storageKey
+      ? mediaUrl(portraitWork.images[0].storageKey)
+      : "/images/commissions/inspiration.jpg",
+    "glass sculpture": sculptureWork?.images[0]?.storageKey
+      ? mediaUrl(sculptureWork.images[0].storageKey)
+      : "/images/commissions/composition.jpg",
+    "glass panel": "/images/commissions/proposal.jpg",
+    "installation or special project": "/images/commissions/realization.jpg",
+  };
+
+  const userPrefill = session
+    ? { name: session.name, email: session.email, phone: session.phone || "" }
+    : null;
+
+  const savedAddresses = addresses.map((addr) => ({
+    id: addr.id,
+    fullName: addr.fullName,
+    phone: addr.phone || "",
+    line1: addr.line1,
+    line2: addr.line2 || "",
+    city: addr.city,
+    region: addr.region || "",
+    postal: addr.postal || "",
+    country: addr.country,
+  }));
+
+  return (
+    <div className="cm-page page-shell">
+      <nav className="cm-breadcrumb" aria-label="Breadcrumb">
+        <ol className="cm-breadcrumb__list">
+          <li>
+            <Link href="/" className="cm-breadcrumb__link">
+              Home
+            </Link>
+          </li>
+          <li className="cm-breadcrumb__sep" aria-hidden>
+            <Icon name="chevronRight" />
+          </li>
+          <li>
+            <Link href="/commissions" className="cm-breadcrumb__link">
+              Commissions
+            </Link>
+          </li>
+          <li className="cm-breadcrumb__sep" aria-hidden>
+            <Icon name="chevronRight" />
+          </li>
+          <li>
+            <span className="cm-breadcrumb__current" aria-current="page">
+              New Commission
+            </span>
+          </li>
+        </ol>
+      </nav>
+
+      <header className="cm-hero">
+        <p className="cm-hero__kicker">
+          <span>Bespoke Commissions</span>
+          <span className="cm-hero__rule" aria-hidden />
+        </p>
+        <h1 className="cm-hero__title">Your Portrait in Glass</h1>
+        <p className="cm-hero__lede">A personal vision, transformed into a singular work of art.</p>
+        <p className="cm-hero__desc">
+          Create your commission brief at your own pace. You can save your progress and return to it while it remains a draft.
+        </p>
+      </header>
+
+      <CommissionWizard
+        initial={existing ? toDraft(existing) : null}
+        options={options}
+        chargeRateCard={settings.commissions.chargeRateCard}
+        userPrefill={userPrefill}
+        savedAddresses={savedAddresses}
+        artworkImages={artworkImages}
+      />
+    </div>
+  );
+}

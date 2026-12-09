@@ -1,0 +1,64 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { prisma } from "@/lib/db";
+import { cardInclude, toCard } from "@/lib/catalog";
+import { buildWorksOrder, buildWorksWhere, oneParam } from "@/lib/works-query";
+import { ProductGrid } from "@/components/product-card";
+import { PageHero } from "@/components/ui";
+import { WorksToolbar } from "@/components/works-toolbar";
+
+export const dynamic = "force-dynamic";
+
+export const metadata = { title: "Works" };
+
+const defaultIntro =
+  "Original glass portraits, sculptures, and panels from the studio archive. A price appears only when the studio has published one.";
+
+export default async function WorksPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
+  const page = Math.max(1, Number(oneParam(params.page) || 1));
+  const where = buildWorksWhere(params);
+  const orderBy = buildWorksOrder(oneParam(params.sort));
+  const [total, rows, categories] = await Promise.all([
+    prisma.product.count({ where }),
+    prisma.product.findMany({ where, include: cardInclude, orderBy, skip: (page - 1) * 12, take: 12 }),
+    prisma.category.findMany({ orderBy: { sortOrder: "asc" } }),
+  ]);
+  const pages = Math.max(1, Math.ceil(total / 12));
+  const categorySlug = oneParam(params.category);
+  const activeCategory = categories.find((item) => item.slug === categorySlug);
+  const title = activeCategory?.name || "Works";
+  const text = activeCategory?.description || defaultIntro;
+
+  return (
+    <div className="works-page mx-auto max-w-page px-page-x">
+      <PageHero kicker="Collection" title={title} text={text} />
+      <Suspense fallback={<div className="works-filter works-filter--loading" aria-hidden />}>
+        <WorksToolbar categories={categories} resultCount={total} />
+      </Suspense>
+      <ProductGrid products={rows.map(toCard)} />
+      {pages > 1 && (
+        <nav className="works-pagination" aria-label="Pagination">
+          {Array.from({ length: pages }, (_, index) => {
+            const query = new URLSearchParams();
+            for (const [key, value] of Object.entries(params)) {
+              if (typeof value === "string" && key !== "page") query.set(key, value);
+            }
+            query.set("page", String(index + 1));
+            const current = page === index + 1;
+            return (
+              <Link
+                key={index}
+                href={`/works?${query}`}
+                className={current ? "works-pagination__btn is-active" : "works-pagination__btn"}
+                aria-current={current ? "page" : undefined}
+              >
+                {index + 1}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+    </div>
+  );
+}

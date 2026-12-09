@@ -1,0 +1,54 @@
+import { getSession } from "@/lib/auth";
+import { getSettings } from "@/lib/settings";
+import { Providers } from "@/components/providers";
+import { Header } from "@/components/header";
+import { Footer } from "@/components/footer";
+import { Modals } from "@/components/modals";
+import { LoadingGateProvider } from "@/components/loading-gate";
+import { ResponsiveProvider } from "@/components/responsive-provider";
+import type { Metadata } from "next";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings();
+  const title = `${settings.brand.name} ${settings.brand.studio}`;
+  return {
+    title: { default: title, template: `%s · ${settings.brand.name}` },
+    description: settings.homepage.heroText.replace(/\s+/g, " "),
+    openGraph: {
+      title,
+      description: settings.homepage.heroText.replace(/\s+/g, " "),
+      images: [{ url: "/media/archive/WORKS/Jupiter_web.jpg", alt: "Jupiter, a glass portrait" }],
+    },
+  };
+}
+
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const [session, settings] = await Promise.all([getSession(), getSettings()]);
+  const user = session
+    ? {
+        id: session.id,
+        email: session.email,
+        name: session.name,
+        role: session.role,
+        phone: session.phone,
+        emailVerified: session.emailVerified,
+      }
+    : null;
+  return (
+    <Providers user={user}>
+      <link rel="preload" href="/videos/hero.mp4" as="video" type="video/mp4" />
+      <ResponsiveProvider>
+        <LoadingGateProvider>
+          <Header brand={settings.brand} />
+          <main id="content" className="overflow-x-clip">
+            {children}
+          </main>
+          <Footer brand={settings.brand} contact={settings.contact} social={settings.social} blurb={settings.homepage.footerText} />
+          <Modals />
+        </LoadingGateProvider>
+      </ResponsiveProvider>
+    </Providers>
+  );
+}

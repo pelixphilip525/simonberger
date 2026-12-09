@@ -1,0 +1,1179 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { api } from "@/lib/client";
+import { Icon } from "@/components/icons";
+import { useUi } from "@/components/providers";
+import { PaymentPanel } from "@/components/payment-panel";
+import { countries } from "@/lib/countries";
+import { formatUsd } from "@/lib/utils";
+
+export type Option = {
+  id: string;
+  groupKey: string;
+  groupLabel: string;
+  label: string;
+  description: string;
+  priceCents: number | null;
+};
+
+type Upload = { id: string; originalName: string; mime: string; size: number };
+
+type Draft = {
+  id: string;
+  reference: string;
+  description: string;
+  instructions: string;
+  configuration: Record<string, string>;
+  contact: Record<string, string>;
+  uploads: Upload[];
+  payableCents: number | null;
+  status: string;
+};
+
+type UserPrefill = { name: string; email: string; phone: string } | null;
+
+type SavedAddress = {
+  id: string;
+  fullName: string;
+  phone: string;
+  line1: string;
+  line2: string;
+  city: string;
+  region: string;
+  postal: string;
+  country: string;
+};
+
+const STEPS = [
+  { num: "01", title: "Your Idea", sub: "Inspiration and references" },
+  { num: "02", title: "Configuration", sub: "Define your artwork" },
+  { num: "03", title: "Review", sub: "Review your commission brief" },
+  { num: "04", title: "Your Details", sub: "Contact and delivery" },
+  { num: "05", title: "Payment", sub: "Payment information & submission" },
+  { num: "06", title: "Confirmation", sub: "Commission received" },
+] as const;
+
+const GROUP_ICONS: Record<string, string> = {
+  artworkType: "frame",
+  scale: "ruler",
+  orientation: "image",
+  glass: "layers",
+  frame: "frame",
+  presentation: "landmark",
+};
+
+function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.ceil(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function CommissionWizard({
+  initial,
+  options,
+  chargeRateCard,
+  userPrefill,
+  savedAddresses = [],
+  artworkImages = {},
+}: {
+  initial: Draft | null;
+  options: Option[];
+  chargeRateCard: boolean;
+  userPrefill?: UserPrefill;
+  savedAddresses?: SavedAddress[];
+  artworkImages?: Record<string, string>;
+}) {
+  const router = useRouter();
+  const ui = useUi();
+  const cardTopRef = useRef<HTMLDivElement>(null);
+
+  const [step, setStep] = useState(initial?.status === "DRAFT" || !initial ? 0 : 4);
+  const [maxReached, setMaxReached] = useState(initial?.status === "DRAFT" || !initial ? 0 : 4);
+  const [draft, setDraft] = useState<Draft | null>(initial);
+  const [description, setDescription] = useState(initial?.description || "");
+  const [instructions, setInstructions] = useState(initial?.instructions || "");
+  const [configuration, setConfiguration] = useState<Record<string, string>>(initial?.configuration || {});
+  const [contact, setContact] = useState<Record<string, string>>(() => ({
+    name: initial?.contact?.name || userPrefill?.name || "",
+    email: initial?.contact?.email || userPrefill?.email || "",
+    phone: initial?.contact?.phone || userPrefill?.phone || "",
+    country: initial?.contact?.country || "",
+    line1: initial?.contact?.line1 || "",
+    line2: initial?.contact?.line2 || "",
+    city: initial?.contact?.city || "",
+    region: initial?.contact?.region || "",
+    postal: initial?.contact?.postal || "",
+    notes: initial?.contact?.notes || "",
+  }));
+
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [draftStatus, setDraftStatus] = useState<"" | "saving" | "saved" | "error">("");
+  const [progress, setProgress] = useState("");
+  const [removingFileId, setRemovingFileId] = useState<string | null>(null);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, Option[]>();
+    for (const option of options) {
+      map.set(option.groupKey, [...(map.get(option.groupKey) || []), option]);
+    }
+    return [...map.entries()];
+  }, [options]);
+
+  const estimate = options
+    .filter((option) => Object.values(configuration).includes(option.id) && option.priceCents != null)
+    .reduce((sum, option) => sum + (option.priceCents || 0), 0);
+  const pricedSelections = options.filter((option) => Object.values(configuration).includes(option.id));
+  const allPriced = pricedSelections.length > 0 && pricedSelections.every((option) => option.priceCents != null);
+
+  function scrollToCard() {
+    cardTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function goToStep(target: number) {
+    if (target < 0 || target > 4) return;
+    if (target > maxReached) return;
+    setError("");
+    setStep(target);
+    scrollToCard();
+  }
+
+  async function save(extra?: Partial<Draft>) {
+    const payload = {
+      id: draft?.id,
+      description,
+      instructions,
+      configuration,
+      contact,
+      ...extra,
+    };
+    const data = await api<Draft>(draft ? `/api/commissions/${draft.id}` : "/api/commissions", {
+      method: draft ? "PATCH" : "POST",
+      body: JSON.stringify(payload),
+    });
+    setDraft(data);
+    return data;
+  }
+
+  async function saveDraftAndExit() {
+    if (savingDraft || loading) return;
+    setSavingDraft(true);
+    setDraftStatus("saving");
+    setError("");
+    try {
+      await save();
+      setDraftStatus("saved");
+      ui.setNotice("Draft saved. You can return to it anytime.", "normal");
+      router.push("/commissions");
+    } catch (reason) {
+      setDraftStatus("error");
+      const msg = reason instanceof Error ? reason.message : "Unable to save draft.";
+      setError(msg);
+      ui.setNotice(msg, "error");
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
+  async function uploadFiles(list: FileList | File[]) {
+    setError("");
+    const current = draft || (await save());
+    for (const file of [...list]) {
+      setProgress(`Uploading ${file.name}…`);
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch(`/api/commissions/${current.id}/files`, { method: "POST", body });
+      const data = await response.json();
+      if (!response.ok) {
+        setProgress("");
+        throw new Error(data.error || "Upload failed.");
+      }
+      setDraft(data.commission);
+    }
+    setProgress("");
+    ui.setNotice("Reference file uploaded.", "normal");
+  }
+
+  async function removeFile(id: string) {
+    if (!draft || removingFileId) return;
+    setRemovingFileId(id);
+    try {
+      const data = await api<{ commission: Draft }>(`/api/commissions/${draft.id}/files/${id}`, { method: "DELETE" });
+      setDraft(data.commission);
+      ui.setNotice("File removed.", "normal");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not remove file.");
+    } finally {
+      setRemovingFileId(null);
+    }
+  }
+
+  function applySavedAddress(addr: SavedAddress) {
+    setContact((prev) => ({
+      ...prev,
+      name: addr.fullName || prev.name,
+      phone: addr.phone || prev.phone,
+      country: addr.country || prev.country,
+      line1: addr.line1 || prev.line1,
+      line2: addr.line2 || "",
+      city: addr.city || prev.city,
+      region: addr.region || "",
+      postal: addr.postal || "",
+    }));
+    ui.setNotice("Saved address applied.", "normal");
+  }
+
+  async function next() {
+    if (loading) return;
+    setError("");
+    setLoading(true);
+    try {
+      if (step === 0 && description.trim().length < 10) {
+        throw new Error("Please describe your artwork in at least a sentence (10 characters or more).");
+      }
+      if (step === 1 && groups.some(([key]) => !configuration[key])) {
+        throw new Error("Please select one option in each configuration group.");
+      }
+      if (step === 3) {
+        if (!contact.name?.trim() || !contact.email?.trim() || !contact.country || !contact.line1?.trim() || !contact.city?.trim()) {
+          throw new Error("Full name, email address, country, street address, and city are required.");
+        }
+      }
+      const saved = await save();
+      setDraftStatus("saved");
+      if (step === 4) {
+        const submitted = await api<Draft>(`/api/commissions/${saved.id}/submit`, { method: "POST" });
+        ui.setNotice("Commission submitted successfully.", "normal");
+        router.push(`/commissions/confirmation/${submitted.reference}`);
+        return;
+      }
+      const nextStep = step + 1;
+      setStep(nextStep);
+      setMaxReached((prev) => Math.max(prev, nextStep));
+      scrollToCard();
+    } catch (reason) {
+      const msg = reason instanceof Error ? reason.message : "Could not continue.";
+      setError(msg);
+      ui.setNotice(msg, "error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const progressPct = Math.round(((step + 1) / STEPS.length) * 100);
+
+  return (
+    <div className="cm-layout" ref={cardTopRef}>
+      {/* Compact tablet/mobile progress header */}
+      <div className="cm-mobile-progress">
+        <div className="cm-mobile-progress__top">
+          <span className="cm-mobile-progress__step">
+            Step {step + 1} of {STEPS.length} — <strong>{STEPS[step].title}</strong>
+          </span>
+          <span className="cm-mobile-progress__pct">{progressPct}%</span>
+        </div>
+        <div className="cm-progress-track" aria-hidden>
+          <div className="cm-progress-fill" style={{ width: `${progressPct}%` }} />
+        </div>
+      </div>
+
+      {/* Desktop vertical stepper sidebar */}
+      <aside className="cm-sidebar" aria-label="Commission steps">
+        <div className="cm-sidebar__head">
+          <div className="cm-sidebar__meta">
+            <span className="cm-sidebar__label">Your Commission</span>
+            <span className="cm-sidebar__count">
+              Step {step + 1} of {STEPS.length}
+            </span>
+          </div>
+          <div className="cm-progress-track" aria-hidden>
+            <div className="cm-progress-fill" style={{ width: `${progressPct}%` }} />
+          </div>
+        </div>
+
+        <ol className="cm-stepper">
+          {STEPS.map((item, index) => {
+            const isActive = index === step;
+            const isCompleted = index < step || (index < maxReached && index !== step && index < 5);
+            const canClick = index <= maxReached && index < 5 && !loading;
+            return (
+              <li
+                key={item.num}
+                className={`cm-stepper__item${isActive ? " is-active" : ""}${isCompleted ? " is-completed" : ""}`}
+                aria-current={isActive ? "step" : undefined}
+              >
+                <button
+                  type="button"
+                  className="cm-stepper__btn"
+                  disabled={!canClick}
+                  onClick={() => goToStep(index)}
+                >
+                  <span className="cm-stepper__marker" aria-hidden>
+                    {isCompleted ? <Icon name="check" className="h-4 w-4" /> : item.num}
+                  </span>
+                  <span className="cm-stepper__copy">
+                    <span className="cm-stepper__title">{item.title}</span>
+                    <span className="cm-stepper__sub">{item.sub}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        <hr className="cm-sidebar__divider" />
+
+        <button
+          type="button"
+          className="cm-draft-btn"
+          disabled={savingDraft || loading}
+          onClick={saveDraftAndExit}
+        >
+          <Icon name="save" className="h-4 w-4" />
+          <span>{savingDraft ? "Saving draft…" : "Save draft & exit"}</span>
+        </button>
+
+        {draftStatus === "saved" && (
+          <p className="cm-sidebar__status">Draft saved</p>
+        )}
+      </aside>
+
+      {/* Main step card */}
+      <div className="cm-card">
+        <div className="cm-card__progress-row">
+          <span className="cm-card__step-tag">
+            {STEPS[step].num} / 06 &middot; {STEPS[step].title.toUpperCase()}
+          </span>
+          <span className="cm-card__step-pct">{progressPct}%</span>
+        </div>
+
+        {/* STEP 01 — YOUR IDEA */}
+        {step === 0 && (
+          <div className="cm-step-body">
+            <header className="cm-step-header">
+              <h2 className="cm-step-header__title">Tell Us Your Story</h2>
+              <p className="cm-step-header__desc">
+                Every commission begins with a personal inspiration. Share the subject, story, or creative vision behind the artwork you would like to create.
+              </p>
+            </header>
+
+            <div className="cm-fields">
+              <div className="cm-field">
+                <label htmlFor="cm-description" className="cm-label">
+                  Describe your artwork <span className="cm-required" aria-hidden>*</span>
+                </label>
+                <textarea
+                  id="cm-description"
+                  className="cm-textarea cm-textarea--lg"
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  placeholder="Tell us who or what you would like to portray, the story behind your inspiration, and the feeling you would like the artwork to convey."
+                />
+              </div>
+
+              <div className="cm-field">
+                <label htmlFor="cm-instructions" className="cm-label">
+                  Special instructions <span className="cm-optional">(Optional)</span>
+                </label>
+                <p className="cm-hint">
+                  Share any particular details, preferences, or considerations you would like the studio to know.
+                </p>
+                <textarea
+                  id="cm-instructions"
+                  className="cm-textarea"
+                  value={instructions}
+                  onChange={(event) => setInstructions(event.target.value)}
+                  placeholder="Composition preferences, meaningful details, intended setting, or other requests..."
+                />
+              </div>
+
+              <div className="cm-field">
+                <h3 className="cm-subsection-title">Reference Files</h3>
+                <p className="cm-hint">
+                  Upload photographs or documents that help communicate your vision to the studio.
+                </p>
+                <UploadZone
+                  onFiles={(files) =>
+                    uploadFiles(files).catch((reason) => {
+                      const msg = reason instanceof Error ? reason.message : "Upload failed.";
+                      setError(msg);
+                      ui.setNotice(msg, "error");
+                    })
+                  }
+                />
+                {progress && (
+                  <p className="cm-upload-progress" role="status">
+                    {progress}
+                  </p>
+                )}
+                <FileList
+                  files={draft?.uploads || []}
+                  removingId={removingFileId}
+                  onRemove={removeFile}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 02 — CONFIGURATION */}
+        {step === 1 && (
+          <div className="cm-step-body">
+            <header className="cm-step-header">
+              <h2 className="cm-step-header__title">Define Your Artwork</h2>
+              <p className="cm-step-header__desc">
+                Explore the form, scale, and presentation of your bespoke glass artwork. Your selections will help the studio understand your vision.
+              </p>
+            </header>
+
+            <div className="cm-config-groups">
+              {groups.map(([key, items]) => (
+                <fieldset key={key} className="cm-config-group">
+                  <legend className="cm-config-group__legend">{items[0]?.groupLabel}</legend>
+
+                  {key === "artworkType" ? (
+                    <div className="cm-opt-grid cm-opt-grid--photo">
+                      {items.map((item) => {
+                        const selected = configuration[key] === item.id;
+                        const photoSrc =
+                          artworkImages[item.label.toLowerCase()] || "/images/commissions/inspiration.jpg";
+                        return (
+                          <label
+                            key={item.id}
+                            className={`cm-photo-card${selected ? " is-selected" : ""}`}
+                          >
+                            <input
+                              type="radio"
+                              name={key}
+                              className="sr-only"
+                              checked={selected}
+                              onChange={() => setConfiguration({ ...configuration, [key]: item.id })}
+                            />
+                            <div className="cm-photo-card__media">
+                              <img src={photoSrc} alt={item.label} className="cm-photo-card__img" />
+                            </div>
+                            <div className="cm-photo-card__foot">
+                              <span className="cm-radio-dot" aria-hidden />
+                              <span className="cm-photo-card__title">{item.label}</span>
+                            </div>
+                            {item.priceCents != null && (
+                              <span className="cm-opt-price">{formatUsd(item.priceCents)} rate-card</span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : key === "orientation" ? (
+                    <div className="cm-opt-grid cm-opt-grid--4">
+                      {items.map((item) => {
+                        const selected = configuration[key] === item.id;
+                        return (
+                          <label
+                            key={item.id}
+                            className={`cm-visual-card${selected ? " is-selected" : ""}`}
+                          >
+                            <input
+                              type="radio"
+                              name={key}
+                              className="sr-only"
+                              checked={selected}
+                              onChange={() => setConfiguration({ ...configuration, [key]: item.id })}
+                            />
+                            <OrientationDiagram label={item.label} />
+                            <span className="cm-visual-card__title">{item.label}</span>
+                            {item.priceCents != null && (
+                              <span className="cm-opt-price">{formatUsd(item.priceCents)}</span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : key === "glass" ? (
+                    <div className="cm-opt-grid cm-opt-grid--3">
+                      {items.map((item) => {
+                        const selected = configuration[key] === item.id;
+                        return (
+                          <label
+                            key={item.id}
+                            className={`cm-visual-card${selected ? " is-selected" : ""}`}
+                          >
+                            <input
+                              type="radio"
+                              name={key}
+                              className="sr-only"
+                              checked={selected}
+                              onChange={() => setConfiguration({ ...configuration, [key]: item.id })}
+                            />
+                            <GlassSwatch label={item.label} />
+                            <span className="cm-visual-card__title">{item.label}</span>
+                            {item.priceCents != null && (
+                              <span className="cm-opt-price">{formatUsd(item.priceCents)}</span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : key === "frame" || key === "presentation" ? (
+                    <div className="cm-opt-grid cm-opt-grid--3">
+                      {items.map((item) => {
+                        const selected = configuration[key] === item.id;
+                        return (
+                          <label
+                            key={item.id}
+                            className={`cm-visual-card${selected ? " is-selected" : ""}`}
+                          >
+                            <input
+                              type="radio"
+                              name={key}
+                              className="sr-only"
+                              checked={selected}
+                              onChange={() => setConfiguration({ ...configuration, [key]: item.id })}
+                            />
+                            <FrameOrPresentationDiagram group={key} label={item.label} />
+                            <span className="cm-visual-card__title">{item.label}</span>
+                            {item.priceCents != null && (
+                              <span className="cm-opt-price">{formatUsd(item.priceCents)}</span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="cm-opt-grid cm-opt-grid--2">
+                      {items.map((item) => {
+                        const selected = configuration[key] === item.id;
+                        return (
+                          <label
+                            key={item.id}
+                            className={`cm-scale-card${selected ? " is-selected" : ""}`}
+                          >
+                            <input
+                              type="radio"
+                              name={key}
+                              className="sr-only"
+                              checked={selected}
+                              onChange={() => setConfiguration({ ...configuration, [key]: item.id })}
+                            />
+                            <span className="cm-radio-dot" aria-hidden />
+                            <span className="cm-scale-card__copy">
+                              <span className="cm-scale-card__title">{item.label}</span>
+                              {item.priceCents != null && (
+                                <span className="cm-opt-price">{formatUsd(item.priceCents)} rate-card</span>
+                              )}
+                            </span>
+                            <Icon name="ruler" className="cm-scale-card__icon" />
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </fieldset>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* STEP 03 — REVIEW */}
+        {step === 2 && (
+          <div className="cm-step-body">
+            <header className="cm-step-header">
+              <h2 className="cm-step-header__title">Review Your Commission</h2>
+              <p className="cm-step-header__desc">
+                Take a moment to review your inspiration, artwork preferences, and reference files before continuing.
+              </p>
+            </header>
+
+            <div className="cm-review-stack">
+              <section className="cm-review-section">
+                <div className="cm-review-section__head">
+                  <h3 className="cm-review-section__title">Your Inspiration</h3>
+                  <button type="button" className="cm-edit-link" onClick={() => goToStep(0)}>
+                    Edit
+                  </button>
+                </div>
+                <p className="cm-review-text">{description}</p>
+                {instructions.trim() && (
+                  <div className="cm-review-subblock">
+                    <p className="cm-review-sublabel">Special Instructions</p>
+                    <p className="cm-review-text cm-review-text--muted">{instructions}</p>
+                  </div>
+                )}
+              </section>
+
+              <section className="cm-review-section">
+                <div className="cm-review-section__head">
+                  <h3 className="cm-review-section__title">Artwork Configuration</h3>
+                  <button type="button" className="cm-edit-link" onClick={() => goToStep(1)}>
+                    Edit Configuration
+                  </button>
+                </div>
+                <dl className="cm-spec-list">
+                  {groups.map(([key, items]) => {
+                    const selected = items.find((item) => item.id === configuration[key]);
+                    return (
+                      <div key={key} className="cm-spec-list__row">
+                        <dt className="cm-spec-list__term">
+                          <Icon name={GROUP_ICONS[key] || "layers"} className="cm-spec-list__icon" />
+                          <span>{items[0]?.groupLabel}</span>
+                        </dt>
+                        <dd className="cm-spec-list__val">{selected?.label || "Not selected"}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </section>
+
+              <section className="cm-review-section">
+                <div className="cm-review-section__head">
+                  <h3 className="cm-review-section__title">
+                    Reference Files ({draft?.uploads.length || 0})
+                  </h3>
+                  <button type="button" className="cm-edit-link" onClick={() => goToStep(0)}>
+                    Manage Files
+                  </button>
+                </div>
+                {draft?.uploads.length ? (
+                  <ul className="cm-review-files">
+                    {draft.uploads.map((file) => (
+                      <li key={file.id} className="cm-review-files__item">
+                        <Icon name={file.mime.startsWith("image/") ? "image" : "fileText"} className="h-4 w-4 text-[#103F38]" />
+                        <span className="cm-review-files__name">{file.originalName}</span>
+                        <span className="cm-review-files__size">{formatFileSize(file.size)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="cm-review-text cm-review-text--muted">
+                    No reference files attached yet. You may still continue or return to Step 01 to upload photographs.
+                  </p>
+                )}
+              </section>
+
+              <div className="cm-info-panel">
+                <div className="cm-info-panel__icon" aria-hidden>
+                  <Icon name="info" className="h-[22px] w-[22px]" />
+                </div>
+                <div>
+                  <h3 className="cm-info-panel__title">Price &amp; production time</h3>
+                  <p className="cm-info-panel__text">
+                    {allPriced && chargeRateCard
+                      ? `Rate-card total ${formatUsd(estimate)}. This can be paid on the next steps if the studio has enabled it.`
+                      : allPriced
+                        ? `Indicative rate-card total ${formatUsd(estimate)}. This is not a confirmed quote, and nothing is charged now.`
+                        : "The studio will confirm the price and production time after reviewing your references. Nothing is charged now."}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 04 — YOUR DETAILS */}
+        {step === 3 && (
+          <div className="cm-step-body">
+            <header className="cm-step-header">
+              <h2 className="cm-step-header__title">Your Contact &amp; Delivery Details</h2>
+              <p className="cm-step-header__desc">
+                Provide the information the studio needs to communicate with you and arrange the potential delivery of your artwork.
+              </p>
+            </header>
+
+            {savedAddresses.length > 0 && (
+              <div className="cm-saved-addresses">
+                <p className="cm-saved-addresses__label">Use a saved address from your account</p>
+                <div className="cm-saved-addresses__list">
+                  {savedAddresses.map((addr) => (
+                    <button
+                      key={addr.id}
+                      type="button"
+                      className="cm-saved-addr-btn"
+                      onClick={() => applySavedAddress(addr)}
+                    >
+                      <Icon name="pin" className="h-4 w-4 shrink-0 text-[#103F38]" />
+                      <span>
+                        <strong>{addr.fullName}</strong> — {addr.line1}, {addr.city} ({addr.country})
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="cm-details-sections">
+              <section className="cm-details-section">
+                <h3 className="cm-subsection-title">Contact Information</h3>
+                <div className="cm-form-grid">
+                  <div className="cm-field">
+                    <label htmlFor="cm-name" className="cm-label">
+                      Full name <span className="cm-required" aria-hidden>*</span>
+                    </label>
+                    <input
+                      id="cm-name"
+                      type="text"
+                      autoComplete="name"
+                      className="cm-input"
+                      value={contact.name || ""}
+                      onChange={(event) => setContact({ ...contact, name: event.target.value })}
+                    />
+                  </div>
+
+                  <div className="cm-field">
+                    <label htmlFor="cm-email" className="cm-label">
+                      Email address <span className="cm-required" aria-hidden>*</span>
+                    </label>
+                    <input
+                      id="cm-email"
+                      type="email"
+                      autoComplete="email"
+                      className="cm-input"
+                      value={contact.email || ""}
+                      onChange={(event) => setContact({ ...contact, email: event.target.value })}
+                    />
+                  </div>
+
+                  <div className="cm-field cm-field--full">
+                    <label htmlFor="cm-phone" className="cm-label">
+                      Phone number <span className="cm-optional">(Optional)</span>
+                    </label>
+                    <input
+                      id="cm-phone"
+                      type="tel"
+                      autoComplete="tel"
+                      className="cm-input"
+                      value={contact.phone || ""}
+                      onChange={(event) => setContact({ ...contact, phone: event.target.value })}
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section className="cm-details-section">
+                <h3 className="cm-subsection-title">Delivery Information</h3>
+                <div className="cm-form-grid">
+                  <div className="cm-field">
+                    <label htmlFor="cm-country" className="cm-label">
+                      Country <span className="cm-required" aria-hidden>*</span>
+                    </label>
+                    <div className="cm-select-wrap">
+                      <select
+                        id="cm-country"
+                        autoComplete="country"
+                        className="cm-input cm-select"
+                        value={contact.country || ""}
+                        onChange={(event) => setContact({ ...contact, country: event.target.value })}
+                      >
+                        <option value="">Select country</option>
+                        {countries.map(([code, name]) => (
+                          <option key={code} value={code}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="cm-select-chevron" aria-hidden>
+                        <Icon name="chevronDown" className="h-4 w-4" />
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="cm-field">
+                    <label htmlFor="cm-city" className="cm-label">
+                      City <span className="cm-required" aria-hidden>*</span>
+                    </label>
+                    <input
+                      id="cm-city"
+                      type="text"
+                      autoComplete="address-level2"
+                      className="cm-input"
+                      value={contact.city || ""}
+                      onChange={(event) => setContact({ ...contact, city: event.target.value })}
+                    />
+                  </div>
+
+                  <div className="cm-field">
+                    <label htmlFor="cm-line1" className="cm-label">
+                      Address <span className="cm-required" aria-hidden>*</span>
+                    </label>
+                    <input
+                      id="cm-line1"
+                      type="text"
+                      autoComplete="address-line1"
+                      className="cm-input"
+                      value={contact.line1 || ""}
+                      onChange={(event) => setContact({ ...contact, line1: event.target.value })}
+                    />
+                  </div>
+
+                  <div className="cm-field">
+                    <label htmlFor="cm-line2" className="cm-label">
+                      Address line 2 <span className="cm-optional">(Optional)</span>
+                    </label>
+                    <input
+                      id="cm-line2"
+                      type="text"
+                      autoComplete="address-line2"
+                      className="cm-input"
+                      value={contact.line2 || ""}
+                      onChange={(event) => setContact({ ...contact, line2: event.target.value })}
+                    />
+                  </div>
+
+                  <div className="cm-field">
+                    <label htmlFor="cm-region" className="cm-label">
+                      Region or state <span className="cm-optional">(Optional)</span>
+                    </label>
+                    <input
+                      id="cm-region"
+                      type="text"
+                      autoComplete="address-level1"
+                      className="cm-input"
+                      value={contact.region || ""}
+                      onChange={(event) => setContact({ ...contact, region: event.target.value })}
+                    />
+                  </div>
+
+                  <div className="cm-field">
+                    <label htmlFor="cm-postal" className="cm-label">
+                      Postal code <span className="cm-optional">(Optional)</span>
+                    </label>
+                    <input
+                      id="cm-postal"
+                      type="text"
+                      autoComplete="postal-code"
+                      className="cm-input"
+                      value={contact.postal || ""}
+                      onChange={(event) => setContact({ ...contact, postal: event.target.value })}
+                    />
+                  </div>
+
+                  <div className="cm-field cm-field--full">
+                    <label htmlFor="cm-notes" className="cm-label">
+                      Notes for delivery <span className="cm-optional">(Optional)</span>
+                    </label>
+                    <textarea
+                      id="cm-notes"
+                      className="cm-textarea"
+                      value={contact.notes || ""}
+                      onChange={(event) => setContact({ ...contact, notes: event.target.value })}
+                      placeholder="Preferred contact hours, architectural access notes, or crating considerations..."
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <p className="cm-privacy-note">
+                Your details are used solely to review and coordinate your commission in accordance with our{" "}
+                <Link href="/privacy" className="cm-privacy-note__link">
+                  Privacy Policy
+                </Link>
+                .
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 05 — PAYMENT & SUBMISSION */}
+        {step === 4 && (
+          <div className="cm-step-body">
+            <header className="cm-step-header">
+              <h2 className="cm-step-header__title">Payment &amp; Submission</h2>
+              <p className="cm-step-header__desc">
+                Your commission brief is ready to be sent to the studio.
+              </p>
+            </header>
+
+            <div className="cm-payment-stack">
+              <section className="cm-pay-card">
+                <div className="cm-pay-card__head">
+                  <div className="cm-pay-card__icon" aria-hidden>
+                    <Icon name="wallet" className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="cm-pay-card__title">
+                      {draft?.payableCents ? `Confirmed Amount — ${formatUsd(draft.payableCents)}` : "No payment is due now"}
+                    </h3>
+                    <p className="cm-pay-card__desc">
+                      {draft?.payableCents
+                        ? "The studio has confirmed the amount for this commission. You may complete payment below or submit and pay later from your account."
+                        : "The studio will review your commission brief and confirm the price and production time. Payment becomes available after an amount has been confirmed."}
+                    </p>
+                  </div>
+                </div>
+
+                <dl className="cm-pay-rows">
+                  <div className="cm-pay-rows__item">
+                    <dt>Artwork price</dt>
+                    <dd>{draft?.payableCents ? formatUsd(draft.payableCents) : "To be confirmed"}</dd>
+                  </div>
+                  <div className="cm-pay-rows__item">
+                    <dt>Delivery quotation</dt>
+                    <dd>To be confirmed</dd>
+                  </div>
+                  <div className="cm-pay-rows__item">
+                    <dt>Payment status</dt>
+                    <dd>{draft?.payableCents ? "Available" : "Not requested"}</dd>
+                  </div>
+                  <div className="cm-pay-rows__item cm-pay-rows__item--total">
+                    <dt>Amount due today</dt>
+                    <dd>{draft?.payableCents ? formatUsd(draft.payableCents) : "No payment due"}</dd>
+                  </div>
+                </dl>
+              </section>
+
+              {draft?.payableCents ? (
+                <PaymentPanel commissionId={draft.id} canPay amountLabel={formatUsd(draft.payableCents)} />
+              ) : null}
+
+              <section className="cm-next-steps">
+                <h3 className="cm-subsection-title">What happens next?</h3>
+                <div className="cm-next-steps__grid">
+                  <div className="cm-next-step">
+                    <span className="cm-next-step__icon" aria-hidden>
+                      <Icon name="clipboardList" className="h-[18px] w-[18px]" />
+                    </span>
+                    <h4 className="cm-next-step__title">Studio review</h4>
+                    <p className="cm-next-step__text">The studio reviews your brief and reference files.</p>
+                  </div>
+                  <div className="cm-next-step">
+                    <span className="cm-next-step__icon" aria-hidden>
+                      <Icon name="fileText" className="h-[18px] w-[18px]" />
+                    </span>
+                    <h4 className="cm-next-step__title">Commission proposal</h4>
+                    <p className="cm-next-step__text">The studio confirms the price and production time.</p>
+                  </div>
+                  <div className="cm-next-step">
+                    <span className="cm-next-step__icon" aria-hidden>
+                      <Icon name="wallet" className="h-[18px] w-[18px]" />
+                    </span>
+                    <h4 className="cm-next-step__title">Payment</h4>
+                    <p className="cm-next-step__text">Payment becomes available when the amount is confirmed.</p>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <p className="cm-error" role="alert">
+            <Icon name="alertCircle" className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </p>
+        )}
+
+        {/* Footer action bar */}
+        <div className="cm-action-bar">
+          <div>
+            {step > 0 ? (
+              <button
+                type="button"
+                className="cm-btn cm-btn--secondary"
+                disabled={loading}
+                onClick={() => {
+                  setError("");
+                  setStep((value) => value - 1);
+                  scrollToCard();
+                }}
+              >
+                <Icon name="arrowLeft" className="h-[18px] w-[18px]" />
+                <span>Back</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="cm-btn cm-btn--secondary"
+                disabled={savingDraft || loading}
+                onClick={saveDraftAndExit}
+              >
+                <Icon name="save" className="h-[18px] w-[18px]" />
+                <span>{savingDraft ? "Saving…" : "Save draft & exit"}</span>
+              </button>
+            )}
+          </div>
+
+          <div className="cm-action-bar__right">
+            <button
+              type="button"
+              className="cm-btn cm-btn--primary"
+              disabled={loading}
+              aria-busy={loading}
+              onClick={next}
+            >
+              <span>
+                {loading
+                  ? step === 4
+                    ? "Submitting commission…"
+                    : "Saving…"
+                  : step === 0
+                    ? "Continue to Configuration"
+                    : step === 1
+                      ? "Continue to Review"
+                      : step === 2
+                        ? "Continue to Your Details"
+                        : step === 3
+                          ? "Continue to Payment"
+                          : "Submit Commission"}
+              </span>
+              <Icon name={step === 4 ? "send" : "arrowRight"} className="h-[18px] w-[18px]" />
+            </button>
+            {step === 4 && !draft?.payableCents && (
+              <p className="cm-submit-note">Submitting your brief does not initiate a payment.</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OrientationDiagram({ label }: { label: string }) {
+  const lower = label.toLowerCase();
+  return (
+    <div className="cm-diagram" aria-hidden>
+      {lower.includes("vertical") ? (
+        <svg viewBox="0 0 44 44" className="h-11 w-11" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <rect x="12" y="5" width="20" height="34" rx="2" />
+        </svg>
+      ) : lower.includes("horizontal") ? (
+        <svg viewBox="0 0 44 44" className="h-11 w-11" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <rect x="5" y="12" width="34" height="20" rx="2" />
+        </svg>
+      ) : lower.includes("square") ? (
+        <svg viewBox="0 0 44 44" className="h-11 w-11" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <rect x="9" y="9" width="26" height="26" rx="2" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 44 44" className="h-11 w-11" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M22 6 35 13.5v17L22 38 9 30.5v-17L22 6Zm0 15 13-7.5M22 21v17M22 21 9 13.5" />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+function GlassSwatch({ label }: { label: string }) {
+  const lower = label.toLowerCase();
+  const variant = lower.includes("turquoise")
+    ? "turquoise"
+    : lower.includes("studio")
+      ? "studio"
+      : "clear";
+  return <span className={`cm-swatch cm-swatch--${variant}`} aria-hidden />;
+}
+
+function FrameOrPresentationDiagram({ group, label }: { group: string; label: string }) {
+  const lower = label.toLowerCase();
+  return (
+    <div className="cm-diagram" aria-hidden>
+      {group === "frame" ? (
+        lower.includes("black") ? (
+          <svg viewBox="0 0 44 44" className="h-11 w-11" fill="none" stroke="currentColor">
+            <rect x="8" y="8" width="28" height="28" rx="1.5" strokeWidth="3.5" />
+            <rect x="13" y="13" width="18" height="18" strokeWidth="1" opacity="0.45" />
+          </svg>
+        ) : lower.includes("no frame") ? (
+          <svg viewBox="0 0 44 44" className="h-11 w-11" fill="none" stroke="currentColor" strokeWidth="1.4" strokeDasharray="3 3">
+            <rect x="9" y="9" width="26" height="26" rx="1.5" />
+          </svg>
+        ) : (
+          <Icon name="layers" className="h-8 w-8" />
+        )
+      ) : lower.includes("wall") ? (
+        <svg viewBox="0 0 44 44" className="h-11 w-11" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <line x1="6" y1="36" x2="38" y2="36" />
+          <rect x="13" y="8" width="18" height="20" rx="1.5" />
+        </svg>
+      ) : lower.includes("plinth") ? (
+        <svg viewBox="0 0 44 44" className="h-11 w-11" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <rect x="14" y="7" width="16" height="14" rx="1.5" />
+          <rect x="16" y="21" width="12" height="16" />
+        </svg>
+      ) : (
+        <Icon name="landmark" className="h-8 w-8" />
+      )}
+    </div>
+  );
+}
+
+function UploadZone({ onFiles }: { onFiles: (files: FileList) => void }) {
+  const [over, setOver] = useState(false);
+  return (
+    <label
+      className={`cm-dropzone${over ? " is-over" : ""}`}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setOver(false);
+        if (event.dataTransfer.files.length) onFiles(event.dataTransfer.files);
+      }}
+    >
+      <input
+        className="sr-only"
+        type="file"
+        multiple
+        accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.txt,.doc,.docx,image/*,application/pdf,text/plain"
+        onChange={(event) => {
+          if (event.target.files?.length) onFiles(event.target.files);
+          event.target.value = "";
+        }}
+      />
+      <span className="cm-dropzone__icon" aria-hidden>
+        <Icon name="upload" className="h-7 w-7" />
+      </span>
+      <span className="cm-dropzone__title">Drag and drop your reference files here</span>
+      <span className="cm-dropzone__sub">
+        <span className="cm-dropzone__browse">or browse files</span>
+      </span>
+      <span className="cm-dropzone__meta">Photographs, PDFs, or text documents — up to 20 MB per file</span>
+    </label>
+  );
+}
+
+function FileList({
+  files,
+  removingId,
+  onRemove,
+}: {
+  files: Upload[];
+  removingId: string | null;
+  onRemove: (id: string) => void;
+}) {
+  if (!files.length) return null;
+  return (
+    <ul className="cm-file-list">
+      {files.map((file) => {
+        const isImage = file.mime.startsWith("image/");
+        return (
+          <li key={file.id} className="cm-file-row">
+            <span className="cm-file-row__thumb" aria-hidden>
+              <Icon name={isImage ? "image" : "fileText"} className="h-5 w-5" />
+            </span>
+            <div className="cm-file-row__copy">
+              <p className="cm-file-row__name">{file.originalName}</p>
+              <p className="cm-file-row__meta">
+                {formatFileSize(file.size)} &middot; Uploaded
+              </p>
+            </div>
+            <button
+              type="button"
+              className="cm-file-row__remove"
+              disabled={removingId === file.id}
+              onClick={() => onRemove(file.id)}
+              aria-label={`Remove ${file.originalName}`}
+            >
+              <Icon name="trash" className="h-4 w-4" />
+              <span>{removingId === file.id ? "Removing…" : "Remove"}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

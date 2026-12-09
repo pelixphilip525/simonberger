@@ -1,0 +1,298 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { Icon } from "@/components/icons";
+import { useUi } from "@/components/providers";
+import { cn, formatUsd } from "@/lib/utils";
+import type { Card } from "@/lib/catalog";
+
+export function ProductCard({
+  product,
+  actionMode = "menu",
+}: {
+  product: Card;
+  actionMode?: "menu" | "wishlist";
+}) {
+  const ui = useUi();
+  const [pending, setPending] = useState(false);
+  const [expandVisible, setExpandVisible] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const menuTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wished = ui.wished(product.id);
+  const { medium, frame } = splitMaterial(product.material);
+  const priceLabel =
+    product.purchasable && product.priceCents != null ? formatUsd(product.priceCents) : availabilityLine(product.availability);
+  const sold = product.availability === "SOLD";
+
+  async function add() {
+    setPending(true);
+    try {
+      await ui.addToCart(product.id);
+    } catch (reason) {
+      ui.setNotice(reason instanceof Error ? reason.message : "Could not add this work.", "error");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function openAcquire() {
+    ui.open({ name: "acquire", productId: product.id, title: product.title });
+  }
+
+  function openPreview(event: MouseEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!product.image) return;
+    ui.open({
+      name: "preview",
+      src: product.image,
+      alt: product.imageAlt,
+      title: product.title,
+      category: product.category,
+      material: product.material,
+      priceCents: product.priceCents,
+      purchasable: product.purchasable,
+      availability: product.availability,
+    });
+  }
+
+  const clearHoverTimer = useCallback(() => {
+    if (hoverTimer.current) {
+      clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+    }
+  }, []);
+
+  const clearMenuTimer = useCallback(() => {
+    if (menuTimer.current) {
+      clearTimeout(menuTimer.current);
+      menuTimer.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => {
+    clearHoverTimer();
+    clearMenuTimer();
+  }, [clearHoverTimer, clearMenuTimer]);
+
+  const onMenuEnter = useCallback(() => {
+    clearMenuTimer();
+    menuTimer.current = setTimeout(() => setMenuOpen(true), 120);
+  }, [clearMenuTimer]);
+
+  const onMenuLeave = useCallback(() => {
+    clearMenuTimer();
+    setMenuOpen(false);
+  }, [clearMenuTimer]);
+
+  const onPointerEnter = useCallback(() => {
+    clearHoverTimer();
+    hoverTimer.current = setTimeout(() => setExpandVisible(true), 500);
+  }, [clearHoverTimer]);
+
+  const onPointerLeave = useCallback(() => {
+    clearHoverTimer();
+    setExpandVisible(false);
+  }, [clearHoverTimer]);
+
+  return (
+    <article
+      className={cn("artwork-card group", expandVisible && "is-expand-visible")}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+    >
+      <div className="artwork-card__media">
+        <Link href={`/works/${product.slug}`} className="artwork-card__media-link">
+          {product.image ? (
+            <img src={product.image} alt={product.imageAlt} />
+          ) : (
+            <span className="text-sm text-[var(--gallery-muted,#62645F)]">Photograph to follow</span>
+          )}
+        </Link>
+
+        {product.image && (
+          <button
+            type="button"
+            className="artwork-card__expand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]"
+            aria-label="View full-size artwork"
+            tabIndex={expandVisible ? 0 : -1}
+            onClick={openPreview}
+          >
+            <Icon name="expand" />
+          </button>
+        )}
+      </div>
+
+      <div className="artwork-card__body">
+        <h3 className="artwork-card__title">
+          <Link
+            href={`/works/${product.slug}`}
+            className="transition hover:text-[#103F38] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]"
+          >
+            {product.title}
+          </Link>
+        </h3>
+        <p className="artwork-card__category">{product.category}</p>
+
+        <div className="artwork-card__specs">
+          <div className="artwork-card__spec">
+            <div className="artwork-card__spec-label">
+              <Icon name="layers" />
+              <span>Medium</span>
+            </div>
+            <p className="artwork-card__spec-value">{medium || "—"}</p>
+          </div>
+          <div className="artwork-card__spec">
+            <div className="artwork-card__spec-label">
+              <Icon name="frame" />
+              <span>Frame</span>
+            </div>
+            <p className="artwork-card__spec-value">{frame || "—"}</p>
+          </div>
+          <div className="artwork-card__spec">
+            <div className="artwork-card__spec-label">
+              <Icon name="tag" />
+              <span>Price</span>
+            </div>
+            <p className="artwork-card__spec-value">{priceLabel}</p>
+          </div>
+        </div>
+
+        <div className="artwork-card__actions">
+          {sold ? (
+            <span className="artwork-card__cta pointer-events-none !bg-transparent !text-[#62645F] !border-[#E5E0DA]">Sold</span>
+          ) : product.purchasable ? (
+            <button type="button" className="artwork-card__cta" disabled={pending} onClick={add}>
+              <Icon name="bag" className="artwork-card__cta-icon" />
+              <span className="artwork-card__cta-label">{pending ? "Adding…" : "Add to Cart"}</span>
+            </button>
+          ) : (
+            <button type="button" className="artwork-card__cta" onClick={openAcquire}>
+              <Icon name="chat" className="artwork-card__cta-icon" />
+              <span className="artwork-card__cta-label">Request to Acquire</span>
+            </button>
+          )}
+
+          {actionMode === "wishlist" ? (
+            <button
+              type="button"
+              className="artwork-card__wish artwork-card__wish--saved focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]"
+              aria-pressed={wished}
+              aria-label={wished ? "Remove from wishlist" : "Save to wishlist"}
+              title={wished ? "Remove from wishlist" : "Save to wishlist"}
+              onClick={() => {
+                const wasWished = wished;
+                ui.toggleWish(product.id)
+                  .then(() => {
+                    ui.setNotice(
+                      wasWished ? "Removed from your wishlist." : "Artwork restored to your wishlist.",
+                      "normal",
+                    );
+                  })
+                  .catch(() => {
+                    ui.setNotice("Unable to update your wishlist. Please try again.", "error");
+                  });
+              }}
+            >
+              <Icon name="heart" className={cn(wished && "fill-current")} />
+            </button>
+          ) : (
+            <div
+              className={cn("artwork-card__menu-wrap", menuOpen && "is-open")}
+              onPointerEnter={onMenuEnter}
+              onPointerLeave={onMenuLeave}
+            >
+              <button
+                type="button"
+                className="artwork-card__wish artwork-card__menu-trigger focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                aria-label="More actions"
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                <Icon name="more" />
+              </button>
+
+              <div className="artwork-card__menu" role="menu" aria-hidden={!menuOpen}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={cn("artwork-card__menu-item", wished && "is-active")}
+                  tabIndex={menuOpen ? 0 : -1}
+                  onClick={() => ui.toggleWish(product.id).catch(() => undefined)}
+                >
+                  <Icon name="heart" className={cn("artwork-card__menu-icon", wished && "fill-current")} />
+                  <span>{wished ? "Saved in Favorites" : "Add to Favorites"}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="artwork-card__menu-item"
+                  disabled={pending || sold}
+                  tabIndex={menuOpen ? 0 : -1}
+                  onClick={add}
+                >
+                  <Icon name="bag" className="artwork-card__menu-icon" />
+                  <span>{sold ? "Sold" : pending ? "Adding…" : "Add to Basket"}</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function splitMaterial(material: string | null) {
+  if (!material) return { medium: null as string | null, frame: null as string | null };
+  const parts = material
+    .split(",")
+    .map((part) => formatSpec(part.trim()))
+    .filter(Boolean);
+  if (parts.length >= 2) return { medium: parts[0], frame: parts.slice(1).join(", ") };
+  const lower = material.toLowerCase();
+  if (lower.includes("frame")) return { medium: "Glass", frame: formatSpec(material) };
+  return { medium: formatSpec(material), frame: null };
+}
+
+function formatSpec(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return trimmed;
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+}
+
+function availabilityLine(availability: string) {
+  if (availability === "SOLD") return "Sold";
+  if (availability === "AVAILABLE") return "Available";
+  return "On request";
+}
+
+export function ProductGrid({
+  products,
+  actionMode = "menu",
+  gridClassName,
+}: {
+  products: Card[];
+  actionMode?: "menu" | "wishlist";
+  gridClassName?: string;
+}) {
+  if (!products.length) {
+    return (
+      <p className="rounded-lg border border-[#E5E0DA] bg-[#FAF7F3] px-6 py-16 text-center text-[#62645F]">
+        No works match these filters.
+      </p>
+    );
+  }
+  return (
+    <div className="artwork-gallery">
+      <div className={cn("artwork-grid", gridClassName)}>
+        {products.map((product) => (
+          <ProductCard key={product.id} product={product} actionMode={actionMode} />
+        ))}
+      </div>
+    </div>
+  );
+}
