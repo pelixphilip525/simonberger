@@ -38,6 +38,7 @@ export function CartView() {
     );
   }
 
+  const hasUnpriced = items.some((item) => item.product.priceCents == null);
   const subtotal = items.reduce((sum, item) => sum + (item.product.priceCents || 0) * item.quantity, 0);
 
   return (
@@ -76,7 +77,7 @@ export function CartView() {
       </ul>
       <aside className="h-fit border border-line bg-white p-5">
         <p className="text-[11px] uppercase tracking-[0.16em] text-stone">Summary</p>
-        <p className="mt-3 flex justify-between text-sm"><span>Subtotal</span><span>{formatUsd(subtotal)}</span></p>
+        <p className="mt-3 flex justify-between text-sm"><span>Subtotal</span><span>{hasUnpriced ? "Price on request" : formatUsd(subtotal)}</span></p>
         <p className="mt-2 text-xs leading-relaxed text-stone">Shipping and any tax are calculated at checkout, before you pay.</p>
         {error && <p className="mt-3 text-sm text-red-800">{error}</p>}
         <Button href="/checkout" className="mt-5 w-full">Checkout</Button>

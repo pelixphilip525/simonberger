@@ -86,7 +86,7 @@ export async function quoteOrder(input: {
     if (!product.published || product.availability === "ARCHIVED") {
       throw new Error(`${product.title} is no longer listed.`);
     }
-    const purchasable = product.availability === "AVAILABLE" && product.priceCents != null;
+    const purchasable = product.availability === "AVAILABLE";
     const reservedElsewhere =
       product.reservedUntil &&
       product.reservedUntil > new Date() &&
@@ -103,7 +103,8 @@ export async function quoteOrder(input: {
   });
   const taxCents = rule ? Math.round((subtotal * rule.rateBps) / 10000) : 0;
   const shippingCents = method.priceCents;
-  const totalCents = shippingCents == null ? null : subtotal + shippingCents + taxCents;
+  const hasUnpriced = lines.some((line) => line.product.priceCents == null);
+  const totalCents = shippingCents == null || hasUnpriced ? null : subtotal + shippingCents + taxCents;
   return { cart, method, lines, subtotal, taxCents, shippingCents, totalCents, rule };
 }
 
@@ -135,7 +136,7 @@ export async function placeOrder(input: {
   const order = await prisma.$transaction(async (tx) => {
     for (const line of quote.lines) {
       const fresh = await tx.product.findUnique({ where: { id: line.product.id } });
-      if (!fresh || fresh.availability !== "AVAILABLE" || fresh.priceCents == null) {
+      if (!fresh || fresh.availability !== "AVAILABLE") {
         throw new Error(`${line.product.title} is no longer available.`);
       }
       if (fresh.reservedUntil && fresh.reservedUntil > new Date()) {
@@ -278,7 +279,7 @@ export async function addToCart(input: { userId: string | null; guestKey: string
   await releaseExpiredReservations();
   const product = await prisma.product.findFirst({ where: { id: input.productId, published: true } });
   if (!product) throw new Error("That work is not listed.");
-  if (product.availability !== "AVAILABLE" || product.priceCents == null) {
+  if (product.availability !== "AVAILABLE") {
     throw new Error("This work is not currently for sale. Use Request to Acquire.");
   }
   if (product.reservedUntil && product.reservedUntil > new Date()) {

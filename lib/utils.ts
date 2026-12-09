@@ -109,7 +109,7 @@ export function isPurchasable(product: {
   priceCents: number | null;
   reservedUntil?: Date | string | null;
 }) {
-  if (product.availability !== "AVAILABLE" || product.priceCents == null) return false;
+  if (product.availability !== "AVAILABLE") return false;
   if (product.reservedUntil && new Date(product.reservedUntil).getTime() > Date.now()) return false;
   return true;
 }

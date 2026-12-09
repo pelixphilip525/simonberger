@@ -165,7 +165,7 @@ export function ProductCard({
             <span className="artwork-card__cta pointer-events-none !bg-transparent !text-[#62645F] !border-[#E5E0DA]">Sold</span>
           ) : product.purchasable ? (
             <button type="button" className="artwork-card__cta" disabled={pending} onClick={add}>
-              <Icon name="bag" className="artwork-card__cta-icon" />
+              <Icon name="basket" className="artwork-card__cta-icon" />
               <span className="artwork-card__cta-label">{pending ? "Adding…" : "Add to Cart"}</span>
             </button>
           ) : (
@@ -237,7 +237,7 @@ export function ProductCard({
                   tabIndex={menuOpen && ui.user ? 0 : -1}
                   onClick={add}
                 >
-                  <Icon name="bag" className="artwork-card__menu-icon" />
+                  <Icon name="basket" className="artwork-card__menu-icon" />
                   <span>{sold ? "Sold" : pending ? "Adding…" : "Add to Basket"}</span>
                 </button>
               </div>

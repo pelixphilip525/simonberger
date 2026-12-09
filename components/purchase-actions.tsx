@@ -40,7 +40,7 @@ export function PurchaseActions({ product }: { product: Card }) {
             aria-busy={loading}
             onClick={() => add(false)}
           >
-            <Icon name="bag" className="work-actions__icon" />
+            <Icon name="basket" className="work-actions__icon" />
             <span>{loading ? "Adding…" : "Add to Cart"}</span>
           </button>
         ) : (

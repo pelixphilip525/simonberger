@@ -2,7 +2,7 @@ import { randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { createSession, hashPassword, readGuestKey } from "@/lib/auth";
+import { createSession, hashPassword, isSuspended, readGuestKey } from "@/lib/auth";
 import { mergeGuestCart } from "@/lib/checkout";
 import { audit } from "@/lib/audit";
 import { cleanText, clientIp } from "@/lib/utils";
@@ -115,6 +115,8 @@ export async function GET(request: Request) {
         user = await prisma.user.update({ where: { id: user.id }, data: updates });
       }
     }
+
+    if (await isSuspended(user.id)) return NextResponse.redirect(new URL("/login?error=suspended", base));
 
     const guest = await readGuestKey();
     await createSession(user.id, user.role);

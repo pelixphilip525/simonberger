@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { createSession, readGuestKey, verifyPassword } from "@/lib/auth";
+import { SUSPENDED_MESSAGE, createSession, isSuspended, readGuestKey, verifyPassword } from "@/lib/auth";
 import { mergeGuestCart } from "@/lib/checkout";
 import { audit } from "@/lib/audit";
 import { rateLimit } from "@/lib/rate-limit";
@@ -15,6 +15,7 @@ export async function POST(request: Request) {
   const password = String(body?.password || "");
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || !(await verifyPassword(password, user.passwordHash))) return jsonError("Email or password is incorrect.", 401);
+  if (await isSuspended(user.id)) return jsonError(SUSPENDED_MESSAGE, 403);
 
   const guest = await readGuestKey();
   await createSession(user.id, user.role);

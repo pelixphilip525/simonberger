@@ -5,10 +5,11 @@ import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { hashToken, requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { saveSetting, getSettings, type Settings } from "@/lib/settings";
-import { dollarsToCents, cleanText, slugify } from "@/lib/utils";
+import { sendMail, siteUrl } from "@/lib/email";
+import { dollarsToCents, cleanText, formatWhen, slugify } from "@/lib/utils";
 import { assertAddress, assertPublicHttps } from "@/lib/chain";
 import { verifyPayment } from "@/lib/payments";
 import { MAX_UPLOAD_BYTES, sniffFile } from "@/lib/files";
@@ -77,6 +78,54 @@ export async function archiveProduct(formData: FormData) {
   await prisma.product.update({ where: { id }, data: { published: false, availability: "ARCHIVED" } });
   await audit({ actorId: admin.id, action: "product.archive", entityType: "Product", entityId: id });
   revalidatePath("/admin/products");
+  redirect("/admin/products?notice=archived");
+}
+
+/** Renumbers a work's photographs 0..n so sortOrder matches the order shown on the site. */
+async function renumberProductImages(productId: string, firstId?: string) {
+  const images = await prisma.productImage.findMany({ where: { productId }, orderBy: { sortOrder: "asc" } });
+  const ordered = firstId
+    ? [firstId, ...images.map((image) => image.id).filter((id) => id !== firstId)]
+    : images.map((image) => image.id);
+  await prisma.$transaction(
+    ordered.map((id, index) => prisma.productImage.update({ where: { id }, data: { sortOrder: index } })),
+  );
+}
+
+/** Moves one photograph to the front, making it the main image on the website. */
+export async function setMainProductImage(formData: FormData) {
+  const admin = await requireAdmin();
+  const imageId = String(formData.get("imageId") || "");
+  const image = await prisma.productImage.findUnique({
+    where: { id: imageId },
+    include: { product: { select: { id: true, slug: true } } },
+  });
+  if (!image) throw new Error("That photograph no longer exists.");
+  await renumberProductImages(image.productId, image.id);
+  await audit({ actorId: admin.id, action: "product.image_main", entityType: "Product", entityId: image.productId });
+  revalidatePath("/admin/products");
+  revalidatePath(`/works/${image.product.slug}`);
+  redirect(`/admin/products/${image.productId}?notice=main-updated`);
+}
+
+/**
+ * Removes a photograph from the work. The file itself is kept, because past orders
+ * may still reference the same storage key.
+ */
+export async function removeProductImage(formData: FormData) {
+  const admin = await requireAdmin();
+  const imageId = String(formData.get("imageId") || "");
+  const image = await prisma.productImage.findUnique({
+    where: { id: imageId },
+    include: { product: { select: { id: true, slug: true } } },
+  });
+  if (!image) return;
+  await prisma.productImage.delete({ where: { id: image.id } });
+  await renumberProductImages(image.productId);
+  await audit({ actorId: admin.id, action: "product.image_remove", entityType: "Product", entityId: image.productId });
+  revalidatePath("/admin/products");
+  revalidatePath(`/works/${image.product.slug}`);
+  redirect(`/admin/products/${image.productId}?notice=image-removed`);
 }
 
 export async function updateOrder(formData: FormData) {
@@ -276,6 +325,189 @@ export async function saveShipping(formData: FormData) {
   if (id) await prisma.shippingMethod.update({ where: { id }, data });
   else await prisma.shippingMethod.create({ data });
   revalidatePath("/admin/shipping");
+}
+
+/** Marks one contact message as read (read=true) or unread (read=false). */
+export async function setMessageRead(formData: FormData) {
+  await requireAdmin();
+  const id = cleanText(String(formData.get("id") || ""), 80);
+  if (!id) return;
+  const read = formData.get("read") === "true";
+  await prisma.contactMessage.updateMany({ where: { id }, data: { readAt: read ? new Date() : null } });
+  revalidatePath("/admin", "layout");
+}
+
+/** Marks every unread contact message as read. */
+export async function markAllMessagesRead() {
+  await requireAdmin();
+  await prisma.contactMessage.updateMany({ where: { readAt: null }, data: { readAt: new Date() } });
+  revalidatePath("/admin", "layout");
+}
+
+/**
+ * Emails a reply to the sender of a contact message and stores it on the message.
+ * Replies go to the studio address, so the visitor's answer reaches the studio inbox.
+ */
+export async function replyToMessage(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = cleanText(String(formData.get("id") || ""), 80);
+  const filter = String(formData.get("filter") || "all");
+  if (!id) redirect("/admin/messages");
+  const back = (notice: string) =>
+    `/admin/messages?${filter === "all" ? "" : `filter=${filter}&`}notice=${notice}&open=${id}#message-${id}`;
+
+  const body = cleanText(String(formData.get("body") || ""), 5000);
+  if (!body) redirect(back("empty"));
+
+  const message = await prisma.contactMessage.findUnique({ where: { id } });
+  if (!message) redirect("/admin/messages");
+
+  const settings = await getSettings();
+  const quoted = message.message
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+  const text = [
+    `Hello ${message.name},`,
+    "",
+    body,
+    "",
+    "Warm regards,",
+    "Simon Berger Studio",
+    "",
+    "---",
+    `You wrote on ${formatWhen(message.createdAt, true)}:`,
+    quoted,
+  ].join("\n");
+
+  let delivered: boolean;
+  try {
+    const result = await sendMail({
+      to: message.email,
+      subject: `Re: ${message.topic}`,
+      text,
+      replyTo: settings.contact.email || undefined,
+    });
+    delivered = result.delivered;
+  } catch (error) {
+    console.error("Reply email failed:", error);
+    redirect(back("failed"));
+  }
+
+  // Raw SQL: MessageReply is newer than the generated Prisma client (see schema.prisma).
+  await prisma.$executeRaw`
+    INSERT INTO "MessageReply" ("id", "messageId", "body", "sentTo", "delivered", "createdAt")
+    VALUES (${randomBytes(12).toString("hex")}, ${id}, ${body}, ${message.email}, ${delivered}, NOW())
+  `;
+  if (!message.readAt) {
+    await prisma.contactMessage.update({ where: { id }, data: { readAt: new Date() } });
+  }
+  await audit({ actorId: admin.id, action: "message.reply", entityType: "ContactMessage", entityId: id });
+  revalidatePath("/admin", "layout");
+  redirect(back(delivered ? "sent" : "saved"));
+}
+
+/* ---------- Customers ---------- */
+
+function customerPath(id: string, notice?: string) {
+  return `/admin/customers/${id}${notice ? `?notice=${notice}` : ""}`;
+}
+
+/** Name, email and phone. Email is the sign-in, so it must stay unique. */
+export async function updateCustomer(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = cleanText(String(formData.get("id") || ""), 80);
+  if (!id) redirect("/admin/customers");
+  const name = cleanText(String(formData.get("name") || ""), 120);
+  const email = cleanText(String(formData.get("email") || ""), 160).toLowerCase();
+  const phone = cleanText(String(formData.get("phone") || ""), 40) || null;
+  if (name.length < 2) redirect(customerPath(id, "name"));
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) redirect(customerPath(id, "email"));
+  const taken = await prisma.user.findFirst({ where: { email, NOT: { id } }, select: { id: true } });
+  if (taken) redirect(customerPath(id, "email-taken"));
+
+  await prisma.user.update({ where: { id }, data: { name, email, phone } });
+  await audit({ actorId: admin.id, action: "customer.update", entityType: "User", entityId: id });
+  revalidatePath("/admin", "layout");
+  redirect(customerPath(id, "saved"));
+}
+
+/** Switches a collector between CUSTOMER and ADMIN. Their sessions end so the new role applies at once. */
+export async function setCustomerRole(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = cleanText(String(formData.get("id") || ""), 80);
+  if (!id) redirect("/admin/customers");
+  const role = String(formData.get("role") || "");
+  if (role !== "CUSTOMER" && role !== "ADMIN") redirect(customerPath(id, "role"));
+  if (id === admin.id) redirect(customerPath(id, "self"));
+
+  await prisma.user.update({ where: { id }, data: { role } });
+  await prisma.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+  await audit({ actorId: admin.id, action: "customer.role", entityType: "User", entityId: id });
+  revalidatePath("/admin", "layout");
+  redirect(customerPath(id, "role-saved"));
+}
+
+/** Emails a one-hour password reset link, the same link the public "forgot password" form sends. */
+export async function sendCustomerPasswordReset(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = cleanText(String(formData.get("id") || ""), 80);
+  if (!id) redirect("/admin/customers");
+  const user = await prisma.user.findUnique({ where: { id } });
+  if (!user) redirect("/admin/customers");
+
+  const token = randomBytes(24).toString("hex");
+  await prisma.authToken.create({
+    data: {
+      userId: user.id,
+      purpose: "RESET",
+      tokenHash: hashToken(token),
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    },
+  });
+  const sent = await sendMail({
+    to: user.email,
+    subject: "Reset your password",
+    text: `The studio has sent you a link to reset your password:\n${siteUrl()}/reset-password?token=${token}\n\nThis link expires in one hour. If you did not expect this email, you can ignore it.`,
+  }).then(() => true, () => false);
+  await audit({ actorId: admin.id, action: "customer.password_reset", entityType: "User", entityId: user.id });
+  redirect(customerPath(id, sent ? "reset-sent" : "reset-failed"));
+}
+
+/** Ends every active session for a collector, on all devices. */
+export async function signOutCustomer(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = cleanText(String(formData.get("id") || ""), 80);
+  if (!id) redirect("/admin/customers");
+  if (id === admin.id) redirect(customerPath(id, "self"));
+
+  await prisma.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+  await audit({ actorId: admin.id, action: "customer.sign_out_all", entityType: "User", entityId: id });
+  redirect(customerPath(id, "signed-out"));
+}
+
+/** Suspends or reactivates an account. A suspended collector cannot sign in or use an existing session. */
+export async function setCustomerSuspended(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = cleanText(String(formData.get("id") || ""), 80);
+  if (!id) redirect("/admin/customers");
+  const suspend = formData.get("suspend") === "true";
+  if (id === admin.id) redirect(customerPath(id, "self"));
+
+  const when = suspend ? new Date() : null;
+  // Raw SQL: suspendedAt is newer than the generated Prisma client (see schema.prisma).
+  await prisma.$executeRaw`UPDATE "User" SET "suspendedAt" = CAST(${when} AS TIMESTAMP(3)) WHERE "id" = ${id}`;
+  if (suspend) {
+    await prisma.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+  }
+  await audit({
+    actorId: admin.id,
+    action: suspend ? "customer.suspend" : "customer.reactivate",
+    entityType: "User",
+    entityId: id,
+  });
+  revalidatePath("/admin", "layout");
+  redirect(customerPath(id, suspend ? "suspended" : "reactivated"));
 }
 
 function numberOrNull(value: FormDataEntryValue | null) {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { clearSession, createSession, hashPassword, hashToken } from "@/lib/auth";
+import { SUSPENDED_MESSAGE, clearSession, createSession, hashPassword, hashToken, isSuspended } from "@/lib/auth";
 import { jsonError, sameOrigin } from "@/lib/utils";
 
 export async function POST(request: Request) {
@@ -13,6 +13,7 @@ export async function POST(request: Request) {
   }
   const row = await prisma.authToken.findUnique({ where: { tokenHash: hashToken(token) } });
   if (!row || row.purpose !== "RESET" || row.usedAt || row.expiresAt < new Date()) return jsonError("This reset link is no longer valid.");
+  if (await isSuspended(row.userId)) return jsonError(SUSPENDED_MESSAGE, 403);
   await prisma.$transaction([
     prisma.user.update({ where: { id: row.userId }, data: { passwordHash: await hashPassword(password) } }),
     prisma.authToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),

@@ -17,6 +17,7 @@ model User {
   avatarUrl       String?
   role            String    @default("CUSTOMER")
   emailVerifiedAt DateTime?
+  suspendedAt     DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -377,7 +378,22 @@ model ContactMessage {
   readAt    DateTime?
   createdAt DateTime @default(now())
 
+  replies MessageReply[]
+
   @@index([createdAt])
+}
+
+/** A studio reply emailed to the sender of a ContactMessage. */
+model MessageReply {
+  id        String         @id @default(cuid())
+  messageId String
+  body      String
+  sentTo    String
+  delivered Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  message   ContactMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
 }
 
 model CallSchedule {

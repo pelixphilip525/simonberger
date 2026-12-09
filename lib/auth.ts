@@ -41,6 +41,19 @@ export function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+/**
+ * Suspension lives in its own column. Read it with SQL so it works even when the generated
+ * Prisma client predates the column (see prisma/schema.prisma, User.suspendedAt).
+ */
+export async function isSuspended(userId: string) {
+  const rows = await prisma.$queryRaw<{ suspendedAt: Date | null }[]>`
+    SELECT "suspendedAt" FROM "User" WHERE "id" = ${userId}
+  `;
+  return Boolean(rows[0]?.suspendedAt);
+}
+
+export const SUSPENDED_MESSAGE = "This account has been suspended. Contact the studio if you think this is a mistake.";
+
 export async function createSession(userId: string, role: string) {
   const id = randomBytes(18).toString("hex");
   const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
@@ -84,6 +97,7 @@ export async function getSession(): Promise<SessionUser | null> {
     });
     if (!session || session.revokedAt || session.expiresAt < new Date()) return null;
     if (session.userId !== payload.sub) return null;
+    if (await isSuspended(session.userId)) return null;
     return {
       id: session.user.id,
       email: session.user.email,

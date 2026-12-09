@@ -66,11 +66,12 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
   const card = toCard(product);
   const purchasable = isPurchasable(product);
   const { medium, frame } = splitMaterial(product.material);
-  const priceText = purchasable
-    ? formatUsd(product.priceCents)
-    : product.availability === "SOLD"
-      ? "Sold"
-      : "Price on request";
+  const priceText =
+    purchasable && product.priceCents != null
+      ? formatUsd(product.priceCents)
+      : product.availability === "SOLD"
+        ? "Sold"
+        : "Price on request";
   const shippingText =
     product.shippingNotes?.trim() || "Shipping is quoted for your destination. Collection by appointment can be arranged.";
 
@@ -83,7 +84,7 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
     image: product.images.map((image) => mediaUrl(image.storageKey)),
     ...(product.widthCm ? { width: `${product.widthCm} cm` } : {}),
     ...(product.heightCm ? { height: `${product.heightCm} cm` } : {}),
-    ...(purchasable
+    ...(purchasable && product.priceCents != null
       ? {
           offers: {
             "@type": "Offer",

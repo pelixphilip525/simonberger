@@ -263,7 +263,7 @@ export function Header({ brand }: { brand: BrandSettings }) {
               tabIndex={showBag ? undefined : -1}
               aria-hidden={!showBag}
             >
-              <Glyph name="bag" />
+              <Glyph name="basket" />
               {cartCount > 0 && (
                 <span className="pointer-events-none absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-teal px-1 text-[10px] font-medium leading-none text-white">
                   {cartCount}

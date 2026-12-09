@@ -1,14 +1,29 @@
-import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { sendMail } from "@/lib/email";
 import { cleanText } from "@/lib/utils";
+import { EmptyState, PageHeader, Panel, Pill, Tabs, btnPrimary, callChannelLabel, type Tone } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Call schedules" };
 
 const STATUSES = ["REQUESTED", "CONFIRMED", "COMPLETED", "CANCELLED"] as const;
+type Status = (typeof STATUSES)[number];
+
+const STATUS_LABEL: Record<Status, string> = {
+  REQUESTED: "Awaiting confirmation",
+  CONFIRMED: "Confirmed",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+};
+
+const STATUS_TONE: Record<Status, Tone> = {
+  REQUESTED: "attention",
+  CONFIRMED: "teal",
+  COMPLETED: "success",
+  CANCELLED: "muted",
+};
 
 type CallRow = {
   id: string;
@@ -26,6 +41,30 @@ type CallRow = {
   createdAt: Date;
 };
 
+function isStatus(value: string): value is Status {
+  return (STATUSES as readonly string[]).includes(value);
+}
+
+/** Notes are stored as "Duration: 30 minutes ($1)" followed by any client notes. */
+function splitNotes(notes: string) {
+  const match = notes.match(/^Duration: (.+?) \((\$\d+)\)/);
+  if (!match) return { duration: null as string | null, body: notes.trim() };
+  return {
+    duration: `${match[1]} · ${match[2]}`,
+    body: notes.replace(/^Duration:.*\n?/, "").trim(),
+  };
+}
+
+function dateParts(date: string, time: string) {
+  const d = new Date(`${date}T00:00:00Z`);
+  return {
+    weekday: d.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" }),
+    day: d.toLocaleDateString("en-GB", { day: "numeric", timeZone: "UTC" }),
+    month: d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }),
+    time,
+  };
+}
+
 async function updateCall(formData: FormData) {
   "use server";
   await requireAdmin();
@@ -33,7 +72,7 @@ async function updateCall(formData: FormData) {
   const status = cleanText(String(formData.get("status") || "REQUESTED"), 20).toUpperCase();
   const rawLink = cleanText(String(formData.get("meetingLink") || ""), 300);
   const meetingLink = rawLink && /^https?:\/\//i.test(rawLink) ? rawLink : null;
-  if (!id || !STATUSES.includes(status as (typeof STATUSES)[number])) return;
+  if (!id || !isStatus(status)) return;
 
   const existing = await prisma.$queryRaw<
     {
@@ -91,19 +130,22 @@ async function updateCall(formData: FormData) {
     await sendMail({ to: row.email, subject, text: body }).catch(() => undefined);
   }
 
-  revalidatePath("/admin/calls");
+  revalidatePath("/admin", "layout");
   revalidatePath("/account");
   revalidatePath("/account/calls");
 }
 
-export default async function AdminCallsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string }>;
-}) {
+/** "America/Los_Angeles" -> "Los Angeles", so it fits the narrow date column. */
+function zoneLabel(zone: string) {
+  if (!zone || zone === "UTC") return "UTC";
+  return zone.split("/").pop()?.replaceAll("_", " ") || zone;
+}
+
+export default async function AdminCallsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   await requireAdmin();
   const params = await searchParams;
-  const activeStatus = params.status?.toUpperCase() || "ALL";
+  const requested = (params.status || "").toUpperCase();
+  const activeFilter: Status | "ALL" = isStatus(requested) ? requested : "ALL";
 
   const allCalls = await prisma.$queryRaw<CallRow[]>`
     SELECT c."id", c."name", c."email", c."phone", c."preferredDate", c."preferredTime",
@@ -111,103 +153,120 @@ export default async function AdminCallsPage({
            p."title" AS "productTitle"
     FROM "CallSchedule" c
     LEFT JOIN "Product" p ON p."id" = c."productId"
-    ORDER BY c."createdAt" DESC
+    ORDER BY c."preferredDate" ASC, c."preferredTime" ASC
     LIMIT 150
   `;
 
-  const counts: Record<string, number> = { ALL: allCalls.length };
-  for (const s of STATUSES) counts[s] = 0;
-  for (const call of allCalls) counts[call.status] = (counts[call.status] || 0) + 1;
+  const countFor = (status: Status) => allCalls.filter((call) => call.status === status).length;
+  const calls = activeFilter === "ALL" ? allCalls : allCalls.filter((call) => call.status === activeFilter);
 
-  const calls =
-    activeStatus === "ALL" ? allCalls : allCalls.filter((call) => call.status === activeStatus);
+  const tabs = [
+    { label: "All", href: "/admin/calls", count: allCalls.length, active: activeFilter === "ALL" },
+    ...STATUSES.map((status) => ({
+      label: STATUS_LABEL[status],
+      href: `/admin/calls?status=${status}`,
+      count: countFor(status),
+      active: activeFilter === status,
+    })),
+  ];
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-serif text-4xl">Call schedules</h1>
-        <p className="mt-1 text-sm text-stone">
-          Private consultation calls requested by collectors. Confirming or cancelling automatically notifies the collector by email.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Client correspondence"
+        title="Call schedules"
+        description="Private consultation requests from collectors. Confirming or cancelling a call emails the collector automatically."
+      />
 
-      <div className="flex flex-wrap gap-2">
-        {(["ALL", ...STATUSES] as const).map((status) => {
-          const isCurrent = activeStatus === status;
-          return (
-            <Link
-              key={status}
-              href={status === "ALL" ? "/admin/calls" : `/admin/calls?status=${status}`}
-              className={`rounded border px-3 py-1.5 text-xs font-medium uppercase tracking-wider transition ${
-                isCurrent
-                  ? "border-teal bg-teal text-white"
-                  : "border-line bg-white text-ink hover:border-teal"
-              }`}
-            >
-              {status} ({counts[status] || 0})
-            </Link>
-          );
-        })}
-      </div>
+      <Tabs items={tabs} />
 
       {calls.length === 0 ? (
-        <p className="border border-line bg-white px-5 py-8 text-sm text-stone">
-          No call requests in this view.
-        </p>
+        <Panel>
+          <EmptyState
+            title="No calls in this view"
+            text={activeFilter === "ALL" ? "Call requests will appear here." : "Try another status."}
+          />
+        </Panel>
       ) : (
-        <div className="space-y-4">
-          {calls.map((call) => (
-            <div key={call.id} className="border border-line bg-white p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-medium text-ink">
-                    {call.name} <span className="font-normal text-stone">&lt;{call.email}&gt;</span>
+        <ul className="space-y-4">
+          {calls.map((call) => {
+            const parts = dateParts(call.preferredDate, call.preferredTime);
+            const notes = splitNotes(call.notes);
+            return (
+              <li
+                key={call.id}
+                className="grid gap-5 border border-line bg-card p-5 md:grid-cols-[132px_minmax(0,1fr)]"
+              >
+                <div className="md:border-r md:border-line md:pr-5">
+                  <p className="text-xs uppercase tracking-[0.16em] text-stone">{parts.weekday}</p>
+                  <p className="mt-1 font-serif text-3xl">
+                    {parts.day} <span className="text-lg text-stone">{parts.month}</span>
                   </p>
-                  <p className="mt-1 text-sm text-stone">
-                    {call.phone} &middot; {call.preferredDate} at {call.preferredTime} ({call.timezone}) &middot; {call.channel}
+                  <p className="mt-2 text-sm font-medium tabular-nums">{parts.time}</p>
+                  <p className="mt-1 break-words text-xs text-stone" title={call.timezone}>
+                    {zoneLabel(call.timezone)}
                   </p>
-                  {call.productTitle && (
-                    <p className="mt-1 text-sm text-teal">Artwork: {call.productTitle}</p>
-                  )}
-                  {call.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-ink">{call.notes}</p>}
                 </div>
-                <span className="border border-line bg-sand px-2.5 py-1 text-xs uppercase tracking-wider text-ink">
-                  {call.status}
-                </span>
-              </div>
 
-              <form action={updateCall} className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4">
-                <input type="hidden" name="id" value={call.id} />
-                <label className="text-xs text-stone">
-                  Status
-                  <select name="status" defaultValue={call.status} className="field mt-1 min-w-[150px]">
-                    {STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex-1 text-xs text-stone min-w-[220px]">
-                  Meeting link (https://...)
-                  <input
-                    name="meetingLink"
-                    type="url"
-                    defaultValue={call.meetingLink || ""}
-                    placeholder="https://meet.google.com/..."
-                    className="field mt-1 w-full"
-                  />
-                </label>
-                <button
-                  type="submit"
-                  className="min-h-[42px] rounded bg-teal px-4 text-sm font-medium text-white hover:bg-[#185349]"
-                >
-                  Save
-                </button>
-              </form>
-            </div>
-          ))}
-        </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-base font-medium">{call.name}</p>
+                      <p className="mt-0.5 text-sm text-stone">
+                        <a href={`mailto:${call.email}`} className="hover:text-teal">
+                          {call.email}
+                        </a>
+                        {" · "}
+                        {call.phone}
+                      </p>
+                    </div>
+                    <Pill tone={STATUS_TONE[isStatus(call.status) ? call.status : "CANCELLED"]}>
+                      {STATUS_LABEL[isStatus(call.status) ? call.status : "CANCELLED"]}
+                    </Pill>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <Pill tone="neutral">{callChannelLabel(call.channel)}</Pill>
+                    {notes.duration && <Pill tone="neutral">{notes.duration}</Pill>}
+                    {call.productTitle && <span className="text-sm text-teal">{call.productTitle}</span>}
+                  </div>
+
+                  {notes.body && <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{notes.body}</p>}
+
+                  <form
+                    action={updateCall}
+                    className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-[180px_minmax(0,1fr)_auto] sm:items-end"
+                  >
+                    <input type="hidden" name="id" value={call.id} />
+                    <label>
+                      <span className="label">Status</span>
+                      <select name="status" defaultValue={call.status} className="field">
+                        {STATUSES.map((status) => (
+                          <option key={status} value={status}>
+                            {STATUS_LABEL[status]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span className="label">Meeting link</span>
+                      <input
+                        name="meetingLink"
+                        type="url"
+                        defaultValue={call.meetingLink || ""}
+                        placeholder="https://meet.google.com/..."
+                        className="field"
+                      />
+                    </label>
+                    <button type="submit" className={btnPrimary}>
+                      Save
+                    </button>
+                  </form>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

@@ -1,42 +1,85 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
+import { getDeskCounts } from "@/lib/admin-counts";
+import { AdminNav, type AdminNavGroup } from "@/components/admin/admin-nav";
+import { AdminAlertBar, AdminToast } from "@/components/admin/admin-alerts";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Studio desk" };
 
-const links = [
-  ["/admin", "Overview"],
-  ["/admin/products", "Works"],
-  ["/admin/orders", "Orders"],
-  ["/admin/commissions", "Commissions"],
-  ["/admin/payments", "Payments"],
-  ["/admin/wallets", "Wallets"],
-  ["/admin/customers", "Customers"],
-  ["/admin/messages", "Messages"],
-  ["/admin/calls", "Call schedules"],
-  ["/admin/options", "Commission options"],
-  ["/admin/shipping", "Shipping"],
-  ["/admin/content", "Content"],
-  ["/admin/newsletter", "Newsletter"],
-];
-
 export default async function DeskLayout({ children }: { children: React.ReactNode }) {
-  const admin = await requireAdmin();
+  const [admin, counts] = await Promise.all([requireAdmin(), getDeskCounts()]);
+
+  const groups: AdminNavGroup[] = [
+    {
+      label: "Overview",
+      items: [{ href: "/admin", label: "Dashboard", icon: "dashboard" }],
+    },
+    {
+      label: "Sales",
+      items: [
+        { href: "/admin/orders", label: "Orders", icon: "bag", badge: counts.ordersAwaitingPayment },
+        { href: "/admin/commissions", label: "Commissions", icon: "filePen", badge: counts.newCommissions },
+        { href: "/admin/payments", label: "Payments", icon: "shieldCheck", badge: counts.latePayments },
+        { href: "/admin/wallets", label: "Wallets", icon: "wallet" },
+      ],
+    },
+    {
+      label: "Clients",
+      items: [
+        { href: "/admin/messages", label: "Messages", icon: "chat", badge: counts.unreadMessages },
+        { href: "/admin/calls", label: "Call schedules", icon: "phone", badge: counts.callRequests },
+        { href: "/admin/customers", label: "Customers", icon: "user" },
+        { href: "/admin/newsletter", label: "Newsletter", icon: "mail" },
+      ],
+    },
+    {
+      label: "Catalog",
+      items: [
+        { href: "/admin/products", label: "Works", icon: "frame" },
+        { href: "/admin/options", label: "Commission options", icon: "sliders" },
+        { href: "/admin/shipping", label: "Shipping", icon: "truck" },
+      ],
+    },
+    {
+      label: "Site",
+      items: [{ href: "/admin/content", label: "Content", icon: "globe" }],
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-ivory text-ink">
-      <div className="grid min-h-screen lg:grid-cols-[220px_1fr]">
-        <aside className="border-b border-line bg-sand px-5 py-6 lg:border-b-0 lg:border-r">
-          <Link href="/" className="font-serif text-2xl">Studio desk</Link>
-          <p className="mt-1 text-xs text-stone">{admin.email}</p>
-          <nav className="mt-6 flex flex-col gap-2 text-sm">
-            {links.map(([href, label]) => (
-              <Link key={href} href={href} className="hover:text-teal">{label}</Link>
-            ))}
-          </nav>
-        </aside>
-        <div className="px-5 py-8 md:px-10">{children}</div>
-      </div>
+    <div className="min-h-screen bg-ivory text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      <aside className="flex flex-col gap-6 bg-teal px-4 py-5 text-ivory lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:px-5 lg:py-7 [scrollbar-color:rgba(255,255,255,0.28)_transparent] [scrollbar-width:thin]">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <Link href="/admin" className="font-serif text-2xl text-white">
+              Studio desk
+            </Link>
+            <p className="mt-1 truncate text-xs text-mist">{admin.email}</p>
+          </div>
+        </div>
+
+        <AdminNav groups={groups} />
+
+        <div className="mt-auto hidden border-t border-white/10 pt-4 text-sm lg:block">
+          <Link href="/" className="text-mist transition hover:text-white">
+            ← Back to website
+          </Link>
+        </div>
+      </aside>
+
+      <main className="min-w-0 px-5 py-8 md:px-10 md:py-10">
+        <div className="mx-auto max-w-6xl space-y-8">
+          <AdminAlertBar counts={counts} />
+          {children}
+        </div>
+      </main>
+
+      <Suspense fallback={null}>
+        <AdminToast />
+      </Suspense>
     </div>
   );
 }

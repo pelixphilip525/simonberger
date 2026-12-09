@@ -6,6 +6,7 @@ const OAUTH_ERRORS: Record<string, string> = {
   google_not_configured: "Google sign-in is not configured yet. Please add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env.",
   google_cancelled: "Google sign-in was cancelled. You can try again or sign in with email.",
   google_failed: "Could not complete Google sign-in. Please try again.",
+  suspended: "This account has been suspended. Contact the studio if you think this is a mistake.",
 };
 
 export default async function LoginPage({
