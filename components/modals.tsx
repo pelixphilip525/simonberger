@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog } from "@/components/dialog";
-import { AuthForms } from "@/components/auth-forms";
+import { AuthModal } from "@/components/auth-modal";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { Icon } from "@/components/icons";
 import { useUi } from "@/components/providers";
@@ -22,17 +22,14 @@ export function Modals() {
   const router = useRouter();
   const modal = ui.modal;
 
+  const authMode =
+    modal.name === "login" || modal.name === "register" || modal.name === "forgot"
+      ? modal.name
+      : null;
+
   return (
     <>
-      <Dialog open={modal.name === "login"} title="Sign in" onClose={ui.close}>
-        <AuthForms mode="login" />
-      </Dialog>
-      <Dialog open={modal.name === "register"} title="Create an account" onClose={ui.close}>
-        <AuthForms mode="register" />
-      </Dialog>
-      <Dialog open={modal.name === "forgot"} title="Reset password" onClose={ui.close}>
-        <AuthForms mode="forgot" />
-      </Dialog>
+      <AuthModal mode={authMode} onClose={ui.close} />
       <Dialog open={modal.name === "newsletter"} title="Stay in the loop" onClose={ui.close}>
         <p className="mb-4 text-sm text-stone">New artworks, exhibitions, and commission openings.</p>
         <NewsletterForm compact />

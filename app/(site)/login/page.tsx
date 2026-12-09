@@ -17,14 +17,25 @@ export default async function LoginPage({
   const oauthError = error ? OAUTH_ERRORS[error] : null;
 
   return (
-    <div className="mx-auto max-w-md px-5 py-16">
-      <h1 className="mb-6 font-serif text-5xl">Sign in</h1>
-      {oauthError && (
-        <p className="mb-5 rounded-lg border border-[#A33D36]/30 bg-[#FDF4F3] px-4 py-3 text-sm text-[#A33D36]" role="alert">
-          {oauthError}
-        </p>
-      )}
-      <AuthForms mode="login" next={next} />
+    <div className="auth-standalone-page page-shell">
+      <div className="auth-modal-panel auth-modal-panel--standalone">
+        <div className="auth-modal-brand">
+          <img
+            src="/media/archive/logo/logo.png"
+            alt="Simon Berger Glass Art"
+            className="auth-modal-logo"
+            width={240}
+            height={120}
+            decoding="async"
+          />
+        </div>
+        {oauthError && (
+          <div className="auth-alert auth-alert--error mb-5" role="alert">
+            <span>{oauthError}</span>
+          </div>
+        )}
+        <AuthForms mode="login" next={next} />
+      </div>
     </div>
   );
 }
