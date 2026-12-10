@@ -17,7 +17,7 @@ export async function GET() {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") return jsonError("Unauthorized.", 401);
 
-    const [counts, latestMessage, latestCall, latestOrder, latestPayment] = await Promise.all([
+    const [counts, latestMessage, latestCall, latestOrder, latestPayment, latestUser] = await Promise.all([
       getDeskCounts(),
       prisma.contactMessage.findFirst({
         orderBy: { createdAt: "desc" },
@@ -52,6 +52,10 @@ export async function GET() {
           order: { select: { reference: true } },
           commission: { select: { reference: true } },
         },
+      }),
+      prisma.user.findFirst({
+        orderBy: { createdAt: "desc" },
+        select: { id: true, name: true, email: true, createdAt: true },
       }),
     ]);
 
@@ -91,6 +95,14 @@ export async function GET() {
             customerName: latestOrder.customerName,
             kind: latestOrder.kind,
             createdAt: latestOrder.createdAt.toISOString(),
+          }
+        : null,
+      latestUser: latestUser
+        ? {
+            id: latestUser.id,
+            name: latestUser.name,
+            email: latestUser.email,
+            createdAt: latestUser.createdAt.toISOString(),
           }
         : null,
       latestPayment: latestPayment

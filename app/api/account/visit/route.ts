@@ -1,0 +1,38 @@
+import { NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { extractClientIp, recordVisitorLocation, resolveArea } from "@/lib/user-locations";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  const session = await getSession().catch(() => null);
+
+  let lastPath: string | null = null;
+  try {
+    const body = (await request.json()) as { path?: unknown };
+    if (typeof body?.path === "string" && body.path.startsWith("/")) {
+      lastPath = body.path.slice(0, 200);
+    }
+  } catch {
+    // Optional body
+  }
+
+  const ip = extractClientIp(request.headers);
+  const geo = await resolveArea(ip, request.headers);
+
+  try {
+    await recordVisitorLocation({
+      userId: session?.id ?? null,
+      ip,
+      city: geo.city,
+      region: geo.region,
+      country: geo.country,
+      area: geo.area,
+      lastPath,
+    });
+  } catch (error) {
+    console.warn("[visit] failed to record visitor location:", error);
+  }
+
+  return NextResponse.json({ ok: true });
+}

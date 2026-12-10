@@ -97,7 +97,7 @@ export function Header({ brand }: { brand: BrandSettings }) {
   const desktop = w >= DESKTOP_MIN;
   /*
     Right-hand icon visibility (after shared 300ms responsive delay).
-    Search, Wishlist and Bag need a signed-in user; Account is always shown.
+    Search and Account are shown to everyone; Wishlist and Bag need a signed-in user.
     - ≥960: Search (from 880), Account, Wishlist, Bag
     - 880–959: Search, Account, Bag
     - 769–879: Account, Bag
@@ -107,7 +107,7 @@ export function Header({ brand }: { brand: BrandSettings }) {
   */
   const iconsVisible = w >= ICON_MIN_WIDTH;
   const compact = w < COMPACT_HEADER_MAX;
-  const showSearch = Boolean(user) && ((w >= ICON_MIN_WIDTH && w < DESKTOP_MIN) || w >= 880);
+  const showSearch = (w >= ICON_MIN_WIDTH && w < DESKTOP_MIN) || w >= 880;
   const showAccount = iconsVisible;
   const showWishlist = Boolean(user) && ((w >= 500 && w < DESKTOP_MIN) || w >= 960);
   const showBag = Boolean(user) && !compact;

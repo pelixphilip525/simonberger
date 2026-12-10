@@ -43,6 +43,12 @@ type ActivityPayload = {
     reference: string;
     updatedAt: string;
   } | null;
+  latestUser?: {
+    id: string;
+    name: string;
+    email: string;
+    createdAt: string;
+  } | null;
 };
 
 const NOTICE_MAP: Record<string, { text: string; tone: ToastTone }> = {
@@ -445,6 +451,12 @@ export function AdminLiveSync() {
             pushAdminToast(`Payment transaction submitted${ref}.`, "normal");
             shouldRefresh = true;
           }
+        }
+
+        if (data.latestUser && (!previous.latestUser || data.latestUser.id !== previous.latestUser.id)) {
+          const who = data.latestUser.name || data.latestUser.email;
+          pushAdminToast(`New user signed up — ${who}.`, "normal");
+          shouldRefresh = true;
         }
 
         if (data.counts.newCommissions > previous.counts.newCommissions) {

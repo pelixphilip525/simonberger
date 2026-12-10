@@ -42,6 +42,7 @@ export default async function DeskLayout({ children }: { children: React.ReactNo
         { href: "/admin/messages", label: "Messages", icon: "chat", badge: counts.unreadMessages },
         { href: "/admin/calls", label: "Call schedules", icon: "phone", badge: counts.callRequests },
         { href: "/admin/customers", label: "Customers", icon: "user" },
+        { href: "/admin/visitors", label: "Locations", icon: "globe" },
         { href: "/admin/newsletter", label: "Newsletter", icon: "mail" },
       ],
     },

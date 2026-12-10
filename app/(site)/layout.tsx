@@ -5,6 +5,7 @@ import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { Modals } from "@/components/modals";
 import { UserLiveSync } from "@/components/user-live-sync";
+import { UserVisitTracker } from "@/components/user-visit-tracker";
 import { LoadingGateProvider } from "@/components/loading-gate";
 import { ResponsiveProvider } from "@/components/responsive-provider";
 import type { Metadata } from "next";
@@ -49,6 +50,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <Footer brand={settings.brand} contact={settings.contact} social={settings.social} blurb={settings.homepage.footerText} />
           <Modals />
           <UserLiveSync enabled={Boolean(user)} />
+          <UserVisitTracker enabled />
         </LoadingGateProvider>
       </ResponsiveProvider>
     </Providers>
