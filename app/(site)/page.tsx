@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cached } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { cardInclude, toCard } from "@/lib/catalog";
@@ -57,29 +58,41 @@ const commissionCards = [
   },
 ];
 
-export default async function HomePage() {
-  const settings = await getSettings();
-  const featured = await prisma.product.findMany({
-    where: { published: true, featured: true, availability: { not: "ARCHIVED" } },
-    include: cardInclude,
-    orderBy: { sortOrder: "asc" },
-    take: 4,
-  });
-  const collections = await prisma.collection.findMany({
-    where: { published: true },
-    orderBy: { sortOrder: "asc" },
-    include: {
-      products: {
+function getHomeCatalog() {
+  return cached("catalog:home", 30_000, async () => {
+    const [featured, collections, sphere] = await Promise.all([
+      prisma.product.findMany({
+        where: { published: true, featured: true, availability: { not: "ARCHIVED" } },
+        include: cardInclude,
         orderBy: { sortOrder: "asc" },
-        take: 3,
+        take: 4,
+      }),
+      prisma.collection.findMany({
+        where: { published: true },
+        orderBy: { sortOrder: "asc" },
         include: {
-          product: {
-            include: { images: { take: 1, orderBy: { sortOrder: "asc" } } },
+          products: {
+            orderBy: { sortOrder: "asc" },
+            take: 3,
+            include: {
+              product: {
+                include: { images: { take: 1, orderBy: { sortOrder: "asc" } } },
+              },
+            },
           },
         },
-      },
-    },
+      }),
+      prisma.product.findUnique({
+        where: { slug: "sphere" },
+        include: { images: { take: 1, orderBy: { sortOrder: "asc" } } },
+      }),
+    ]);
+    return { featured, collections, sphere };
   });
+}
+
+export default async function HomePage() {
+  const [settings, { featured, collections, sphere }] = await Promise.all([getSettings(), getHomeCatalog()]);
   const archive = getArchive();
   const exhibitions = archive.filter((entry) => entry.kind === "exhibition" && entry.slug !== "exhibition-photographs").slice(0, 3);
   const installationImages = archive
@@ -104,10 +117,6 @@ export default async function HomePage() {
     },
   ];
   const images = aboutImages();
-  const sphere = await prisma.product.findUnique({
-    where: { slug: "sphere" },
-    include: { images: { take: 1, orderBy: { sortOrder: "asc" } } },
-  });
   const asideImage = sphere?.images[0]
     ? { src: mediaUrl(sphere.images[0].storageKey), alt: "Sphere, a glass sculpture" }
     : { src: mediaUrl("archive/WORKS/Jupiter_web.jpg"), alt: "Jupiter, a glass portrait" };

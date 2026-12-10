@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cached } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { mediaUrl } from "@/lib/files";
 import { getArchive } from "@/lib/archive";
@@ -7,8 +8,14 @@ import { PageHero } from "@/components/ui";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Collections" };
 
+function getPublishedCollections() {
+  return cached("catalog:collections", 30_000, () =>
+    prisma.collection.findMany({ where: { published: true }, orderBy: { sortOrder: "asc" } }),
+  );
+}
+
 export default async function CollectionsPage() {
-  const collections = await prisma.collection.findMany({ where: { published: true }, orderBy: { sortOrder: "asc" } });
+  const collections = await getPublishedCollections();
   const installation = getArchive().find((entry) => entry.kind === "public")?.images[0]?.src;
   return (
     <div className="collections-page mx-auto max-w-page px-page-x py-6">

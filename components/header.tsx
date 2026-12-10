@@ -25,6 +25,15 @@ const links = [
 /** Desktop nav from this width; hamburger only below. */
 const DESKTOP_MIN = 769;
 
+/** Below this width, the right-hand header icons are removed. Their links stay in the menu drawer. */
+const ICON_MIN_WIDTH = 375;
+
+/**
+ * Below this width the signed-in header row is too wide for the logo, so the bag icon is hidden
+ * (it stays in the menu drawer) and the button label shortens to "Commission".
+ */
+const COMPACT_HEADER_MAX = 500;
+
 export function Header({ brand }: { brand: BrandSettings }) {
   const pathname = usePathname();
   const { user, cartCount, wishes, open } = useUi();
@@ -87,19 +96,21 @@ export function Header({ brand }: { brand: BrandSettings }) {
 
   const desktop = w >= DESKTOP_MIN;
   /*
-    Icon visibility (after shared 300ms responsive delay):
-    - ≥1024: all 4
-    - 960–1023: Search, Wishlist, Bag
-    - 880–959: Search, Bag
-    - 769–879: Bag only
-    - 500–768: all 4 + hamburger
-    - 375–499: Search + Bag + hamburger
-    - <375: hamburger only
+    Right-hand icon visibility (after shared 300ms responsive delay).
+    Search, Wishlist and Bag need a signed-in user; Account is always shown.
+    - ≥960: Search (from 880), Account, Wishlist, Bag
+    - 880–959: Search, Account, Bag
+    - 769–879: Account, Bag
+    - 500–768: Search, Account, Wishlist, Bag + hamburger
+    - 375–499: Search, Account + hamburger (bag is in the menu drawer)
+    - <375: no icons, hamburger only (links are in the menu drawer)
   */
-  const showSearch = Boolean(user) && ((w >= 375 && w < DESKTOP_MIN) || w >= 880);
-  const showAccount = true;
+  const iconsVisible = w >= ICON_MIN_WIDTH;
+  const compact = w < COMPACT_HEADER_MAX;
+  const showSearch = Boolean(user) && ((w >= ICON_MIN_WIDTH && w < DESKTOP_MIN) || w >= 880);
+  const showAccount = iconsVisible;
   const showWishlist = Boolean(user) && ((w >= 500 && w < DESKTOP_MIN) || w >= 960);
-  const showBag = Boolean(user) && w >= 375;
+  const showBag = Boolean(user) && !compact;
   const showMenu = w < DESKTOP_MIN;
 
   const overlay = home && !solid && !menu;
@@ -161,7 +172,14 @@ export function Header({ brand }: { brand: BrandSettings }) {
           )}
           <Link href="/wishlist" onClick={() => setMenu(false)} className="flex min-h-11 w-full items-center gap-3 border border-line px-4 py-3 text-sm">
             <Icon name="heart" className="h-5 w-5" /> Wishlist
+            {wishCount > 0 && <span className="ml-auto text-stone">{wishCount}</span>}
           </Link>
+          {user && (
+            <Link href="/cart" onClick={() => setMenu(false)} className="flex min-h-11 w-full items-center gap-3 border border-line px-4 py-3 text-sm">
+              <Icon name="shoppingBag" className="h-5 w-5" /> Shopping bag
+              {cartCount > 0 && <span className="ml-auto text-stone">{cartCount}</span>}
+            </Link>
+          )}
           <Link
             href="/commissions/new"
             onClick={() => setMenu(false)}
@@ -279,7 +297,8 @@ export function Header({ brand }: { brand: BrandSettings }) {
             </Link>
 
             <Link href="/commissions/new" className="header-cta ml-1 inline-flex lg:ml-3">
-              Commission a Work
+              <span className="hidden min-[500px]:inline">Commission a Work</span>
+              <span className="min-[500px]:hidden">Commission</span>
             </Link>
 
             <button

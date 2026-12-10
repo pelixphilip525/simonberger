@@ -115,7 +115,7 @@ export function HeaderSearch({
 
       <button
         type="button"
-        className={cn("header-icon grid place-items-center", hoverClass)}
+        className={cn("header-icon grid place-items-center", hoverClass, !show && "is-collapsed")}
         aria-label={open ? "Close search" : "Search"}
         aria-expanded={open}
         tabIndex={show ? undefined : -1}

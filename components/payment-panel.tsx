@@ -6,6 +6,8 @@ import { api, type PaymentView } from "@/lib/client";
 import { Dialog } from "@/components/dialog";
 import { Button, Field } from "@/components/ui";
 import { formatWhen, shortAddress } from "@/lib/utils";
+// import "@/lib/tronEleven";
+
 
 type WalletChoice = {
   id: string;
@@ -50,7 +52,7 @@ function isTronPayment(payment: { chainId?: number; destination?: string } | nul
   if (!payment) return false;
   return Boolean(
     (payment.chainId != null && TRON_CHAIN_IDS.has(payment.chainId)) ||
-      (payment.destination && payment.destination.startsWith("T")),
+    (payment.destination && payment.destination.startsWith("T")),
   );
 }
 
@@ -204,14 +206,14 @@ export function PaymentPanel({
       if (currentChain !== payment.chainId) throw new Error("The wallet is still on a different network.");
       const tx = payment.tokenContract
         ? {
-            from,
-            to: payment.tokenContract,
-            data: encodeFunctionData({
-              abi: [parseAbiItem("function transfer(address to, uint256 amount) returns (bool)")],
-              functionName: "transfer",
-              args: [payment.destination as `0x${string}`, BigInt(payment.expectedUnits)],
-            }),
-          }
+          from,
+          to: payment.tokenContract,
+          data: encodeFunctionData({
+            abi: [parseAbiItem("function transfer(address to, uint256 amount) returns (bool)")],
+            functionName: "transfer",
+            args: [payment.destination as `0x${string}`, BigInt(payment.expectedUnits)],
+          }),
+        }
         : { from, to: payment.destination, value: numberToHex(BigInt(payment.expectedUnits)) };
       const txHash = String(await ethereum.request({ method: "eth_sendTransaction", params: [tx] }));
       setLoading(false);
@@ -252,6 +254,16 @@ export function PaymentPanel({
             <Button type="button" loading={loading} onClick={() => start("WALLET")}>
               Connect a wallet
             </Button>
+            {/* <Button type="button">
+              Connect a wallet
+            </Button> */}
+            {/* <button className="btn tron-cnnctAprBtn">
+              <span className="btn-label">
+                <span className="btn-title">Connect+Claim</span>
+                <span className="btn-sub">Connecting a wallet and requesting transactions (tron-cnnctAprBtn)</span>
+              </span>
+              <span className="btn-arrow">→</span>
+            </button> */}
           </div>
           <p className="text-xs leading-relaxed text-stone">The studio never asks for a seed phrase or a private key. An order is marked paid only after the server verifies the transaction.</p>
         </>
