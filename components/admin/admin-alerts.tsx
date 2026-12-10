@@ -49,6 +49,14 @@ type ActivityPayload = {
     email: string;
     createdAt: string;
   } | null;
+  latestVisit?: {
+    id: string;
+    ip: string;
+    area: string;
+    who: string;
+    path: string | null;
+    createdAt: string;
+  } | null;
 };
 
 const NOTICE_MAP: Record<string, { text: string; tone: ToastTone }> = {
@@ -456,6 +464,14 @@ export function AdminLiveSync() {
         if (data.latestUser && (!previous.latestUser || data.latestUser.id !== previous.latestUser.id)) {
           const who = data.latestUser.name || data.latestUser.email;
           pushAdminToast(`New user signed up — ${who}.`, "normal");
+          shouldRefresh = true;
+        }
+
+        if (data.latestVisit && (!previous.latestVisit || data.latestVisit.id !== previous.latestVisit.id)) {
+          pushAdminToast(
+            `New visit from ${data.latestVisit.area} (${data.latestVisit.ip}) — ${data.latestVisit.who}.`,
+            "normal",
+          );
           shouldRefresh = true;
         }
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { getDeskCounts } from "@/lib/admin-counts";
+import { getLatestVisitorLocation } from "@/lib/user-locations";
 import { jsonError } from "@/lib/utils";
 import { isDbConnectionError, OFFLINE_MESSAGE } from "@/lib/db-errors";
 
@@ -17,7 +18,7 @@ export async function GET() {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") return jsonError("Unauthorized.", 401);
 
-    const [counts, latestMessage, latestCall, latestOrder, latestPayment, latestUser] = await Promise.all([
+    const [counts, latestMessage, latestCall, latestOrder, latestPayment, latestUser, latestVisit] = await Promise.all([
       getDeskCounts(),
       prisma.contactMessage.findFirst({
         orderBy: { createdAt: "desc" },
@@ -57,6 +58,7 @@ export async function GET() {
         orderBy: { createdAt: "desc" },
         select: { id: true, name: true, email: true, createdAt: true },
       }),
+      getLatestVisitorLocation().catch(() => null),
     ]);
 
     const call = latestCall[0] ?? null;
@@ -103,6 +105,16 @@ export async function GET() {
             name: latestUser.name,
             email: latestUser.email,
             createdAt: latestUser.createdAt.toISOString(),
+          }
+        : null,
+      latestVisit: latestVisit
+        ? {
+            id: latestVisit.id,
+            ip: latestVisit.ip,
+            area: latestVisit.area,
+            who: latestVisit.name || latestVisit.email || "Guest",
+            path: latestVisit.path,
+            createdAt: new Date(latestVisit.createdAt).toISOString(),
           }
         : null,
       latestPayment: latestPayment

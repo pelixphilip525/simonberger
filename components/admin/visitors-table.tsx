@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { formatWhen } from "@/lib/utils";
 import { EmptyState, Panel, Pill, tableClass } from "@/components/admin/ui";
-
-const controlClass =
-  "w-full rounded-sm border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition focus:border-teal";
+import { pushAdminToast } from "@/components/admin/admin-alerts";
 
 export type VisitorRowItem = {
   id: string;
@@ -23,23 +22,34 @@ export type VisitorRowItem = {
 type VisitorTypeFilter = "all" | "registered" | "guest";
 type SortKey = "newest" | "oldest" | "area" | "ip" | "visitor";
 
+const controlClass =
+  "w-full rounded-sm border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition focus:border-teal";
+
 export function VisitorsTable({ rows }: { rows: VisitorRowItem[] }) {
+  const router = useRouter();
+  const [items, setItems] = useState<VisitorRowItem[]>(rows);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
   const [query, setQuery] = useState("");
   const [visitorType, setVisitorType] = useState<VisitorTypeFilter>("all");
   const [areaFilter, setAreaFilter] = useState("all");
   const [sort, setSort] = useState<SortKey>("newest");
 
+  useEffect(() => {
+    setItems(rows);
+  }, [rows]);
+
   const areaOptions = useMemo(() => {
     const set = new Set<string>();
-    for (const row of rows) {
+    for (const row of items) {
       if (row.area) set.add(row.area);
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [rows]);
+  }, [items]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = rows.filter((row) => {
+    const list = items.filter((row) => {
       if (visitorType === "registered" && !row.userId) return false;
       if (visitorType === "guest" && row.userId) return false;
       if (areaFilter !== "all" && row.area !== areaFilter) return false;
@@ -73,7 +83,44 @@ export function VisitorsTable({ rows }: { rows: VisitorRowItem[] }) {
       }
     });
     return sorted;
-  }, [rows, query, visitorType, areaFilter, sort]);
+  }, [items, query, visitorType, areaFilter, sort]);
+
+  async function handleDelete(id: string) {
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/admin/visitors?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!res.ok) {
+        pushAdminToast("Could not delete location record.", "error");
+        return;
+      }
+      setItems((prev) => prev.filter((item) => item.id !== id));
+      pushAdminToast("Location record deleted.", "normal");
+      router.refresh();
+    } catch {
+      pushAdminToast("Could not delete location record.", "error");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  async function handleClearAll() {
+    if (!window.confirm("Delete all location history records?")) return;
+    setClearing(true);
+    try {
+      const res = await fetch("/api/admin/visitors?all=1", { method: "DELETE" });
+      if (!res.ok) {
+        pushAdminToast("Could not clear location history.", "error");
+        return;
+      }
+      setItems([]);
+      pushAdminToast("All location history cleared.", "normal");
+      router.refresh();
+    } catch {
+      pushAdminToast("Could not clear location history.", "error");
+    } finally {
+      setClearing(false);
+    }
+  }
 
   const hasFilters = Boolean(query.trim()) || visitorType !== "all" || areaFilter !== "all" || sort !== "newest";
 
@@ -143,17 +190,29 @@ export function VisitorsTable({ rows }: { rows: VisitorRowItem[] }) {
             </button>
           )}
         </div>
-        <p className="mt-3 text-xs text-stone">
-          Showing {filtered.length} of {rows.length} {rows.length === 1 ? "visit" : "visits"}.
-        </p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone">
+          <span>
+            Showing {filtered.length} of {items.length} {items.length === 1 ? "visit" : "visits"}.
+          </span>
+          {items.length > 0 && (
+            <button
+              type="button"
+              disabled={clearing}
+              onClick={handleClearAll}
+              className="rounded-sm border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+            >
+              {clearing ? "Clearing..." : "Clear all"}
+            </button>
+          )}
+        </div>
       </Panel>
 
       <Panel padded={false}>
         {filtered.length === 0 ? (
           <EmptyState
-            title={rows.length === 0 ? "No location history yet" : "No matching visits"}
+            title={items.length === 0 ? "No location history yet" : "No matching visits"}
             text={
-              rows.length === 0
+              items.length === 0
                 ? "Every visit to the website (registered or guest) will be logged here with its IP address, area, and timestamp."
                 : "Try adjusting your search or filters."
             }
@@ -168,6 +227,7 @@ export function VisitorsTable({ rows }: { rows: VisitorRowItem[] }) {
                   <th className={tableClass.th}>Area</th>
                   <th className={tableClass.th}>Page</th>
                   <th className={tableClass.th}>Visited At</th>
+                  <th className={`${tableClass.th} text-right`}>Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -191,6 +251,16 @@ export function VisitorsTable({ rows }: { rows: VisitorRowItem[] }) {
                     </td>
                     <td className={`${tableClass.td} font-mono text-xs text-stone`}>{row.path || "/"}</td>
                     <td className={`${tableClass.td} text-stone`}>{formatWhen(row.createdAt)}</td>
+                    <td className={`${tableClass.td} text-right`}>
+                      <button
+                        type="button"
+                        disabled={deletingId === row.id}
+                        onClick={() => handleDelete(row.id)}
+                        className="rounded-sm border border-line px-2.5 py-1 text-xs font-medium text-stone transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                      >
+                        {deletingId === row.id ? "Deleting..." : "Delete"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

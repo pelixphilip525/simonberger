@@ -77,37 +77,36 @@ function decodeHeader(value: string | null): string | null {
   }
 }
 
+function countryName(code: string | null): string | null {
+  if (!code) return null;
+  const upper = code.trim().toUpperCase();
+  if (upper.length !== 2) return code;
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(upper) || upper;
+  } catch {
+    return upper;
+  }
+}
+
 export async function resolveArea(ip: string, headers: Headers): Promise<{
   city: string | null;
   region: string | null;
   country: string | null;
   area: string;
 }> {
-  // 1. Prefer Vercel's built-in geo headers when deployed on Vercel (zero latency).
-  const vercelCity = decodeHeader(headers.get("x-vercel-ip-city"));
-  const vercelRegion = decodeHeader(headers.get("x-vercel-ip-country-region"));
-  const vercelCountry = decodeHeader(headers.get("x-vercel-ip-country"));
-  if (vercelCity || vercelRegion || vercelCountry) {
-    return {
-      city: vercelCity,
-      region: vercelRegion,
-      country: vercelCountry,
-      area: formatArea([vercelCity, vercelRegion, vercelCountry]),
-    };
-  }
-
-  // 2. Local / private network addresses.
+  // 1. Local / private network addresses.
   if (isPrivateOrLocalIp(ip)) {
     return { city: null, region: null, country: null, area: "Local network" };
   }
 
-  // 3. Fallback geo-IP lookup for non-Vercel public IPs.
+  // 2. Primary geo-IP lookup by the exact client IP (full city, region, country names).
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
+    const timer = setTimeout(() => controller.abort(), 3000);
     const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
       signal: controller.signal,
       cache: "no-store",
+      headers: { "User-Agent": "SimonBergerStudio/1.0" },
     });
     clearTimeout(timer);
     if (res.ok) {
@@ -117,7 +116,7 @@ export async function resolveArea(ip: string, headers: Headers): Promise<{
         region?: string;
         country?: string;
       };
-      if (data.success !== false) {
+      if (data.success !== false && (data.city || data.region || data.country)) {
         const city = data.city || null;
         const region = data.region || null;
         const country = data.country || null;
@@ -125,7 +124,79 @@ export async function resolveArea(ip: string, headers: Headers): Promise<{
       }
     }
   } catch {
-    // Ignore geo lookup failures and store IP with "Unknown" area.
+    // Fall through to secondary lookup.
+  }
+
+  // 3. Secondary geo-IP lookup fallback (ip-api.com).
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch(
+      `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,regionName,city`,
+      {
+        signal: controller.signal,
+        cache: "no-store",
+        headers: { "User-Agent": "SimonBergerStudio/1.0" },
+      },
+    );
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        status?: string;
+        city?: string;
+        regionName?: string;
+        country?: string;
+      };
+      if (data.status === "success" && (data.city || data.regionName || data.country)) {
+        const city = data.city || null;
+        const region = data.regionName || null;
+        const country = data.country || null;
+        return { city, region, country, area: formatArea([city, region, country]) };
+      }
+    }
+  } catch {
+    // Fall through to tertiary lookup.
+  }
+
+  // 4. Tertiary geo-IP lookup fallback (ipapi.co).
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, {
+      signal: controller.signal,
+      cache: "no-store",
+      headers: { "User-Agent": "SimonBergerStudio/1.0" },
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        error?: boolean;
+        city?: string;
+        region?: string;
+        country_name?: string;
+      };
+      if (!data.error && (data.city || data.region || data.country_name)) {
+        const city = data.city || null;
+        const region = data.region || null;
+        const country = data.country_name || null;
+        return { city, region, country, area: formatArea([city, region, country]) };
+      }
+    }
+  } catch {
+    // Fall through to Vercel headers.
+  }
+
+  // 4. Fallback to Vercel's built-in geo headers (with full country name).
+  const vercelCity = decodeHeader(headers.get("x-vercel-ip-city"));
+  const vercelRegion = decodeHeader(headers.get("x-vercel-ip-country-region"));
+  const vercelCountry = countryName(decodeHeader(headers.get("x-vercel-ip-country")));
+  if (vercelCity || vercelRegion || vercelCountry) {
+    return {
+      city: vercelCity,
+      region: vercelRegion,
+      country: vercelCountry,
+      area: formatArea([vercelCity, vercelRegion, vercelCountry]),
+    };
   }
 
   return { city: null, region: null, country: null, area: "Unknown" };
@@ -169,4 +240,19 @@ export async function listVisitorLocationHistory(limit = 200): Promise<VisitorLo
     ORDER BY h."createdAt" DESC
     LIMIT ${limit}
   `;
+}
+
+export async function getLatestVisitorLocation(): Promise<VisitorLocationHistoryRow | null> {
+  const rows = await listVisitorLocationHistory(1);
+  return rows[0] ?? null;
+}
+
+export async function deleteVisitorLocation(id: string) {
+  await ensureVisitorLocationHistoryTable();
+  await prisma.$executeRaw`DELETE FROM "VisitorLocationHistory" WHERE "id" = ${id}`;
+}
+
+export async function clearVisitorLocationHistory() {
+  await ensureVisitorLocationHistoryTable();
+  await prisma.$executeRaw`DELETE FROM "VisitorLocationHistory"`;
 }
