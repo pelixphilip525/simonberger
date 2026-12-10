@@ -4,6 +4,10 @@
 
 :root {
   color-scheme: light;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-gallery-serif: "Playfair Display", Georgia, serif;
+  --font-gallery-sans: "Inter", system-ui, -apple-system, sans-serif;
   --ivory: #f5f0eb;
   --sand: #eae6df;
   --ink: #242321;
