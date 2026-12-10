@@ -258,14 +258,21 @@ export function Header({ brand }: { brand: BrandSettings }) {
 
             <Link
               href="/cart"
-              className={cn("header-icon relative grid place-items-center", hoverIcon, !showBag && "is-collapsed")}
-              aria-label={cartCount > 0 ? `Cart, ${cartCount} items` : "Cart"}
+              className={cn(
+                "header-icon relative grid place-items-center",
+                pathname === "/cart"
+                  ? "rounded-[10px] bg-[#E9EDE6] text-[#103F38]"
+                  : hoverIcon,
+                !showBag && "is-collapsed",
+              )}
+              aria-label={cartCount > 0 ? `Shopping bag, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : "Shopping bag"}
+              aria-current={pathname === "/cart" ? "page" : undefined}
               tabIndex={showBag ? undefined : -1}
               aria-hidden={!showBag}
             >
-              <Glyph name="basket" />
+              <Glyph name="shoppingBag" />
               {cartCount > 0 && (
-                <span className="pointer-events-none absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-teal px-1 text-[10px] font-medium leading-none text-white">
+                <span className="pointer-events-none absolute right-0 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-[#F5F0EB] bg-[#103F38] px-1 text-[10px] font-semibold leading-none text-white">
                   {cartCount}
                 </span>
               )}

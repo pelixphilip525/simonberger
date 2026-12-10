@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { markAllMessagesRead, replyToMessage, setMessageRead } from "@/app/admin/actions";
 import { cn, formatWhen } from "@/lib/utils";
-import { EmptyState, PageHeader, Panel, Pill, Tabs, btnPrimary, btnSecondary } from "@/components/admin/ui";
+import { EmptyState, PageHeader, Panel, Tabs, btnPrimary, btnSecondary } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Messages" };
@@ -17,25 +17,6 @@ type ReplyRow = {
   createdAt: Date;
 };
 
-const NOTICES: Record<string, { className: string; text: string }> = {
-  sent: {
-    className: "border-emerald-300 bg-emerald-50 text-emerald-900",
-    text: "Reply sent by email. It is saved under the message.",
-  },
-  saved: {
-    className: "border-amber-300 bg-amber-50 text-amber-900",
-    text: "Reply saved, but email is not configured, so it was written to data/outbox instead. Set SMTP in .env to deliver it.",
-  },
-  failed: {
-    className: "border-red-300 bg-red-50 text-red-900",
-    text: "The reply could not be sent. Check the SMTP settings in .env and try again. Nothing was saved.",
-  },
-  empty: {
-    className: "border-red-300 bg-red-50 text-red-900",
-    text: "Write a reply before sending.",
-  },
-};
-
 export default async function MessagesPage({
   searchParams,
 }: {
@@ -43,7 +24,6 @@ export default async function MessagesPage({
 }) {
   const params = await searchParams;
   const filter = params.filter === "unread" || params.filter === "read" ? params.filter : "all";
-  const notice = params.notice ? NOTICES[params.notice] : undefined;
   const openId = params.open ?? "";
   const where =
     filter === "unread" ? { readAt: null } : filter === "read" ? { readAt: { not: null } } : {};
@@ -54,7 +34,6 @@ export default async function MessagesPage({
     prisma.contactMessage.count({ where: { readAt: null } }),
   ]);
 
-  // Raw SQL: MessageReply is newer than the generated Prisma client (see schema.prisma).
   const messageIds = messages.map((message) => message.id);
   const replies = messageIds.length
     ? await prisma.$queryRaw<ReplyRow[]>`
@@ -71,7 +50,10 @@ export default async function MessagesPage({
 
   const productIds = [...new Set(messages.map((m) => m.productId).filter((id): id is string => Boolean(id)))];
   const products = productIds.length
-    ? await prisma.product.findMany({ where: { id: { in: productIds } }, select: { id: true, title: true, slug: true } })
+    ? await prisma.product.findMany({
+        where: { id: { in: productIds } },
+        select: { id: true, title: true, slug: true },
+      })
     : [];
   const productById = new Map(products.map((product) => [product.id, product]));
 
@@ -98,23 +80,23 @@ export default async function MessagesPage({
         }
       />
 
-      {notice && (
-        <div role="status" className={cn("border px-4 py-3 text-sm", notice.className)}>
-          {notice.text}
-        </div>
-      )}
-
       <Tabs items={tabs} />
 
       {messages.length === 0 ? (
         <Panel>
           <EmptyState
-            title={filter === "unread" ? "No unread messages" : filter === "read" ? "No read messages" : "No messages yet"}
+            title={
+              filter === "unread"
+                ? "No unread messages"
+                : filter === "read"
+                  ? "No read messages"
+                  : "No messages yet"
+            }
             text="New enquiries will appear here."
           />
         </Panel>
       ) : (
-        <ul className="space-y-4">
+        <ul className="space-y-3">
           {messages.map((message) => {
             const product = message.productId ? productById.get(message.productId) : undefined;
             const isUnread = !message.readAt;
@@ -123,14 +105,23 @@ export default async function MessagesPage({
               <li
                 key={message.id}
                 id={`message-${message.id}`}
-                className={cn("scroll-mt-24 border border-line bg-card p-5", isUnread && "border-l-4 border-l-amber-500")}
+                className={cn(
+                  "scroll-mt-24 border border-line bg-card",
+                  isUnread && "border-l-[3px] border-l-teal",
+                )}
               >
-                <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-4 px-5 pt-5">
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {isUnread && <Pill tone="attention">New</Pill>}
-                      <p className={cn("text-base", isUnread ? "font-semibold" : "font-medium")}>{message.name}</p>
-                      <a href={`mailto:${message.email}`} className="text-sm text-teal hover:underline">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      {isUnread && (
+                        <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-teal">
+                          New
+                        </span>
+                      )}
+                      <p className={cn("text-base", isUnread ? "font-medium" : "font-normal")}>
+                        {message.name}
+                      </p>
+                      <a href={`mailto:${message.email}`} className="text-sm text-stone hover:text-teal">
                         {message.email}
                       </a>
                     </div>
@@ -149,18 +140,23 @@ export default async function MessagesPage({
 
                   <form action={setMessageRead}>
                     <input type="hidden" name="id" value={message.id} />
+                    <input type="hidden" name="filter" value={filter} />
                     <input type="hidden" name="read" value={isUnread ? "true" : "false"} />
-                    <button type="submit" className={btnSecondary}>
+                    <button type="submit" className={`${btnSecondary} px-3 py-1.5 text-xs`}>
                       {isUnread ? "Mark as read" : "Mark as unread"}
                     </button>
                   </form>
                 </div>
 
-                <p className="mt-4 whitespace-pre-line border-t border-line pt-4 text-sm leading-relaxed">{message.message}</p>
+                <p className="mt-4 whitespace-pre-line px-5 text-sm leading-relaxed text-ink">
+                  {message.message}
+                </p>
 
                 {messageReplies.length > 0 && (
-                  <div className="mt-4 space-y-3 border-t border-line pt-4">
-                    <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone">Your replies</p>
+                  <div className="mt-4 space-y-3 border-t border-line px-5 pt-4">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone">
+                      Your replies
+                    </p>
                     {messageReplies.map((reply) => (
                       <div key={reply.id} className="bg-ivory px-4 py-3 text-sm">
                         <p className="whitespace-pre-line leading-relaxed">{reply.body}</p>
@@ -173,9 +169,11 @@ export default async function MessagesPage({
                   </div>
                 )}
 
-                <details className="mt-4 border-t border-line pt-4" open={openId === message.id}>
-                  <summary className={cn(btnSecondary, "cursor-pointer list-none")}>Reply by email</summary>
-                  <form action={replyToMessage} className="mt-4 space-y-3">
+                <details className="mt-4 border-t border-line" open={openId === message.id}>
+                  <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-teal transition hover:bg-ivory/60">
+                    Reply by email
+                  </summary>
+                  <form action={replyToMessage} className="space-y-3 border-t border-line px-5 py-4">
                     <input type="hidden" name="id" value={message.id} />
                     <input type="hidden" name="filter" value={filter} />
                     <label className="block">

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { mediaUrl } from "@/lib/files";
 import { ProductForm } from "@/components/admin/product-form";
-import { PageHeader, Panel, Pill, btnSecondary } from "@/components/admin/ui";
+import { PageHeader, Panel, btnDanger, btnSecondary } from "@/components/admin/ui";
 import { archiveProduct, removeProductImage, setMainProductImage } from "@/app/admin/actions";
 
 export const dynamic = "force-dynamic";
@@ -15,12 +15,17 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
     prisma.category.findMany({ orderBy: { sortOrder: "asc" } }),
   ]);
   if (!product) notFound();
+
   return (
     <div className="space-y-8">
       <PageHeader
         eyebrow="Edit work"
         title={product.title}
-        description={product.published ? "Published. Visitors can see this work on the website." : "Hidden. Visitors cannot see this work until it is published."}
+        description={
+          product.published
+            ? "Published. Visitors can see this work on the website."
+            : "Hidden. Visitors cannot see this work until it is published."
+        }
         actions={
           <Link href="/admin/products" className={btnSecondary}>
             Back to works
@@ -39,10 +44,15 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
             {product.images.map((image, index) => (
               <li key={image.id} className="overflow-hidden border border-line bg-ivory">
                 <div className="relative flex aspect-[4/3] items-center justify-center bg-sand">
-                  <img src={mediaUrl(image.storageKey)} alt={image.alt || product.title} loading="lazy" className="h-full w-full object-contain" />
+                  <img
+                    src={mediaUrl(image.storageKey)}
+                    alt={image.alt || product.title}
+                    loading="lazy"
+                    className="h-full w-full object-contain"
+                  />
                   {index === 0 && (
-                    <span className="absolute left-2 top-2">
-                      <Pill tone="teal">Main</Pill>
+                    <span className="absolute left-2 top-2 bg-teal px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-white">
+                      Main
                     </span>
                   )}
                 </div>
@@ -52,15 +62,15 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
                   ) : (
                     <form action={setMainProductImage}>
                       <input type="hidden" name="imageId" value={image.id} />
-                      <button type="submit" className={`${btnSecondary} px-3 py-1.5 text-xs`}>
+                      <button type="submit" className="text-xs font-medium text-teal hover:underline">
                         Make main
                       </button>
                     </form>
                   )}
                   <form action={removeProductImage}>
                     <input type="hidden" name="imageId" value={image.id} />
-                    <button type="submit" className="text-xs font-medium text-red-900 hover:underline">
-                      Remove from work
+                    <button type="submit" className="text-xs font-medium text-[#8A3B34] hover:underline">
+                      Remove
                     </button>
                   </form>
                 </div>
@@ -70,16 +80,21 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
         )}
       </Panel>
 
-      <ProductForm categories={categories} product={product} />
+      <Panel title="Details" description="Title, pricing, availability, and catalogue fields.">
+        <ProductForm categories={categories} product={product} />
+      </Panel>
 
-      <Panel title="Hide this work" description="Archiving hides the work from the website and marks it as archived.">
-        <form action={archiveProduct}>
+      <div className="border-t border-line pt-6">
+        <p className="text-sm text-stone">
+          Archiving hides the work from the website and marks it as archived.
+        </p>
+        <form action={archiveProduct} className="mt-3">
           <input type="hidden" name="id" value={product.id} />
-          <button type="submit" className="text-sm font-medium text-red-900 hover:underline">
+          <button type="submit" className={btnDanger}>
             Archive this work
           </button>
         </form>
-      </Panel>
+      </div>
     </div>
   );
 }

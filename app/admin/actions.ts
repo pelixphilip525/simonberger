@@ -69,7 +69,7 @@ export async function saveProduct(formData: FormData) {
   await audit({ actorId: admin.id, action: "product.save", entityType: "Product", entityId: product.id });
   revalidatePath("/admin/products");
   revalidatePath(`/works/${product.slug}`);
-  redirect(`/admin/products/${product.id}`);
+  redirect(`/admin/products/${product.id}?notice=product-saved`);
 }
 
 export async function archiveProduct(formData: FormData) {
@@ -178,6 +178,7 @@ export async function updateOrder(formData: FormData) {
   }
   await audit({ actorId: admin.id, action: "order.update", entityType: "Order", entityId: id });
   revalidatePath(`/admin/orders/${id}`);
+  redirect(`/admin/orders/${id}?notice=order-updated`);
 }
 
 export async function recordRefund(formData: FormData) {
@@ -188,6 +189,8 @@ export async function recordRefund(formData: FormData) {
     data: { status: "FAILED", failureReason: `Refund recorded by the studio. Hash: ${cleanText(String(formData.get("txHash") || ""), 80)}` },
   });
   await audit({ actorId: admin.id, action: "payment.refund-recorded", entityType: "Payment", entityId: id });
+  revalidatePath("/admin/payments");
+  redirect("/admin/payments?notice=refund-recorded");
 }
 
 export async function acceptLatePayment(formData: FormData) {
@@ -195,6 +198,7 @@ export async function acceptLatePayment(formData: FormData) {
   const id = String(formData.get("paymentId"));
   await verifyPayment(id, { ignoreExpiry: true, actorId: admin.id });
   revalidatePath("/admin/payments");
+  redirect("/admin/payments?notice=payment-accepted");
 }
 
 export async function updateCommission(formData: FormData) {
@@ -223,6 +227,7 @@ export async function updateCommission(formData: FormData) {
   }
   await audit({ actorId: admin.id, action: "commission.update", entityType: "Commission", entityId: id });
   revalidatePath(`/admin/commissions/${id}`);
+  redirect(`/admin/commissions/${id}?notice=commission-updated`);
 }
 
 export async function saveWallet(formData: FormData) {
@@ -249,6 +254,7 @@ export async function saveWallet(formData: FormData) {
     : await prisma.walletConfig.create({ data });
   await audit({ actorId: admin.id, action: "wallet.save", entityType: "Wallet", entityId: row.id });
   revalidatePath("/admin/wallets");
+  redirect("/admin/wallets?notice=wallet-saved");
 }
 
 export async function saveContent(formData: FormData) {
@@ -292,6 +298,7 @@ export async function saveContent(formData: FormData) {
   await saveSetting("commissions", { chargeRateCard: formData.get("chargeRateCard") === "on" });
   revalidatePath("/");
   revalidatePath("/admin/content");
+  redirect("/admin/content?notice=content-saved");
 }
 
 export async function saveOption(formData: FormData) {
@@ -309,6 +316,7 @@ export async function saveOption(formData: FormData) {
   if (id) await prisma.commissionOption.update({ where: { id }, data });
   else await prisma.commissionOption.create({ data });
   revalidatePath("/admin/options");
+  redirect("/admin/options?notice=option-saved");
 }
 
 export async function saveShipping(formData: FormData) {
@@ -325,16 +333,20 @@ export async function saveShipping(formData: FormData) {
   if (id) await prisma.shippingMethod.update({ where: { id }, data });
   else await prisma.shippingMethod.create({ data });
   revalidatePath("/admin/shipping");
+  redirect("/admin/shipping?notice=shipping-saved");
 }
 
 /** Marks one contact message as read (read=true) or unread (read=false). */
 export async function setMessageRead(formData: FormData) {
   await requireAdmin();
   const id = cleanText(String(formData.get("id") || ""), 80);
-  if (!id) return;
+  const filter = String(formData.get("filter") || "all");
+  if (!id) redirect("/admin/messages");
   const read = formData.get("read") === "true";
   await prisma.contactMessage.updateMany({ where: { id }, data: { readAt: read ? new Date() : null } });
   revalidatePath("/admin", "layout");
+  const qs = filter === "all" ? "" : `filter=${filter}&`;
+  redirect(`/admin/messages?${qs}notice=${read ? "marked-read" : "marked-unread"}&open=${id}#message-${id}`);
 }
 
 /** Marks every unread contact message as read. */
@@ -342,6 +354,7 @@ export async function markAllMessagesRead() {
   await requireAdmin();
   await prisma.contactMessage.updateMany({ where: { readAt: null }, data: { readAt: new Date() } });
   revalidatePath("/admin", "layout");
+  redirect("/admin/messages?notice=all-read");
 }
 
 /**

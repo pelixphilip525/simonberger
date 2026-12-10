@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { updateOrder, recordRefund } from "@/app/admin/actions";
-import { formatUsd } from "@/lib/utils";
+import { formatUsd, statusLabel } from "@/lib/utils";
+import { AdminField, PageHeader, Panel, Pill, btnPrimary, btnDanger, humanize, paymentTone } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -12,32 +14,89 @@ export default async function OrderAdmin({ params }: { params: Promise<{ id: str
   const order = await prisma.order.findUnique({ where: { id }, include: { items: true, payments: true, shipment: true, messages: true } });
   if (!order) notFound();
   return (
-    <div className="max-w-3xl">
-      <h1 className="font-serif text-5xl">{order.reference}</h1>
-      <p className="mt-2 text-sm text-stone">{order.email} · {order.kind} · {order.paymentStatus}</p>
-      <ul className="mt-4 text-sm">{order.items.map((item) => <li key={item.id}>{item.title} · {item.unitPriceCents == null ? "Unpriced" : formatUsd(item.unitPriceCents)}</li>)}</ul>
-      <form action={updateOrder} className="mt-6 grid gap-3 border border-line bg-white p-5">
-        <input type="hidden" name="id" value={order.id} />
-        <label><span className="label">Status</span>
-          <select className="field" name="status" defaultValue={order.status}>{statuses.map((status) => <option key={status}>{status}</option>)}</select>
-        </label>
-        <label><span className="label">Quoted artwork price USD</span><input className="field" name="price" defaultValue={order.subtotalCents ? (order.subtotalCents / 100).toString() : ""} /></label>
-        <label><span className="label">Shipping USD, blank to keep it quoted</span><input className="field" name="shipping" defaultValue={order.shippingCents == null ? "" : (order.shippingCents / 100).toString()} /></label>
-        <label><span className="label">Carrier</span><input className="field" name="carrier" defaultValue={order.shipment?.carrier || ""} /></label>
-        <label><span className="label">Tracking</span><input className="field" name="tracking" defaultValue={order.shipment?.trackingNumber || ""} /></label>
-        <label><span className="label">Internal notes</span><textarea className="field min-h-24" name="internalNotes" defaultValue={order.internalNotes} /></label>
-        <button className="bg-teal px-4 py-3 text-sm text-white">Save order</button>
-      </form>
-      <div className="mt-6 space-y-3">
-        {order.payments.map((payment) => (
-          <form key={payment.id} action={recordRefund} className="border border-line p-4 text-sm">
-            <input type="hidden" name="paymentId" value={payment.id} />
-            <p>{payment.status} · {payment.tokenSymbol} · {payment.txHash || "No hash"}</p>
-            <input className="field mt-2" name="txHash" placeholder="Refund transaction hash, if sent" />
-            <button className="mt-2 text-sm text-red-900">Record refund</button>
-          </form>
-        ))}
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <PageHeader
+        eyebrow="Sales"
+        title={order.reference}
+        description={`${order.email} · ${humanize(order.kind)} · ${statusLabel(order.paymentStatus)}`}
+        actions={
+          <Link href="/admin/orders" className="text-sm text-stone transition hover:text-ink">
+            All orders
+          </Link>
+        }
+      />
+
+      <Panel>
+        <h2 className="font-serif text-2xl tracking-tight">Line items</h2>
+        <ul className="mt-4 divide-y divide-line">
+          {order.items.map((item) => (
+            <li key={item.id} className="flex items-baseline justify-between gap-4 py-3 text-sm first:pt-0 last:pb-0">
+              <span>{item.title}</span>
+              <span className="shrink-0 text-stone">{item.unitPriceCents == null ? "Unpriced" : formatUsd(item.unitPriceCents)}</span>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+
+      <Panel>
+        <h2 className="font-serif text-2xl tracking-tight">Fulfilment</h2>
+        <form action={updateOrder} className="mt-5 grid gap-4">
+          <input type="hidden" name="id" value={order.id} />
+          <AdminField label="Status">
+            <select className="field" name="status" defaultValue={order.status}>
+              {statuses.map((status) => (
+                <option key={status} value={status}>
+                  {statusLabel(status)}
+                </option>
+              ))}
+            </select>
+          </AdminField>
+          <AdminField label="Quoted artwork price USD">
+            <input className="field" name="price" defaultValue={order.subtotalCents ? (order.subtotalCents / 100).toString() : ""} />
+          </AdminField>
+          <AdminField label="Shipping USD" hint="Leave blank to keep it quoted">
+            <input className="field" name="shipping" defaultValue={order.shippingCents == null ? "" : (order.shippingCents / 100).toString()} />
+          </AdminField>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <AdminField label="Carrier">
+              <input className="field" name="carrier" defaultValue={order.shipment?.carrier || ""} />
+            </AdminField>
+            <AdminField label="Tracking">
+              <input className="field" name="tracking" defaultValue={order.shipment?.trackingNumber || ""} />
+            </AdminField>
+          </div>
+          <AdminField label="Internal notes">
+            <textarea className="field min-h-24" name="internalNotes" defaultValue={order.internalNotes} />
+          </AdminField>
+          <div>
+            <button className={btnPrimary}>Save order</button>
+          </div>
+        </form>
+      </Panel>
+
+      {order.payments.length > 0 && (
+        <Panel>
+          <h2 className="font-serif text-2xl tracking-tight">Payments</h2>
+          <div className="mt-5 space-y-4">
+            {order.payments.map((payment) => (
+              <form key={payment.id} action={recordRefund} className="border-t border-line pt-4 first:border-0 first:pt-0">
+                <input type="hidden" name="paymentId" value={payment.id} />
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <Pill tone={paymentTone(payment.status)}>{humanize(payment.status)}</Pill>
+                  <span className="text-stone">
+                    {payment.tokenSymbol}
+                    {payment.txHash ? ` · ${payment.txHash}` : " · No hash"}
+                  </span>
+                </div>
+                <AdminField label="Refund transaction hash" className="mt-3">
+                  <input className="field" name="txHash" placeholder="If a refund was sent" />
+                </AdminField>
+                <button className={`${btnDanger} mt-3`}>Record refund</button>
+              </form>
+            ))}
+          </div>
+        </Panel>
+      )}
     </div>
   );
 }

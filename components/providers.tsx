@@ -30,14 +30,27 @@ export type ModalState =
 
 export type NoticeTone = "normal" | "warning" | "error";
 
+export type CartLine = {
+  id: string;
+  quantity: number;
+  product: Card;
+};
+
+export type CartStatus = "loading" | "ready" | "error";
+
 type UiValue = {
   user: PublicUser | null;
   setUser: (user: PublicUser | null) => void;
   modal: ModalState;
   open: (modal: ModalState) => void;
   close: () => void;
+  cartItems: CartLine[];
   cartCount: number;
+  cartStatus: CartStatus;
+  cartError: string | null;
   refreshCart: () => Promise<void>;
+  removeFromCart: (itemId: string) => Promise<void>;
+  updateCartQuantity: (itemId: string, quantity: number) => Promise<void>;
   wishes: string[];
   wished: (id: string) => boolean;
   toggleWish: (id: string) => Promise<void>;
@@ -54,7 +67,13 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
   const router = useRouter();
   const [user, setUser] = useState(initialUser);
   const [modal, setModal] = useState<ModalState>({ name: "none" });
-  const [cartCount, setCartCount] = useState(0);
+  const [cartItems, setCartItems] = useState<CartLine[]>([]);
+  const [cartStatus, setCartStatus] = useState<CartStatus>("loading");
+  const [cartError, setCartError] = useState<string | null>(null);
+  const cartCount = useMemo(
+    () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
+    [cartItems],
+  );
   const [wishes, setWishes] = useState<string[]>([]);
   const [notice, setNoticeState] = useState<string | null>(null);
   const [noticeTone, setNoticeTone] = useState<NoticeTone>("normal");
@@ -114,9 +133,37 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
   useEffect(() => () => clearNoticeTimer(), [clearNoticeTimer]);
 
   const refreshCart = useCallback(async () => {
-    const data = await api<{ count: number }>("/api/cart");
-    setCartCount(data.count);
+    try {
+      const data = await api<{ items: CartLine[]; count: number }>("/api/cart");
+      setCartItems(Array.isArray(data.items) ? data.items : []);
+      setCartStatus("ready");
+      setCartError(null);
+    } catch (reason) {
+      setCartStatus("error");
+      setCartError(reason instanceof Error ? reason.message : "Your shopping bag could not be loaded.");
+      throw reason;
+    }
   }, []);
+
+  const removeFromCart = useCallback(
+    async (itemId: string) => {
+      await api(`/api/cart/${itemId}`, { method: "DELETE" });
+      await refreshCart();
+      setNotice("Artwork removed from your shopping bag.", "normal");
+    },
+    [refreshCart, setNotice],
+  );
+
+  const updateCartQuantity = useCallback(
+    async (itemId: string, quantity: number) => {
+      await api(`/api/cart/${itemId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ quantity }),
+      });
+      await refreshCart();
+    },
+    [refreshCart],
+  );
 
   useEffect(() => {
     setUser(initialUser);
@@ -125,7 +172,7 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
   useEffect(() => {
     const stored = window.localStorage.getItem(WISH_KEY);
     const local = stored ? (JSON.parse(stored) as string[]) : [];
-    if (initialUser) {
+    if (user) {
       api<{ ids: string[] }>("/api/wishlist")
         .then(async (data) => {
           if (local.length) {
@@ -144,7 +191,7 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
       setWishes(local);
     }
     refreshCart().catch(() => undefined);
-  }, [initialUser, refreshCart]);
+  }, [user, refreshCart]);
 
   const value = useMemo<UiValue>(() => {
     const requireAuth = (actionLabel?: string) => {
@@ -163,8 +210,13 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
       modal,
       open: setModal,
       close: () => setModal({ name: "none" }),
+      cartItems,
       cartCount,
+      cartStatus,
+      cartError,
       refreshCart,
+      removeFromCart,
+      updateCartQuantity,
       wishes,
       notice,
       setNotice,
@@ -180,14 +232,28 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
         setNotice(removing ? "Removed from favorites." : "Added to favorites.", "normal");
       },
       addToCart: async (productId) => {
-        if (!requireAuth("add items to your basket")) return;
+        if (!requireAuth("add items to your shopping bag")) return;
         await api("/api/cart", { method: "POST", body: JSON.stringify({ productId, quantity: 1 }) });
         await refreshCart();
-        setNotice("Added to basket.", "normal");
+        setNotice("Added to your shopping bag.", "normal");
         router.refresh();
       },
     };
-  }, [user, modal, cartCount, refreshCart, wishes, notice, setNotice, router]);
+  }, [
+    user,
+    modal,
+    cartItems,
+    cartCount,
+    cartStatus,
+    cartError,
+    refreshCart,
+    removeFromCart,
+    updateCartQuantity,
+    wishes,
+    notice,
+    setNotice,
+    router,
+  ]);
 
   return (
     <UiContext.Provider value={value}>

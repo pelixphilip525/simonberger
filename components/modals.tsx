@@ -57,13 +57,11 @@ export function Modals() {
               variant="danger"
               onClick={async () => {
                 try {
-                  await api(`/api/cart/${modal.itemId}`, { method: "DELETE" });
+                  await ui.removeFromCart(modal.itemId);
                   ui.close();
-                  await ui.refreshCart();
-                  ui.setNotice("Removed from basket.", "normal");
                   router.refresh();
                 } catch (reason) {
-                  ui.setNotice(reason instanceof Error ? reason.message : "Could not remove item.", "error");
+                  ui.setNotice(reason instanceof Error ? reason.message : "Unable to update your shopping bag. Please try again.", "error");
                 }
               }}
             >

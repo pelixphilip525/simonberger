@@ -233,12 +233,12 @@ export function ProductCard({
                   role="menuitem"
                   className={cn("artwork-card__menu-item", (!ui.user || pending || sold) && "cursor-not-allowed opacity-45")}
                   disabled={!ui.user || pending || sold}
-                  title={!ui.user ? "Sign in to add to basket" : undefined}
+                  title={!ui.user ? "Sign in to add to cart" : undefined}
                   tabIndex={menuOpen && ui.user ? 0 : -1}
                   onClick={add}
                 >
                   <Icon name="basket" className="artwork-card__menu-icon" />
-                  <span>{sold ? "Sold" : pending ? "Adding…" : "Add to Basket"}</span>
+                  <span>{sold ? "Sold" : pending ? "Adding…" : "Add to Cart"}</span>
                 </button>
               </div>
             </div>

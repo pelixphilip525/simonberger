@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
 import { getDeskCounts } from "@/lib/admin-counts";
 import { AdminNav, type AdminNavGroup } from "@/components/admin/admin-nav";
-import { AdminAlertBar, AdminToast } from "@/components/admin/admin-alerts";
+import { AdminAlertBar, AdminLiveSync, AdminToast } from "@/components/admin/admin-alerts";
 
 export const dynamic = "force-dynamic";
 
@@ -50,22 +50,21 @@ export default async function DeskLayout({ children }: { children: React.ReactNo
   ];
 
   return (
-    <div className="min-h-screen bg-ivory text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="flex flex-col gap-6 bg-teal px-4 py-5 text-ivory lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:px-5 lg:py-7 [scrollbar-color:rgba(255,255,255,0.28)_transparent] [scrollbar-width:thin]">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <Link href="/admin" className="font-serif text-2xl text-white">
-              Studio desk
-            </Link>
-            <p className="mt-1 truncate text-xs text-mist">{admin.email}</p>
-          </div>
+    <div className="min-h-screen overflow-x-clip bg-ivory text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      <aside className="flex min-w-0 flex-col gap-7 bg-teal px-4 py-5 text-ivory lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:px-5 lg:py-7 [scrollbar-color:rgba(255,255,255,0.22)_transparent] [scrollbar-width:thin]">
+        <div className="min-w-0 border-b border-white/10 pb-5">
+          <Link href="/admin" className="font-serif text-[1.65rem] leading-none tracking-[-0.02em] text-white">
+            Studio desk
+          </Link>
+          <p className="mt-2 truncate text-xs text-mist/80">{admin.email}</p>
         </div>
 
         <AdminNav groups={groups} />
 
-        <div className="mt-auto hidden border-t border-white/10 pt-4 text-sm lg:block">
-          <Link href="/" className="text-mist transition hover:text-white">
-            ← Back to website
+        <div className="mt-auto hidden border-t border-white/10 pt-5 text-sm lg:block">
+          <Link href="/" className="inline-flex items-center gap-2 text-mist/80 transition hover:text-white">
+            <span aria-hidden>←</span>
+            <span>Back to website</span>
           </Link>
         </div>
       </aside>
@@ -79,6 +78,7 @@ export default async function DeskLayout({ children }: { children: React.ReactNo
 
       <Suspense fallback={null}>
         <AdminToast />
+        <AdminLiveSync />
       </Suspense>
     </div>
   );

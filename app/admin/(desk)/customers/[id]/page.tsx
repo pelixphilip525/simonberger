@@ -4,17 +4,17 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { formatUsd, formatWhen, statusLabel } from "@/lib/utils";
 import {
+  AdminField,
   EmptyState,
   PageHeader,
   Panel,
   Pill,
+  btnDanger,
   btnPrimary,
   btnSecondary,
   callChannelLabel,
   humanize,
   paymentTone,
-  tableClass,
-  type Tone,
 } from "@/components/admin/ui";
 import {
   sendCustomerPasswordReset,
@@ -26,21 +26,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const NOTICES: Record<string, { tone: Tone; text: string }> = {
-  saved: { tone: "success", text: "Customer details saved." },
-  name: { tone: "danger", text: "Name must be at least 2 characters." },
-  email: { tone: "danger", text: "Enter a valid email address." },
-  "email-taken": { tone: "danger", text: "Another account already uses that email address." },
-  role: { tone: "danger", text: "Choose a valid role." },
-  "role-saved": { tone: "success", text: "Role updated. The customer has been signed out so the change applies immediately." },
-  self: { tone: "danger", text: "You cannot change your own access from here. Ask another administrator." },
-  "reset-sent": { tone: "success", text: "Password reset email sent. The link expires in one hour." },
-  "reset-failed": { tone: "danger", text: "The reset link was created, but the email could not be sent. Check the SMTP settings." },
-  "signed-out": { tone: "success", text: "All sessions for this customer have been ended." },
-  suspended: { tone: "success", text: "Account suspended. The customer can no longer sign in." },
-  reactivated: { tone: "success", text: "Account reactivated. The customer can sign in again." },
-};
-
 type CallRow = {
   id: string;
   preferredDate: string;
@@ -50,30 +35,12 @@ type CallRow = {
   status: string;
 };
 
-function Field({ label, name, defaultValue, type = "text", required = false }: {
-  label: string;
-  name: string;
-  defaultValue: string;
-  type?: string;
-  required?: boolean;
-}) {
-  return (
-    <label className="block">
-      <span className="label">{label}</span>
-      <input className="field" type={type} name={name} defaultValue={defaultValue} required={required} />
-    </label>
-  );
-}
-
 export default async function CustomerPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string }>;
 }) {
   const { id } = await params;
-  const { notice } = await searchParams;
   const admin = await requireAdmin();
 
   const user = await prisma.user.findUnique({
@@ -100,7 +67,6 @@ export default async function CustomerPage({
   ]);
   const suspended = Boolean(statusRows[0]?.suspendedAt);
   const isSelf = user.id === admin.id;
-  const noticeInfo = notice ? NOTICES[notice] : undefined;
 
   return (
     <div className="space-y-8">
@@ -115,26 +81,17 @@ export default async function CustomerPage({
         }
       />
 
-      {noticeInfo && (
-        <div
-          role="status"
-          className={
-            noticeInfo.tone === "success"
-              ? "border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
-              : "border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
-          }
-        >
-          {noticeInfo.text}
-        </div>
-      )}
-
       <div className="grid gap-6 lg:grid-cols-3">
-        <Panel title="Profile" description="Changing the email changes what the customer types at sign-in." className="lg:col-span-2">
+        <Panel
+          title="Profile"
+          description="Changing the email changes what the customer types at sign-in."
+          className="lg:col-span-2"
+        >
           <form action={updateCustomer} className="grid gap-4 sm:grid-cols-2">
             <input type="hidden" name="id" value={user.id} />
-            <Field label="Full name" name="name" defaultValue={user.name} required />
-            <Field label="Email" name="email" type="email" defaultValue={user.email} required />
-            <Field label="Phone" name="phone" defaultValue={user.phone ?? ""} />
+            <AdminField label="Full name" name="name" defaultValue={user.name} required />
+            <AdminField label="Email" name="email" type="email" defaultValue={user.email} required />
+            <AdminField label="Phone" name="phone" defaultValue={user.phone ?? ""} />
             <div className="flex items-end">
               <button type="submit" className={btnPrimary}>
                 Save changes
@@ -157,7 +114,13 @@ export default async function CustomerPage({
             </div>
             <div className="flex items-center justify-between gap-3">
               <dt className="text-stone">Email</dt>
-              <dd>{user.emailVerifiedAt ? <Pill tone="success">Verified</Pill> : <Pill tone="attention">Not verified</Pill>}</dd>
+              <dd>
+                {user.emailVerifiedAt ? (
+                  <Pill tone="success">Verified</Pill>
+                ) : (
+                  <Pill tone="attention">Not verified</Pill>
+                )}
+              </dd>
             </div>
           </dl>
 
@@ -189,14 +152,7 @@ export default async function CustomerPage({
               <form action={setCustomerSuspended}>
                 <input type="hidden" name="id" value={user.id} />
                 <input type="hidden" name="suspend" value={suspended ? "false" : "true"} />
-                <button
-                  type="submit"
-                  className={
-                    suspended
-                      ? `${btnPrimary} w-full`
-                      : "w-full rounded border border-red-300 bg-white px-4 py-2.5 text-sm font-medium text-red-900 transition hover:bg-red-50"
-                  }
-                >
+                <button type="submit" className={suspended ? `${btnPrimary} w-full` : `${btnDanger} w-full`}>
                   {suspended ? "Reactivate account" : "Suspend account"}
                 </button>
               </form>
@@ -300,31 +256,22 @@ export default async function CustomerPage({
         {user.addresses.length === 0 ? (
           <EmptyState title="No saved addresses" />
         ) : (
-          <div className={tableClass.wrap}>
-            <table className={tableClass.table}>
-              <thead className={tableClass.head}>
-                <tr>
-                  <th className={tableClass.th}>Name</th>
-                  <th className={tableClass.th}>Address</th>
-                  <th className={tableClass.th}>Country</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {user.addresses.map((address) => (
-                  <tr key={address.id} className={tableClass.row}>
-                    <td className={tableClass.td}>
-                      {address.fullName}
-                      {address.isDefault && <span className="ml-2"><Pill tone="teal">Default</Pill></span>}
-                    </td>
-                    <td className={`${tableClass.td} text-stone`}>
-                      {[address.line1, address.line2, address.city, address.region, address.postal].filter(Boolean).join(", ")}
-                    </td>
-                    <td className={`${tableClass.td} text-stone`}>{address.country}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="divide-y divide-line">
+            {user.addresses.map((address) => (
+              <li key={address.id} className="px-5 py-4 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-medium">{address.fullName}</p>
+                  {address.isDefault && <Pill tone="teal">Default</Pill>}
+                </div>
+                <p className="mt-1 text-stone">
+                  {[address.line1, address.line2, address.city, address.region, address.postal]
+                    .filter(Boolean)
+                    .join(", ")}
+                </p>
+                <p className="mt-0.5 text-xs text-stone">{address.country}</p>
+              </li>
+            ))}
+          </ul>
         )}
       </Panel>
     </div>

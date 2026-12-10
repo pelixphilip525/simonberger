@@ -2,7 +2,6 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getDeskCounts } from "@/lib/admin-counts";
 import { cn, formatWhen } from "@/lib/utils";
-import { Icon } from "@/components/icons";
 import { EmptyState, PageHeader, Panel, Pill, StatCard, callChannelLabel } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +24,12 @@ function plural(count: number, one: string, many: string) {
 export default async function AdminHome() {
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
-  const todayLabel = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const todayLabel = now.toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
 
   const [counts, totalMessages, recentMessages, upcomingCalls] = await Promise.all([
     getDeskCounts(),
@@ -40,46 +44,17 @@ export default async function AdminHome() {
     `,
   ]);
 
-  const attention: { text: string; href: string }[] = [];
-  if (counts.unreadMessages > 0) {
-    attention.push({
-      text: `${plural(counts.unreadMessages, "unread message", "unread messages")}`,
-      href: "/admin/messages?filter=unread",
-    });
-  }
-  if (counts.callRequests > 0) {
-    attention.push({
-      text: `${plural(counts.callRequests, "call request", "call requests")} waiting for confirmation`,
-      href: "/admin/calls?status=REQUESTED",
-    });
-  }
-  if (counts.newCommissions > 0) {
-    attention.push({
-      text: `${plural(counts.newCommissions, "new commission", "new commissions")} submitted`,
-      href: "/admin/commissions",
-    });
-  }
-  if (counts.ordersAwaitingPayment > 0) {
-    attention.push({
-      text: `${plural(counts.ordersAwaitingPayment, "order", "orders")} awaiting payment`,
-      href: "/admin/orders",
-    });
-  }
-  if (counts.latePayments > 0) {
-    attention.push({
-      text: `${plural(counts.latePayments, "late payment", "late payments")} to review`,
-      href: "/admin/payments",
-    });
-  }
+  // Only studio-setup items that are not already covered by the metric cards / alert bar.
+  const setupNotes: { text: string; href: string }[] = [];
   if (counts.activeWallets === 0) {
-    attention.push({
+    setupNotes.push({
       text: "No active receiving wallet. Crypto payments cannot be taken yet.",
       href: "/admin/wallets",
     });
   }
   if (counts.unpricedWorks > 0) {
-    attention.push({
-      text: `${plural(counts.unpricedWorks, "published work", "published works")} without a price (on request)`,
+    setupNotes.push({
+      text: `${plural(counts.unpricedWorks, "published work", "published works")} without a listed price`,
       href: "/admin/products",
     });
   }
@@ -89,10 +64,10 @@ export default async function AdminHome() {
       <PageHeader
         eyebrow="Overview"
         title="Dashboard"
-        description={`Today is ${todayLabel}. Start with anything listed under Needs attention.`}
+        description={`Today is ${todayLabel}. Review new correspondence and upcoming consultations first.`}
       />
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Key figures">
+      <section className="grid gap-4 sm:grid-cols-3" aria-label="Key figures">
         <StatCard
           label="Unread messages"
           value={counts.unreadMessages}
@@ -112,41 +87,34 @@ export default async function AdminHome() {
           value={counts.ordersAwaitingPayment}
           hint="Awaiting payment"
           href="/admin/orders"
+          attention={counts.ordersAwaitingPayment > 0}
         />
-        <StatCard
-          label="New commissions"
-          value={counts.newCommissions}
-          hint="Submitted by clients"
-          href="/admin/commissions"
-        />
-        <StatCard label="Subscribers" value={counts.subscribers} hint="Newsletter" href="/admin/newsletter" />
       </section>
 
-      <Panel title="Needs attention" padded={attention.length === 0}>
-        {attention.length === 0 ? (
-          <EmptyState title="All clear" text="Nothing needs your attention right now." />
-        ) : (
+      {setupNotes.length > 0 && (
+        <Panel title="Studio notes" padded={false}>
           <ul className="divide-y divide-line">
-            {attention.map((item) => (
+            {setupNotes.map((item) => (
               <li key={`${item.href}-${item.text}`}>
                 <Link
                   href={item.href}
-                  className="flex items-center justify-between gap-4 px-5 py-3.5 text-sm transition hover:bg-ivory/60 hover:text-teal"
+                  prefetch={false}
+                  className="flex items-center justify-between gap-4 px-5 py-3.5 text-sm text-stone transition hover:bg-ivory/60 hover:text-teal"
                 >
                   <span>{item.text}</span>
-                  <Icon name="chevronRight" className="h-4 w-4 shrink-0 text-stone" />
+                  <span className="shrink-0 text-xs text-teal">Open →</span>
                 </Link>
               </li>
             ))}
           </ul>
-        )}
-      </Panel>
+        </Panel>
+      )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
         <Panel
           title="Recent messages"
           action={
-            <Link href="/admin/messages" className="text-sm text-teal hover:underline">
+            <Link href="/admin/messages" prefetch={false} className="text-sm text-teal hover:underline">
               View all
             </Link>
           }
@@ -157,20 +125,27 @@ export default async function AdminHome() {
           ) : (
             <ul className="divide-y divide-line">
               {recentMessages.map((message) => (
-                <li key={message.id}>
-                  <Link href="/admin/messages" className="flex items-start gap-3 px-5 py-3.5 transition hover:bg-ivory/60">
+                <li key={message.id} className="min-w-0">
+                  <Link
+                    href="/admin/messages"
+                    prefetch={false}
+                    className="flex min-w-0 items-start gap-3 px-5 py-4 transition hover:bg-ivory/60"
+                  >
                     <span
                       className={cn(
-                        "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-                        message.readAt ? "bg-transparent" : "bg-amber-500",
+                        "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
+                        message.readAt ? "bg-transparent" : "bg-teal",
                       )}
                       aria-label={message.readAt ? undefined : "Unread"}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className={cn("block truncate text-sm", !message.readAt && "font-semibold")}>
-                        {message.name} · {message.topic}
+                      <span className={cn("block truncate text-sm", !message.readAt && "font-medium")}>
+                        {message.name}
+                        <span className="font-normal text-stone"> · {message.topic}</span>
                       </span>
-                      <span className="block truncate text-xs text-stone">{message.message}</span>
+                      <span className="mt-0.5 block truncate text-xs leading-relaxed text-stone">
+                        {message.message}
+                      </span>
                     </span>
                     <span className="shrink-0 text-xs text-stone">{formatWhen(message.createdAt)}</span>
                   </Link>
@@ -183,7 +158,7 @@ export default async function AdminHome() {
         <Panel
           title="Upcoming calls"
           action={
-            <Link href="/admin/calls" className="text-sm text-teal hover:underline">
+            <Link href="/admin/calls" prefetch={false} className="text-sm text-teal hover:underline">
               View all
             </Link>
           }
@@ -194,15 +169,19 @@ export default async function AdminHome() {
           ) : (
             <ul className="divide-y divide-line">
               {upcomingCalls.map((call) => (
-                <li key={call.id}>
-                  <Link href="/admin/calls" className="flex items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-ivory/60">
-                    <span className="min-w-0">
+                <li key={call.id} className="min-w-0">
+                  <Link
+                    href="/admin/calls"
+                    prefetch={false}
+                    className="flex min-w-0 items-center justify-between gap-4 px-5 py-4 transition hover:bg-ivory/60"
+                  >
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{call.name}</span>
-                      <span className="block text-xs text-stone">
-                        {call.preferredDate} at {call.preferredTime} ({call.timezone}) · {callChannelLabel(call.channel)}
+                      <span className="mt-0.5 block truncate text-xs text-stone">
+                        {call.preferredDate} at {call.preferredTime} · {callChannelLabel(call.channel)}
                       </span>
                     </span>
-                    <Pill tone={call.status === "CONFIRMED" ? "teal" : "attention"}>
+                    <Pill tone={call.status === "CONFIRMED" ? "teal" : "attention"} className="shrink-0">
                       {call.status === "CONFIRMED" ? "Confirmed" : "Requested"}
                     </Pill>
                   </Link>

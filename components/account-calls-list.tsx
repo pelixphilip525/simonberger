@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { useUi } from "@/components/providers";
@@ -73,6 +73,69 @@ export function AccountCallsList({ initialCalls }: { initialCalls: CollectorCall
   const ui = useUi();
   const [calls, setCalls] = useState<CollectorCall[]>(initialCalls);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const known = useRef(new Map(initialCalls.map((call) => [call.id, call.status])));
+
+  useEffect(() => {
+    setCalls(initialCalls);
+    known.current = new Map(initialCalls.map((call) => [call.id, call.status]));
+  }, [initialCalls]);
+
+  // Keep the collector account in sync when the studio confirms, completes, or cancels a call.
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    async function poll() {
+      if (cancelled || document.visibilityState === "hidden") {
+        timer = setTimeout(poll, 8000);
+        return;
+      }
+      try {
+        const data = await api<{ calls: CollectorCall[] }>("/api/calls");
+        if (cancelled) return;
+        const next = data.calls || [];
+        for (const call of next) {
+          const previous = known.current.get(call.id);
+          if (previous && previous !== call.status) {
+            if (call.status === "CONFIRMED") {
+              ui.setNotice(
+                call.productTitle
+                  ? `Your call about ${call.productTitle} has been confirmed.`
+                  : "Your studio call has been confirmed.",
+                "normal",
+              );
+            } else if (call.status === "CANCELLED" && previous !== "CANCELLED") {
+              ui.setNotice("A studio call was cancelled. Check your call schedule for details.", "warning");
+            } else if (call.status === "COMPLETED") {
+              ui.setNotice("Your studio call was marked completed.", "normal");
+            }
+          }
+          if (!previous && call.status === "REQUESTED") {
+            // Fresh request already known from the form flow; skip toast.
+          }
+        }
+        known.current = new Map(next.map((call) => [call.id, call.status]));
+        setCalls(next);
+      } catch {
+        // Ignore transient errors while polling.
+      } finally {
+        if (!cancelled) timer = setTimeout(poll, 8000);
+      }
+    }
+
+    function onVisible() {
+      if (document.visibilityState === "visible") poll();
+    }
+
+    document.addEventListener("visibilitychange", onVisible);
+    timer = setTimeout(poll, 8000);
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [ui]);
 
   async function cancelCall(id: string) {
     if (busyId) return;

@@ -1,9 +1,19 @@
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { sendMail } from "@/lib/email";
 import { cleanText } from "@/lib/utils";
-import { EmptyState, PageHeader, Panel, Pill, Tabs, btnPrimary, callChannelLabel, type Tone } from "@/components/admin/ui";
+import {
+  EmptyState,
+  PageHeader,
+  Panel,
+  Pill,
+  Tabs,
+  btnPrimary,
+  callChannelLabel,
+  type Tone,
+} from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Call schedules" };
@@ -12,7 +22,7 @@ const STATUSES = ["REQUESTED", "CONFIRMED", "COMPLETED", "CANCELLED"] as const;
 type Status = (typeof STATUSES)[number];
 
 const STATUS_LABEL: Record<Status, string> = {
-  REQUESTED: "Awaiting confirmation",
+  REQUESTED: "Requested",
   CONFIRMED: "Confirmed",
   COMPLETED: "Completed",
   CANCELLED: "Cancelled",
@@ -45,7 +55,6 @@ function isStatus(value: string): value is Status {
   return (STATUSES as readonly string[]).includes(value);
 }
 
-/** Notes are stored as "Duration: 30 minutes ($1)" followed by any client notes. */
 function splitNotes(notes: string) {
   const match = notes.match(/^Duration: (.+?) \((\$\d+)\)/);
   if (!match) return { duration: null as string | null, body: notes.trim() };
@@ -133,15 +142,19 @@ async function updateCall(formData: FormData) {
   revalidatePath("/admin", "layout");
   revalidatePath("/account");
   revalidatePath("/account/calls");
+  redirect(`/admin/calls?notice=call-updated`);
 }
 
-/** "America/Los_Angeles" -> "Los Angeles", so it fits the narrow date column. */
 function zoneLabel(zone: string) {
   if (!zone || zone === "UTC") return "UTC";
   return zone.split("/").pop()?.replaceAll("_", " ") || zone;
 }
 
-export default async function AdminCallsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+export default async function AdminCallsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
   await requireAdmin();
   const params = await searchParams;
   const requested = (params.status || "").toUpperCase();
@@ -188,21 +201,22 @@ export default async function AdminCallsPage({ searchParams }: { searchParams: P
           />
         </Panel>
       ) : (
-        <ul className="space-y-4">
+        <ul className="space-y-3">
           {calls.map((call) => {
             const parts = dateParts(call.preferredDate, call.preferredTime);
             const notes = splitNotes(call.notes);
             return (
               <li
                 key={call.id}
-                className="grid gap-5 border border-line bg-card p-5 md:grid-cols-[132px_minmax(0,1fr)]"
+                className="grid gap-5 border border-line bg-card p-5 md:grid-cols-[120px_minmax(0,1fr)]"
               >
                 <div className="md:border-r md:border-line md:pr-5">
-                  <p className="text-xs uppercase tracking-[0.16em] text-stone">{parts.weekday}</p>
-                  <p className="mt-1 font-serif text-3xl">
-                    {parts.day} <span className="text-lg text-stone">{parts.month}</span>
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-stone">{parts.weekday}</p>
+                  <p className="mt-1 font-serif text-3xl leading-none">
+                    {parts.day}{" "}
+                    <span className="text-lg text-stone">{parts.month}</span>
                   </p>
-                  <p className="mt-2 text-sm font-medium tabular-nums">{parts.time}</p>
+                  <p className="mt-3 text-sm font-medium tabular-nums">{parts.time}</p>
                   <p className="mt-1 break-words text-xs text-stone" title={call.timezone}>
                     {zoneLabel(call.timezone)}
                   </p>
@@ -225,17 +239,29 @@ export default async function AdminCallsPage({ searchParams }: { searchParams: P
                     </Pill>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <Pill tone="neutral">{callChannelLabel(call.channel)}</Pill>
-                    {notes.duration && <Pill tone="neutral">{notes.duration}</Pill>}
-                    {call.productTitle && <span className="text-sm text-teal">{call.productTitle}</span>}
-                  </div>
+                  <p className="mt-3 text-sm text-stone">
+                    {callChannelLabel(call.channel)}
+                    {notes.duration && (
+                      <>
+                        <span className="mx-1.5 text-line">·</span>
+                        {notes.duration}
+                      </>
+                    )}
+                    {call.productTitle && (
+                      <>
+                        <span className="mx-1.5 text-line">·</span>
+                        <span className="text-teal">{call.productTitle}</span>
+                      </>
+                    )}
+                  </p>
 
-                  {notes.body && <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{notes.body}</p>}
+                  {notes.body && (
+                    <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{notes.body}</p>
+                  )}
 
                   <form
                     action={updateCall}
-                    className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-[180px_minmax(0,1fr)_auto] sm:items-end"
+                    className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-[160px_minmax(0,1fr)_auto] sm:items-end"
                   >
                     <input type="hidden" name="id" value={call.id} />
                     <label>
