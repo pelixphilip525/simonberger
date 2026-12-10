@@ -4,6 +4,7 @@ import { randomBytes, createHash } from "crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { jwtRole, signToken } from "@/lib/session-token";
+import { OfflineError, isDbConnectionError, toOfflineError } from "@/lib/db-errors";
 
 const COOKIE = "sb_session";
 const GUEST = "sb_guest";
@@ -108,21 +109,35 @@ export async function getSession(): Promise<SessionUser | null> {
       emailVerified: Boolean(session.user.emailVerifiedAt),
       sessionId: session.id,
     };
-  } catch {
+  } catch (error) {
+    // Database unreachable must not look like a logged-out session.
+    if (isDbConnectionError(error)) {
+      throw toOfflineError(error) ?? new OfflineError();
+    }
     return null;
   }
 }
 
 export async function requireUser() {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  return session;
+  try {
+    const session = await getSession();
+    if (!session) redirect("/login");
+    return session;
+  } catch (error) {
+    if (isDbConnectionError(error)) throw toOfflineError(error) ?? new OfflineError();
+    throw error;
+  }
 }
 
 export async function requireAdmin() {
-  const session = await getSession();
-  if (!session || session.role !== "ADMIN") redirect("/admin/login");
-  return session;
+  try {
+    const session = await getSession();
+    if (!session || session.role !== "ADMIN") redirect("/admin/login");
+    return session;
+  } catch (error) {
+    if (isDbConnectionError(error)) throw toOfflineError(error) ?? new OfflineError();
+    throw error;
+  }
 }
 
 export async function readGuestKey() {

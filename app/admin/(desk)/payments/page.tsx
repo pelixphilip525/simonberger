@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { acceptLatePayment } from "@/app/admin/actions";
 import { formatWhen } from "@/lib/utils";
-import { EmptyState, PageHeader, Panel, Pill, btnSecondary, humanize, paymentTone } from "@/components/admin/ui";
+import { EmptyState, PageHeader, Panel, Pill, btnRow, btnSecondary, humanize, paymentTone } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Payments" };
@@ -47,14 +48,26 @@ export default async function PaymentsAdmin() {
                   {payment.failureReason && <p className="text-stone">{payment.failureReason}</p>}
                 </div>
 
-                {payment.status === "LATE_REVIEW" && (
-                  <form action={acceptLatePayment}>
-                    <input type="hidden" name="paymentId" value={payment.id} />
-                    <button type="submit" className={btnSecondary}>
-                      Accept after review
-                    </button>
-                  </form>
-                )}
+                <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                  {payment.order && (
+                    <Link href={`/admin/orders/${payment.order.id}`} className={btnRow}>
+                      View order →
+                    </Link>
+                  )}
+                  {payment.commission && (
+                    <Link href={`/admin/commissions/${payment.commission.id}`} className={btnRow}>
+                      View commission →
+                    </Link>
+                  )}
+                  {payment.status === "LATE_REVIEW" && (
+                    <form action={acceptLatePayment}>
+                      <input type="hidden" name="paymentId" value={payment.id} />
+                      <button type="submit" className={btnSecondary}>
+                        Accept after review
+                      </button>
+                    </form>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

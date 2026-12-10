@@ -3,70 +3,110 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { getDeskCounts } from "@/lib/admin-counts";
 import { jsonError } from "@/lib/utils";
+import { isDbConnectionError, OFFLINE_MESSAGE } from "@/lib/db-errors";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Lightweight activity fingerprint for the studio desk.
- * The admin UI polls this and refreshes when new messages or calls arrive.
+ * The admin UI polls this and refreshes when new messages, calls, orders,
+ * commissions, or payments arrive.
  */
 export async function GET() {
-  const session = await getSession();
-  if (!session || session.role !== "ADMIN") return jsonError("Unauthorized.", 401);
+  try {
+    const session = await getSession();
+    if (!session || session.role !== "ADMIN") return jsonError("Unauthorized.", 401);
 
-  const [counts, latestMessage, latestCall] = await Promise.all([
-    getDeskCounts(),
-    prisma.contactMessage.findFirst({
-      orderBy: { createdAt: "desc" },
-      select: { id: true, name: true, topic: true, createdAt: true, readAt: true },
-    }),
-    prisma.$queryRaw<
-      {
-        id: string;
-        name: string;
-        status: string;
-        createdAt: Date;
-        updatedAt: Date;
-        productTitle: string | null;
-      }[]
-    >`
-      SELECT c."id", c."name", c."status", c."createdAt", c."updatedAt", p."title" AS "productTitle"
-      FROM "CallSchedule" c
-      LEFT JOIN "Product" p ON p."id" = c."productId"
-      ORDER BY c."createdAt" DESC
-      LIMIT 1
-    `,
-  ]);
+    const [counts, latestMessage, latestCall, latestOrder, latestPayment] = await Promise.all([
+      getDeskCounts(),
+      prisma.contactMessage.findFirst({
+        orderBy: { createdAt: "desc" },
+        select: { id: true, name: true, topic: true, createdAt: true, readAt: true },
+      }),
+      prisma.$queryRaw<
+        {
+          id: string;
+          name: string;
+          status: string;
+          createdAt: Date;
+          updatedAt: Date;
+          productTitle: string | null;
+        }[]
+      >`
+        SELECT c."id", c."name", c."status", c."createdAt", c."updatedAt", p."title" AS "productTitle"
+        FROM "CallSchedule" c
+        LEFT JOIN "Product" p ON p."id" = c."productId"
+        ORDER BY c."createdAt" DESC
+        LIMIT 1
+      `,
+      prisma.order.findFirst({
+        orderBy: { createdAt: "desc" },
+        select: { id: true, reference: true, customerName: true, kind: true, createdAt: true },
+      }),
+      prisma.payment.findFirst({
+        orderBy: { updatedAt: "desc" },
+        select: {
+          id: true,
+          status: true,
+          updatedAt: true,
+          order: { select: { reference: true } },
+          commission: { select: { reference: true } },
+        },
+      }),
+    ]);
 
-  const call = latestCall[0] ?? null;
+    const call = latestCall[0] ?? null;
 
-  return NextResponse.json({
-    counts: {
-      unreadMessages: counts.unreadMessages,
-      callRequests: counts.callRequests,
-      newCommissions: counts.newCommissions,
-      ordersAwaitingPayment: counts.ordersAwaitingPayment,
-      latePayments: counts.latePayments,
-    },
-    latestMessage: latestMessage
-      ? {
-          id: latestMessage.id,
-          name: latestMessage.name,
-          topic: latestMessage.topic,
-          createdAt: latestMessage.createdAt.toISOString(),
-          unread: !latestMessage.readAt,
-        }
-      : null,
-    latestCall: call
-      ? {
-          id: call.id,
-          name: call.name,
-          status: call.status,
-          productTitle: call.productTitle,
-          createdAt: new Date(call.createdAt).toISOString(),
-          updatedAt: new Date(call.updatedAt).toISOString(),
-        }
-      : null,
-    serverTime: new Date().toISOString(),
-  });
+    return NextResponse.json({
+      counts: {
+        unreadMessages: counts.unreadMessages,
+        callRequests: counts.callRequests,
+        newCommissions: counts.newCommissions,
+        ordersAwaitingPayment: counts.ordersAwaitingPayment,
+        latePayments: counts.latePayments,
+      },
+      latestMessage: latestMessage
+        ? {
+            id: latestMessage.id,
+            name: latestMessage.name,
+            topic: latestMessage.topic,
+            createdAt: latestMessage.createdAt.toISOString(),
+            unread: !latestMessage.readAt,
+          }
+        : null,
+      latestCall: call
+        ? {
+            id: call.id,
+            name: call.name,
+            status: call.status,
+            productTitle: call.productTitle,
+            createdAt: new Date(call.createdAt).toISOString(),
+            updatedAt: new Date(call.updatedAt).toISOString(),
+          }
+        : null,
+      latestOrder: latestOrder
+        ? {
+            id: latestOrder.id,
+            reference: latestOrder.reference,
+            customerName: latestOrder.customerName,
+            kind: latestOrder.kind,
+            createdAt: latestOrder.createdAt.toISOString(),
+          }
+        : null,
+      latestPayment: latestPayment
+        ? {
+            id: latestPayment.id,
+            status: latestPayment.status,
+            reference: latestPayment.order?.reference || latestPayment.commission?.reference || "",
+            updatedAt: latestPayment.updatedAt.toISOString(),
+          }
+        : null,
+      serverTime: new Date().toISOString(),
+    });
+  } catch (error) {
+    if (isDbConnectionError(error)) {
+      return NextResponse.json({ error: OFFLINE_MESSAGE, code: "OFFLINE" }, { status: 503 });
+    }
+    throw error;
+  }
 }

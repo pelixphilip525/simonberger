@@ -1,11 +1,82 @@
+import { createHash } from "crypto";
 import { isAddress, type Hash } from "viem";
 
 const PAIRS: Record<string, string> = {
   ETH: "ETH-USD",
   WETH: "ETH-USD",
+  TRX: "TRX-USD",
   USDC: "USDC-USD",
   USDT: "USDT-USD",
 };
+
+const TRON_CHAIN_IDS = new Set([
+  728126428, // Tron Mainnet
+  2494104990, // Tron Shasta Testnet
+  3448148188, // Tron Nile Testnet
+]);
+
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+function base58Decode(input: string): Uint8Array | null {
+  if (!input) return null;
+  let value = 0n;
+  for (const ch of input) {
+    const idx = BASE58_ALPHABET.indexOf(ch);
+    if (idx === -1) return null;
+    value = value * 58n + BigInt(idx);
+  }
+  const bytes: number[] = [];
+  while (value > 0n) {
+    bytes.push(Number(value & 0xffn));
+    value >>= 8n;
+  }
+  bytes.reverse();
+  let leadingZeros = 0;
+  for (const ch of input) {
+    if (ch === "1") leadingZeros += 1;
+    else break;
+  }
+  const out = new Uint8Array(leadingZeros + bytes.length);
+  out.set(bytes, leadingZeros);
+  return out;
+}
+
+export function isTronChainId(chainId: number) {
+  return TRON_CHAIN_IDS.has(chainId);
+}
+
+/** Decode a Base58Check Tron address (T...) to its 21-byte hex form (41 + 20 bytes), or null if invalid. */
+export function tronAddressToHex41(value: string): string | null {
+  const trimmed = value.trim();
+  if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(trimmed)) return null;
+  const decoded = base58Decode(trimmed);
+  if (!decoded || decoded.length !== 25) return null;
+  const payload = decoded.slice(0, 21);
+  if (payload[0] !== 0x41) return null;
+  const checksum = decoded.slice(21);
+  const hash1 = createHash("sha256").update(payload).digest();
+  const hash2 = createHash("sha256").update(hash1).digest();
+  for (let i = 0; i < 4; i += 1) {
+    if (checksum[i] !== hash2[i]) return null;
+  }
+  return Buffer.from(payload).toString("hex").toLowerCase();
+}
+
+/** 20-byte hex address (without 0x or 41 prefix) for matching TronGrid event logs. */
+export function tronAddressToHex20(value: string): string | null {
+  const hex41 = tronAddressToHex41(value);
+  return hex41 ? hex41.slice(2) : null;
+}
+
+export function isTronAddress(value: string) {
+  return tronAddressToHex41(value) !== null;
+}
+
+export function isTronWallet(input: { chainId?: number | null; destination?: string | null }) {
+  if (input.destination && isTronAddress(input.destination)) return true;
+  if (input.chainId != null && isTronChainId(input.chainId)) return true;
+  return false;
+}
 
 export async function fetchUsdRate(ratePair: string) {
   const pair = (ratePair || "").toUpperCase();
@@ -74,12 +145,18 @@ export function assertPublicHttps(url: string) {
 }
 
 export function assertAddress(value: string) {
-  if (!isAddress(value)) throw new Error("Enter a valid wallet address.");
-  return value;
+  const trimmed = value.trim();
+  if (isAddress(trimmed) || isTronAddress(trimmed)) return trimmed;
+  throw new Error("Enter a valid Ethereum (0x...) or Tron (T...) wallet address.");
 }
 
-export function assertTxHash(value: string): Hash {
+export function assertTxHash(value: string, options?: { tron?: boolean }): string {
   const hash = value.trim();
+  if (options?.tron) {
+    const clean = hash.replace(/^0x/i, "");
+    if (!/^[a-fA-F0-9]{64}$/.test(clean)) throw new Error("Enter the full 64-character Tron transaction hash.");
+    return clean.toLowerCase();
+  }
   if (!/^0x[a-fA-F0-9]{64}$/.test(hash)) throw new Error("Enter the full transaction hash.");
   return hash as Hash;
 }

@@ -21,6 +21,39 @@ type EthereumProvider = {
   request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
 };
 
+type TronWebInstance = {
+  ready?: boolean;
+  defaultAddress?: { base58?: string };
+  transactionBuilder: {
+    sendTrx: (to: string, amount: number, from?: string) => Promise<unknown>;
+  };
+  trx: {
+    sign: (tx: unknown) => Promise<unknown>;
+    sendRawTransaction: (signed: unknown) => Promise<{ result?: boolean; txid?: string; message?: string }>;
+  };
+  contract: () => {
+    at: (address: string) => Promise<{
+      transfer: (to: string, amount: string) => { send: () => Promise<string> };
+    }>;
+  };
+};
+
+type TronLinkProvider = {
+  ready?: boolean;
+  request?: (args: { method: string }) => Promise<{ code?: number; message?: string }>;
+  tronWeb?: TronWebInstance;
+};
+
+const TRON_CHAIN_IDS = new Set([728126428, 2494104990, 3448148188]);
+
+function isTronPayment(payment: { chainId?: number; destination?: string } | null) {
+  if (!payment) return false;
+  return Boolean(
+    (payment.chainId != null && TRON_CHAIN_IDS.has(payment.chainId)) ||
+      (payment.destination && payment.destination.startsWith("T")),
+  );
+}
+
 export function PaymentPanel({
   orderId,
   commissionId,
@@ -93,8 +126,62 @@ export function PaymentPanel({
     }
   }
 
+  async function payFromTronWallet() {
+    if (!payment?.expectedUnits) return;
+    const win = window as Window & { tronLink?: TronLinkProvider; tronWeb?: TronWebInstance };
+    const tronLink = win.tronLink;
+    if (!tronLink && !win.tronWeb) {
+      setError("No Tron browser wallet (such as TronLink) was found. Use the transfer instructions instead.");
+      setPhase("failure");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      if (tronLink?.request) {
+        const res = await tronLink.request({ method: "tron_requestAccounts" });
+        if (res?.code && res.code !== 200) {
+          throw new Error(res.message || "TronLink connection was rejected.");
+        }
+      }
+      const tronWeb = tronLink?.tronWeb || win.tronWeb;
+      const from = tronWeb?.defaultAddress?.base58;
+      if (!tronWeb || !from) {
+        throw new Error("Unlock TronLink and try again.");
+      }
+      setAccount(from);
+      let txHash = "";
+      if (payment.tokenContract) {
+        const contract = await tronWeb.contract().at(payment.tokenContract);
+        txHash = String(await contract.transfer(payment.destination, payment.expectedUnits).send());
+      } else {
+        const unsigned = await tronWeb.transactionBuilder.sendTrx(
+          payment.destination,
+          Number(payment.expectedUnits),
+          from,
+        );
+        const signed = await tronWeb.trx.sign(unsigned);
+        const broadcast = await tronWeb.trx.sendRawTransaction(signed);
+        if (!broadcast.result || !broadcast.txid) {
+          throw new Error(broadcast.message || "The Tron transaction could not be broadcast.");
+        }
+        txHash = broadcast.txid;
+      }
+      setLoading(false);
+      await submitHash(txHash, from);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The Tron wallet did not send the transaction.");
+      setPhase("failure");
+      setLoading(false);
+    }
+  }
+
   async function payFromWallet() {
     if (!payment?.expectedUnits) return;
+    if (isTronPayment(payment)) {
+      await payFromTronWallet();
+      return;
+    }
     const ethereum = (window as Window & { ethereum?: EthereumProvider }).ethereum;
     if (!ethereum) {
       setError("No browser wallet was found. Use the transfer instructions instead.");
@@ -185,7 +272,12 @@ export function PaymentPanel({
             {payment.qr && <img src={payment.qr} alt="QR code for the receiving address" className="h-40 w-40 border border-line bg-white p-2" />}
             <p className="text-stone">This instruction expires {expires}.</p>
             <Field label="Transaction hash">
-              <input className="field" value={hash} onChange={(event) => setHash(event.target.value)} placeholder="0x…" />
+              <input
+                className="field"
+                value={hash}
+                onChange={(event) => setHash(event.target.value)}
+                placeholder={isTronPayment(payment) ? "64-character Tron transaction hash" : "0x…"}
+              />
             </Field>
             <Button type="button" loading={loading} onClick={() => submitHash(hash)}>
               Submit transaction
@@ -197,7 +289,11 @@ export function PaymentPanel({
       <Dialog open={phase === "wallet" && Boolean(payment)} title="Connect a wallet" onClose={() => setPhase("choose")}>
         {payment && (
           <div className="space-y-3 text-sm">
-            <p>A browser wallet such as MetaMask can send this payment. The connection stays in your browser.</p>
+            <p>
+              {isTronPayment(payment)
+                ? "A Tron browser wallet such as TronLink can send this payment. The connection stays in your browser."
+                : "A browser wallet such as MetaMask can send this payment. The connection stays in your browser."}
+            </p>
             {account && <p>Connected {shortAddress(account)}</p>}
             <p>Network: {payment.networkName}. Send {payment.tokenAmount} {payment.tokenSymbol} ({payment.usd}).</p>
             <p className="text-stone">Rate recorded {formatWhen(payment.rateAt, true)} from {payment.rateSource}.</p>

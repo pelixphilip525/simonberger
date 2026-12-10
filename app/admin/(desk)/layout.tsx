@@ -1,16 +1,26 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { requireAdmin } from "@/lib/auth";
-import { getDeskCounts } from "@/lib/admin-counts";
+import { requireAdmin, type SessionUser } from "@/lib/auth";
+import { getDeskCounts, type DeskCounts } from "@/lib/admin-counts";
 import { AdminNav, type AdminNavGroup } from "@/components/admin/admin-nav";
 import { AdminAlertBar, AdminLiveSync, AdminToast } from "@/components/admin/admin-alerts";
+import { OfflineError, isDbConnectionError, toOfflineError } from "@/lib/db-errors";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Studio desk" };
 
 export default async function DeskLayout({ children }: { children: React.ReactNode }) {
-  const [admin, counts] = await Promise.all([requireAdmin(), getDeskCounts()]);
+  let admin: SessionUser;
+  let counts: DeskCounts;
+  try {
+    [admin, counts] = await Promise.all([requireAdmin(), getDeskCounts()]);
+  } catch (error) {
+    if (isDbConnectionError(error)) {
+      throw toOfflineError(error) ?? new OfflineError();
+    }
+    throw error;
+  }
 
   const groups: AdminNavGroup[] = [
     {

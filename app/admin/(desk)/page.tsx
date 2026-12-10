@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getDeskCounts } from "@/lib/admin-counts";
 import { cn, formatWhen } from "@/lib/utils";
-import { EmptyState, PageHeader, Panel, Pill, StatCard, callChannelLabel } from "@/components/admin/ui";
+import { EmptyState, PageHeader, Panel, Pill, StatCard, btnRow, callChannelLabel } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Studio desk" };
@@ -125,12 +125,11 @@ export default async function AdminHome() {
           ) : (
             <ul className="divide-y divide-line">
               {recentMessages.map((message) => (
-                <li key={message.id} className="min-w-0">
-                  <Link
-                    href="/admin/messages"
-                    prefetch={false}
-                    className="flex min-w-0 items-start gap-3 px-5 py-4 transition hover:bg-ivory/60"
-                  >
+                <li
+                  key={message.id}
+                  className="flex min-w-0 items-center justify-between gap-3 px-5 py-4 transition hover:bg-ivory/60"
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
                     <span
                       className={cn(
                         "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
@@ -138,17 +137,22 @@ export default async function AdminHome() {
                       )}
                       aria-label={message.readAt ? undefined : "Unread"}
                     />
-                    <span className="min-w-0 flex-1">
-                      <span className={cn("block truncate text-sm", !message.readAt && "font-medium")}>
+                    <div className="min-w-0 flex-1">
+                      <p className={cn("truncate text-sm", !message.readAt && "font-medium")}>
                         {message.name}
                         <span className="font-normal text-stone"> · {message.topic}</span>
-                      </span>
-                      <span className="mt-0.5 block truncate text-xs leading-relaxed text-stone">
+                      </p>
+                      <p className="mt-0.5 truncate text-xs leading-relaxed text-stone">
                         {message.message}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-xs text-stone">{formatWhen(message.createdAt)}</span>
-                  </Link>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="hidden text-xs text-stone sm:inline">{formatWhen(message.createdAt)}</span>
+                    <Link href={`/admin/messages?open=${message.id}#message-${message.id}`} prefetch={false} className={btnRow}>
+                      Open →
+                    </Link>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -169,22 +173,24 @@ export default async function AdminHome() {
           ) : (
             <ul className="divide-y divide-line">
               {upcomingCalls.map((call) => (
-                <li key={call.id} className="min-w-0">
-                  <Link
-                    href="/admin/calls"
-                    prefetch={false}
-                    className="flex min-w-0 items-center justify-between gap-4 px-5 py-4 transition hover:bg-ivory/60"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{call.name}</span>
-                      <span className="mt-0.5 block truncate text-xs text-stone">
-                        {call.preferredDate} at {call.preferredTime} · {callChannelLabel(call.channel)}
-                      </span>
-                    </span>
+                <li
+                  key={call.id}
+                  className="flex min-w-0 items-center justify-between gap-4 px-5 py-4 transition hover:bg-ivory/60"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{call.name}</p>
+                    <p className="mt-0.5 truncate text-xs text-stone">
+                      {call.preferredDate} at {call.preferredTime} · {callChannelLabel(call.channel)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
                     <Pill tone={call.status === "CONFIRMED" ? "teal" : "attention"} className="shrink-0">
                       {call.status === "CONFIRMED" ? "Confirmed" : "Requested"}
                     </Pill>
-                  </Link>
+                    <Link href="/admin/calls" prefetch={false} className={btnRow}>
+                      Open →
+                    </Link>
+                  </div>
                 </li>
               ))}
             </ul>

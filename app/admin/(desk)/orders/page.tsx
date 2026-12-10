@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { formatUsd, formatWhen, statusLabel } from "@/lib/utils";
-import { EmptyState, PageHeader, Panel, Pill, btnSecondary, humanize, paymentTone, tableClass } from "@/components/admin/ui";
+import { EmptyState, PageHeader, Panel, Pill, btnRow, btnSecondary, humanize, paymentTone, tableClass } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Orders" };
@@ -35,6 +35,7 @@ export default async function OrdersAdmin() {
                   <th className={tableClass.th}>Payment</th>
                   <th className={tableClass.th}>Total</th>
                   <th className={tableClass.th}>Placed</th>
+                  <th className={`${tableClass.th} text-right`}>Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -56,6 +57,11 @@ export default async function OrdersAdmin() {
                       {order.totalCents == null ? "Quote" : formatUsd(order.totalCents)}
                     </td>
                     <td className={`${tableClass.td} text-stone`}>{formatWhen(order.createdAt)}</td>
+                    <td className={`${tableClass.td} text-right`}>
+                      <Link href={`/admin/orders/${order.id}`} className={btnRow}>
+                        View →
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>

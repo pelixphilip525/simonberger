@@ -11,6 +11,7 @@ import {
   Pill,
   btnDanger,
   btnPrimary,
+  btnRow,
   btnSecondary,
   callChannelLabel,
   humanize,
@@ -178,6 +179,9 @@ export default async function CustomerPage({
                   <div className="flex items-center gap-3">
                     <Pill tone={paymentTone(order.paymentStatus)}>{humanize(order.paymentStatus)}</Pill>
                     <span className="tabular-nums">{formatUsd(order.totalCents ?? order.subtotalCents)}</span>
+                    <Link href={`/admin/orders/${order.id}`} className={btnRow}>
+                      View →
+                    </Link>
                   </div>
                 </li>
               ))}
@@ -198,7 +202,12 @@ export default async function CustomerPage({
                     </Link>
                     <p className="line-clamp-1 text-xs text-stone">{item.description || formatWhen(item.createdAt)}</p>
                   </div>
-                  <Pill tone="neutral">{statusLabel(item.status)}</Pill>
+                  <div className="flex items-center gap-3">
+                    <Pill tone="neutral">{statusLabel(item.status)}</Pill>
+                    <Link href={`/admin/commissions/${item.id}`} className={btnRow}>
+                      View →
+                    </Link>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -238,13 +247,18 @@ export default async function CustomerPage({
           ) : (
             <ul className="divide-y divide-line">
               {messages.map((message) => (
-                <li key={message.id} className="px-5 py-3.5 text-sm">
-                  <Link href={`/admin/messages#message-${message.id}`} className="font-medium underline decoration-line underline-offset-4 hover:text-teal">
-                    {message.topic}
+                <li key={message.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
+                  <div className="min-w-0">
+                    <Link href={`/admin/messages#message-${message.id}`} className="font-medium underline decoration-line underline-offset-4 hover:text-teal">
+                      {message.topic}
+                    </Link>
+                    <p className="text-xs text-stone">
+                      {formatWhen(message.createdAt, true)} · {message.readAt ? "Read" : "Unread"}
+                    </p>
+                  </div>
+                  <Link href={`/admin/messages#message-${message.id}`} className={btnRow}>
+                    View →
                   </Link>
-                  <p className="text-xs text-stone">
-                    {formatWhen(message.createdAt, true)} · {message.readAt ? "Read" : "Unread"}
-                  </p>
                 </li>
               ))}
             </ul>

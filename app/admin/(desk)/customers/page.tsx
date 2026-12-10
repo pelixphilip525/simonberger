@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { formatWhen } from "@/lib/utils";
-import { EmptyState, PageHeader, Panel, Pill, btnPrimary, btnSecondary, humanize } from "@/components/admin/ui";
+import { EmptyState, PageHeader, Panel, Pill, btnPrimary, btnRow, btnSecondary, humanize } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Customers" };
@@ -81,25 +81,29 @@ export default async function CustomersPage({
                 `${user._count.commissions} ${user._count.commissions === 1 ? "commission" : "commissions"}`,
               ].join(" · ");
               return (
-                <li key={user.id}>
-                  <Link
-                    href={`/admin/customers/${user.id}`}
-                    prefetch={false}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-ivory/70"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium text-ink">{user.name}</p>
-                        {user.role === "ADMIN" && <Pill tone="teal">{humanize(user.role)}</Pill>}
-                        {isSuspended && <Pill tone="danger">Suspended</Pill>}
-                      </div>
-                      <p className="mt-0.5 truncate text-sm text-stone">{user.email}</p>
+                <li
+                  key={user.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-ivory/70"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={`/admin/customers/${user.id}`} prefetch={false} className="font-medium text-ink hover:text-teal">
+                        {user.name}
+                      </Link>
+                      {user.role === "ADMIN" && <Pill tone="teal">{humanize(user.role)}</Pill>}
+                      {isSuspended && <Pill tone="danger">Suspended</Pill>}
                     </div>
+                    <p className="mt-0.5 truncate text-sm text-stone">{user.email}</p>
+                  </div>
+                  <div className="flex items-center gap-4">
                     <div className="text-right text-xs text-stone">
                       <p>{activity}</p>
                       <p className="mt-0.5">Joined {formatWhen(user.createdAt)}</p>
                     </div>
-                  </Link>
+                    <Link href={`/admin/customers/${user.id}`} prefetch={false} className={btnRow}>
+                      Manage →
+                    </Link>
+                  </div>
                 </li>
               );
             })}

@@ -21,6 +21,9 @@ export const btnSecondary =
 export const btnDanger =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-[#E5CFCB] bg-card px-4 py-2.5 text-sm text-[#8A3B34] transition hover:border-[#8A3B34] hover:bg-[#FBF5F3]";
 
+export const btnRow =
+  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink transition hover:border-teal hover:bg-teal/5 hover:text-teal";
+
 export const tableClass = {
   wrap: "overflow-x-auto",
   table: "w-full text-left text-sm",

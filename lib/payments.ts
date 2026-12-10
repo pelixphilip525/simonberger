@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { sendMail, siteUrl } from "@/lib/email";
 import { randomBytes } from "crypto";
-import { assertTxHash, fetchUsdRate, formatUnits, unitsForUsd } from "@/lib/chain";
+import { assertTxHash, fetchUsdRate, formatUnits, isTronWallet, unitsForUsd } from "@/lib/chain";
 import { verifyOnChain } from "@/lib/verify-chain";
 import { formatUsd, formatWhen } from "@/lib/utils";
 import type { Commission, Order, WalletConfig } from "@prisma/client";
@@ -195,9 +195,9 @@ async function walletFor(payment: { walletConfigId: string | null; chainId: numb
 }
 
 export async function submitPaymentHash(input: { paymentId: string; txHash: string; fromAddress?: string }) {
-  const hash = assertTxHash(input.txHash);
   const payment = await prisma.payment.findUnique({ where: { id: input.paymentId } });
   if (!payment) throw new Error("Payment not found.");
+  const hash = assertTxHash(input.txHash, { tron: isTronWallet(payment) });
   if (payment.status === "CONFIRMED") return reload(payment.id);
   if (payment.txHash && payment.txHash.toLowerCase() !== hash.toLowerCase()) {
     throw new Error("A different transaction is already attached to this payment.");
@@ -229,7 +229,7 @@ export async function verifyPayment(paymentId: string, options?: { ignoreExpiry?
     check = await verifyOnChain({
       rpcUrl: wallet.rpcUrl,
       chainId: payment.chainId,
-      txHash: assertTxHash(payment.txHash),
+      txHash: assertTxHash(payment.txHash, { tron: isTronWallet(payment) }),
       destination: payment.destination,
       tokenContract: payment.tokenContract,
       expectedUnits: BigInt(payment.expectedUnits),

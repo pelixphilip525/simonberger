@@ -1,29 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/icons";
 
 type CategoryOption = { id: string; name: string };
 
-const STATUS_OPTIONS = [
-  { value: "", label: "Status: All" },
-  { value: "AVAILABLE", label: "Status: Available" },
-  { value: "ON_REQUEST", label: "Status: On request" },
-  { value: "RESERVED", label: "Status: Reserved" },
-  { value: "SOLD", label: "Status: Sold" },
-  { value: "HIDDEN", label: "Status: Hidden" },
-];
-
-const SORT_OPTIONS = [
-  { value: "title-asc", label: "Sort: Title (A–Z)" },
-  { value: "title-desc", label: "Sort: Title (Z–A)" },
-  { value: "newest", label: "Sort: Newest" },
-  { value: "manual", label: "Sort: Catalogue order" },
-];
-
-const controlClass =
-  "h-11 w-full rounded-lg border border-line bg-card px-3.5 text-sm text-ink outline-none transition focus:border-teal";
+const SANS = "font-[family-name:var(--font-gallery-sans),Arial,sans-serif]";
 
 export function WorksFilters({ categories }: { categories: CategoryOption[] }) {
   const router = useRouter();
@@ -31,16 +15,32 @@ export function WorksFilters({ categories }: { categories: CategoryOption[] }) {
   const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
 
   const qParam = searchParams.get("q") ?? "";
-  const status = searchParams.get("status") ?? "";
   const category = searchParams.get("category") ?? "";
-  const sort = searchParams.get("sort") ?? "title-asc";
   const [query, setQuery] = useState(qParam);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     setQuery(qParam);
   }, [qParam]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onOutside(event: MouseEvent) {
+      if (!dropdownRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   const update = useCallback(
     (patch: Record<string, string>) => {
@@ -63,21 +63,28 @@ export function WorksFilters({ categories }: { categories: CategoryOption[] }) {
     };
   }, []);
 
+  const activeCategoryLabel =
+    categories.find((item) => item.id === category)?.name ?? "All types";
+
   return (
     <div
-      className={`flex min-w-0 items-center gap-3 overflow-x-auto pb-0.5 ${pending ? "opacity-70" : ""}`}
+      className={`flex min-w-0 flex-wrap items-center gap-3 ${pending ? "opacity-75" : ""}`}
     >
-      <label className="relative min-w-[12rem] flex-1">
-        <span className="sr-only">Search works</span>
+      {/* Search works */}
+      <div className="relative w-full min-w-[180px] flex-1 sm:w-[280px] sm:flex-none xl:w-[300px]">
+        <label htmlFor="works-catalogue-search" className="sr-only">
+          Search works
+        </label>
         <Icon
           name="search"
-          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone"
+          className="pointer-events-none absolute left-[14px] top-1/2 h-5 w-5 -translate-y-1/2 text-[#62645F]"
         />
         <input
+          id="works-catalogue-search"
           type="search"
           value={query}
           placeholder="Search works..."
-          className={`${controlClass} pl-10`}
+          className={`h-[48px] w-full rounded-[10px] border border-[#D7D2CC] bg-[#FCFAF7] pl-[46px] pr-10 ${SANS} text-[14px] font-normal text-[#171917] placeholder:text-[#777A74] outline-none transition duration-180 focus:border-[#103F38] focus:shadow-[0_0_0_3px_rgba(16,63,56,0.12)]`}
           onChange={(event) => {
             const value = event.target.value;
             setQuery(value);
@@ -87,47 +94,84 @@ export function WorksFilters({ categories }: { categories: CategoryOption[] }) {
             }, 250);
           }}
         />
-      </label>
+        {query && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              setQuery("");
+              if (timerRef.current) clearTimeout(timerRef.current);
+              update({ q: "" });
+            }}
+            className="absolute right-2.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[#62645F] transition hover:bg-[#E9EDE6] hover:text-[#171917]"
+          >
+            <Icon name="close" className="h-4 w-4" />
+          </button>
+        )}
+      </div>
 
-      <select
-        aria-label="Filter by status"
-        className={`${controlClass} w-[10.5rem] shrink-0`}
-        value={status}
-        onChange={(event) => update({ status: event.target.value })}
-      >
-        {STATUS_OPTIONS.map((option) => (
-          <option key={option.value || "all"} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      {/* Category filter + New work button */}
+      <div className="flex w-full items-center gap-3 sm:w-auto">
+        <div ref={dropdownRef} className="relative flex-1 sm:flex-none">
+          <button
+            type="button"
+            aria-label="Filter by category"
+            aria-haspopup="listbox"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className={`inline-flex h-[48px] w-full min-w-[160px] items-center justify-between gap-2.5 rounded-[10px] border border-[#D7D2CC] bg-[#FAF7F3] px-[14px] ${SANS} text-[14px] font-medium text-[#454945] transition duration-180 hover:border-[#103F38] focus-visible:border-[#103F38] focus-visible:shadow-[0_0_0_3px_rgba(16,63,56,0.12)] focus-visible:outline-none sm:w-[180px]`}
+          >
+            <span className="flex min-w-0 items-center gap-2.5">
+              <Icon name="listFilter" className="h-[18px] w-[18px] shrink-0 text-[#62645F]" />
+              <span className="truncate">{activeCategoryLabel}</span>
+            </span>
+            <Icon
+              name="chevronDown"
+              className={`h-4 w-4 shrink-0 text-[#62645F] transition-transform duration-150 ${menuOpen ? "rotate-180" : ""}`}
+            />
+          </button>
 
-      <select
-        aria-label="Filter by category"
-        className={`${controlClass} w-[10.5rem] shrink-0`}
-        value={category}
-        onChange={(event) => update({ category: event.target.value })}
-      >
-        <option value="">Category: All</option>
-        {categories.map((item) => (
-          <option key={item.id} value={item.id}>
-            Category: {item.name}
-          </option>
-        ))}
-      </select>
+          {menuOpen && (
+            <ul
+              role="listbox"
+              aria-label="Artwork categories"
+              className="absolute left-0 top-[calc(100%+6px)] z-40 min-w-[200px] rounded-[10px] border border-[#DEDAD4] bg-[#FAF7F3] p-1.5 shadow-[0_8px_24px_rgba(36,30,23,0.08)] sm:left-auto sm:right-0"
+            >
+              {[
+                { id: "", name: "All types" },
+                ...categories,
+              ].map((option) => {
+                const selected = category === option.id;
+                return (
+                  <li key={option.id || "all"} role="option" aria-selected={selected}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        update({ category: option.id });
+                      }}
+                      className={`flex min-h-[40px] w-full items-center justify-between gap-3 rounded-[6px] px-3 text-left ${SANS} text-[14px] transition-colors duration-150 hover:bg-[#E9EDE6] ${
+                        selected ? "font-medium text-[#103F38]" : "font-normal text-[#454945]"
+                      }`}
+                    >
+                      <span className="truncate">{option.name}</span>
+                      {selected && <Icon name="check" className="h-4 w-4 shrink-0 text-[#103F38]" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
 
-      <select
-        aria-label="Sort works"
-        className={`${controlClass} w-[12rem] shrink-0`}
-        value={sort}
-        onChange={(event) => update({ sort: event.target.value })}
-      >
-        {SORT_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+        <Link
+          href="/admin/products/new"
+          className={`inline-flex h-[48px] min-w-[144px] shrink-0 items-center justify-center gap-2.5 rounded-[10px] border border-transparent bg-[#103F38] px-5 ${SANS} text-[14px] font-semibold text-white transition-colors duration-180 hover:bg-[#185349] active:bg-[#0B302A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]`}
+        >
+          <Icon name="plus" className="h-5 w-5 shrink-0" />
+          <span>New work</span>
+        </Link>
+      </div>
     </div>
   );
 }

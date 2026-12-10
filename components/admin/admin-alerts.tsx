@@ -30,6 +30,19 @@ type ActivityPayload = {
     createdAt: string;
     updatedAt: string;
   } | null;
+  latestOrder?: {
+    id: string;
+    reference: string;
+    customerName: string;
+    kind: string;
+    createdAt: string;
+  } | null;
+  latestPayment?: {
+    id: string;
+    status: string;
+    reference: string;
+    updatedAt: string;
+  } | null;
 };
 
 const NOTICE_MAP: Record<string, { text: string; tone: ToastTone }> = {
@@ -61,6 +74,18 @@ const NOTICE_MAP: Record<string, { text: string; tone: ToastTone }> = {
   "product-saved": { text: "Work saved.", tone: "normal" },
   "call-updated": { text: "Call schedule updated.", tone: "normal" },
   "order-updated": { text: "Order updated.", tone: "normal" },
+  published: { text: "Artwork published.", tone: "normal" },
+  unpublished: { text: "Artwork unpublished.", tone: "normal" },
+  duplicated: { text: "Artwork duplicated as an unpublished draft.", tone: "normal" },
+  deleted: { text: "Artwork deleted.", tone: "normal" },
+  "delete-blocked": {
+    text: "This artwork is linked to an existing order and was archived instead of deleted.",
+    tone: "warning",
+  },
+  "payment-not-verified": {
+    text: "Payment Confirmed can only be set after a payment is verified. The status was not changed.",
+    tone: "warning",
+  },
   "commission-updated": { text: "Commission updated.", tone: "normal" },
   "wallet-saved": { text: "Wallet settings saved.", tone: "normal" },
   "content-saved": { text: "Site content saved.", tone: "normal" },
@@ -68,10 +93,31 @@ const NOTICE_MAP: Record<string, { text: string; tone: ToastTone }> = {
   "shipping-saved": { text: "Shipping method saved.", tone: "normal" },
   "payment-accepted": { text: "Late payment accepted.", tone: "normal" },
   "refund-recorded": { text: "Refund recorded.", tone: "normal" },
+  offline: {
+    text: "Please connect to the Internet and try again. The studio desk cannot reach the database while you are offline.",
+    tone: "error",
+  },
 };
 
+const NOTICE_COOKIE = "sb_admin_notice";
+
+function readNoticeCookie() {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|; )sb_admin_notice=([^;]*)/);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+function clearNoticeCookie() {
+  document.cookie = `${NOTICE_COOKIE}=; path=/; max-age=0; SameSite=Lax`;
+}
+
 const TOAST_MS = 4000;
-const POLL_MS = 7000;
+const POLL_MS = 5000;
 const TOAST_EVENT = "sb-admin-toast";
 
 export function pushAdminToast(text: string, tone: ToastTone = "normal") {
@@ -152,31 +198,41 @@ export function AdminToast() {
   const { toast, showToast, paused, handleMouseEnter, handleMouseLeave, clearTimer, setToast } =
     useToastController();
 
-  useEffect(() => {
-    const notice = searchParams.get("notice");
-    const error = searchParams.get("error");
+  const consumeMappedNotice = useCallback(
+    (notice: string | null, error: string | null) => {
+      if (!notice && !error) return;
+      if (notice) clearNoticeCookie();
 
-    if (notice || error) {
       const mappedKey =
         notice === "saved" && pathname.startsWith("/admin/messages") ? "reply-saved" : notice || "";
       const mapped = error
-        ? { text: NOTICE_MAP[error]?.text || error, tone: "error" as ToastTone }
+        ? NOTICE_MAP[error] || {
+            text: NOTICE_MAP.offline.text,
+            tone: "error" as ToastTone,
+          }
         : NOTICE_MAP[mappedKey] || NOTICE_MAP[notice || ""] || {
             text: notice || "",
             tone: "normal" as ToastTone,
           };
 
-      // Survive React Strict Mode remounts: stash, clean the URL, then show once.
       try {
         sessionStorage.setItem(
           PENDING_NOTICE_KEY,
           JSON.stringify({ text: mapped.text, tone: mapped.tone, at: Date.now() }),
         );
       } catch {
-        // sessionStorage may be unavailable; fall through and show immediately.
         showToast(mapped.text, mapped.tone);
       }
+    },
+    [pathname, showToast],
+  );
 
+  useEffect(() => {
+    const notice = searchParams.get("notice");
+    const error = searchParams.get("error");
+    consumeMappedNotice(notice, error);
+
+    if (notice || error) {
       const next = new URLSearchParams(searchParams.toString());
       next.delete("notice");
       next.delete("error");
@@ -195,7 +251,32 @@ export function AdminToast() {
     } catch {
       // Ignore malformed pending notices.
     }
-  }, [pathname, searchParams, showToast]);
+  }, [pathname, searchParams, showToast, consumeMappedNotice]);
+
+  // Soft-completed actions set a cookie without changing the URL — poll for it.
+  useEffect(() => {
+    function checkCookie() {
+      const notice = readNoticeCookie();
+      if (!notice) return;
+      consumeMappedNotice(notice, notice === "offline" ? "offline" : null);
+      try {
+        const raw = sessionStorage.getItem(PENDING_NOTICE_KEY);
+        if (!raw) return;
+        sessionStorage.removeItem(PENDING_NOTICE_KEY);
+        const pending = JSON.parse(raw) as { text: string; tone: ToastTone; at: number };
+        if (!pending?.text) return;
+        showToast(pending.text, pending.tone || "normal");
+      } catch {
+        /* ignore */
+      }
+    }
+    const id = window.setInterval(checkCookie, 450);
+    window.addEventListener("focus", checkCookie);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", checkCookie);
+    };
+  }, [consumeMappedNotice, showToast]);
 
   if (!toast) return null;
 
@@ -231,17 +312,36 @@ export function AdminToast() {
 /** Polls studio activity and refreshes the desk when collectors send messages or book calls. */
 export function AdminLiveSync() {
   const router = useRouter();
-  const pathname = usePathname();
   const baseline = useRef<ActivityPayload | null>(null);
   const busy = useRef(false);
+  const offlineTold = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
+    function tellOffline() {
+      if (offlineTold.current) return;
+      offlineTold.current = true;
+      pushAdminToast(NOTICE_MAP.offline.text, "error");
+    }
+
+    function tellOnline() {
+      if (!offlineTold.current) return;
+      offlineTold.current = false;
+      pushAdminToast("Connection restored.", "normal");
+    }
+
     async function poll() {
       if (cancelled || busy.current || document.visibilityState === "hidden") {
         timer = setTimeout(poll, POLL_MS);
+        return;
+      }
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        tellOffline();
+        busy.current = false;
+        if (!cancelled) timer = setTimeout(poll, POLL_MS);
         return;
       }
 
@@ -251,9 +351,15 @@ export function AdminLiveSync() {
           cache: "no-store",
           credentials: "same-origin",
         });
+        if (response.status === 503) {
+          tellOffline();
+          return;
+        }
         if (!response.ok) return;
         const data = (await response.json()) as ActivityPayload;
         if (cancelled) return;
+
+        tellOnline();
 
         const previous = baseline.current;
         if (!previous) {
@@ -311,7 +417,46 @@ export function AdminLiveSync() {
         }
 
         if (
-          data.counts.newCommissions > previous.counts.newCommissions ||
+          data.latestOrder &&
+          (!previous.latestOrder || data.latestOrder.id !== previous.latestOrder.id)
+        ) {
+          const kindLabel = data.latestOrder.kind === "ACQUISITION" ? "acquisition request" : "order";
+          pushAdminToast(
+            `New ${kindLabel} ${data.latestOrder.reference} from ${data.latestOrder.customerName}.`,
+            "warning",
+          );
+          shouldRefresh = true;
+        }
+
+        if (
+          data.latestPayment &&
+          (!previous.latestPayment ||
+            data.latestPayment.id !== previous.latestPayment.id ||
+            data.latestPayment.status !== previous.latestPayment.status)
+        ) {
+          const ref = data.latestPayment.reference ? ` for ${data.latestPayment.reference}` : "";
+          if (data.latestPayment.status === "CONFIRMED") {
+            pushAdminToast(`Payment confirmed${ref}.`, "normal");
+            shouldRefresh = true;
+          } else if (data.latestPayment.status === "LATE_REVIEW") {
+            pushAdminToast(`Late payment needs review${ref}.`, "warning");
+            shouldRefresh = true;
+          } else if (data.latestPayment.status === "SUBMITTED") {
+            pushAdminToast(`Payment transaction submitted${ref}.`, "normal");
+            shouldRefresh = true;
+          }
+        }
+
+        if (data.counts.newCommissions > previous.counts.newCommissions) {
+          const added = data.counts.newCommissions - previous.counts.newCommissions;
+          pushAdminToast(
+            `${added} new commission ${added === 1 ? "request" : "requests"} submitted.`,
+            "warning",
+          );
+          shouldRefresh = true;
+        }
+
+        if (
           data.counts.ordersAwaitingPayment > previous.counts.ordersAwaitingPayment ||
           data.counts.latePayments > previous.counts.latePayments
         ) {
@@ -320,11 +465,12 @@ export function AdminLiveSync() {
 
         baseline.current = data;
 
+        // Soft-refresh route data only — avoid remounting the whole desk shell.
         if (shouldRefresh) {
           router.refresh();
         }
       } catch {
-        // Keep polling; transient network issues should not break the desk.
+        tellOffline();
       } finally {
         busy.current = false;
         if (!cancelled) timer = setTimeout(poll, POLL_MS);
@@ -335,15 +481,27 @@ export function AdminLiveSync() {
       if (document.visibilityState === "visible") poll();
     }
 
+    function onOffline() {
+      tellOffline();
+    }
+
+    function onOnline() {
+      poll();
+    }
+
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
     poll();
 
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
     };
-  }, [router, pathname]);
+  }, [router]);
 
   return null;
 }

@@ -1,25 +1,25 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { cn, formatUsd } from "@/lib/utils";
+import { formatUsd } from "@/lib/utils";
 import { mediaUrl } from "@/lib/files";
 import { Icon } from "@/components/icons";
 import { WorksFilters } from "@/components/admin/works-filters";
-import { EmptyState, Pill, btnPrimary, humanize, type Tone } from "@/components/admin/ui";
+import { ArtworkStatus } from "@/components/admin/artwork-status";
+import { ArtworkActionsMenu } from "@/components/admin/artwork-actions-menu";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Works" };
 
-function availabilityTone(availability: string): Tone {
-  if (availability === "AVAILABLE") return "success";
-  if (availability === "SOLD") return "danger";
-  if (availability === "RESERVED") return "attention";
-  return "attention";
-}
+const SERIF = "font-[family-name:var(--font-gallery-serif),Georgia,serif]";
+const SANS = "font-[family-name:var(--font-gallery-sans),Arial,sans-serif]";
 
-function statusLabel(availability: string) {
-  if (availability === "ON_REQUEST") return "On request";
-  return humanize(availability);
+function categoryIcon(name: string): "image" | "cube" | "panelTop" | "building2" {
+  const lower = name.toLowerCase();
+  if (lower.includes("sculpt")) return "cube";
+  if (lower.includes("panel") || lower.includes("glass")) return "panelTop";
+  if (lower.includes("install")) return "building2";
+  return "image";
 }
 
 export default async function ProductsAdmin({
@@ -33,8 +33,6 @@ export default async function ProductsAdmin({
   const categoryId = (params.category ?? "").trim();
   const sort = (params.sort ?? "title-asc").trim();
 
-  const categories = await prisma.category.findMany({ orderBy: { sortOrder: "asc" } });
-
   const where = {
     ...(q
       ? {
@@ -42,6 +40,8 @@ export default async function ProductsAdmin({
             { title: { contains: q, mode: "insensitive" as const } },
             { slug: { contains: q, mode: "insensitive" as const } },
             { description: { contains: q, mode: "insensitive" as const } },
+            { id: { contains: q, mode: "insensitive" as const } },
+            { category: { name: { contains: q, mode: "insensitive" as const } } },
           ],
         }
       : {}),
@@ -62,118 +62,262 @@ export default async function ProductsAdmin({
           ? { sortOrder: "asc" as const }
           : { title: "asc" as const };
 
-  const products = await prisma.product.findMany({
-    where,
-    orderBy,
-    include: {
-      category: true,
-      images: { orderBy: { sortOrder: "asc" }, take: 1 },
-    },
-  });
+  const [categories, totalCount, products] = await Promise.all([
+    prisma.category.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.product.count(),
+    prisma.product.findMany({
+      where,
+      orderBy,
+      include: {
+        category: true,
+        images: { orderBy: { sortOrder: "asc" }, take: 1 },
+      },
+    }),
+  ]);
 
-  const countLabel = `${products.length} ${products.length === 1 ? "work" : "works"}`;
+  const hasFilters = Boolean(q || status || categoryId);
+  const countLabel = hasFilters
+    ? `${products.length} of ${totalCount} ${totalCount === 1 ? "work" : "works"}`
+    : `${products.length} ${products.length === 1 ? "work" : "works"}`;
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-5 border-b border-line pb-6 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 max-w-2xl">
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-teal">Catalog</p>
-          <h1 className="mt-2 font-serif text-4xl leading-[1.1] tracking-[-0.02em] md:text-5xl">Works</h1>
-          <p className="mt-3 text-sm leading-relaxed text-stone">
+    <div className="mx-auto w-full max-w-[1440px] box-border">
+      {/* Two-part Page Header */}
+      <header className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between xl:gap-8">
+        <div className="min-w-0">
+          <div className="flex items-center gap-4">
+            <p className={`${SANS} text-[11px] font-semibold uppercase leading-[1.5] tracking-[2px] text-[#103F38]`}>
+              Catalog
+            </p>
+            <span className="h-px w-[72px] bg-[#C8C3B9]" aria-hidden />
+          </div>
+          <h1
+            className={`mt-[14px] mb-[10px] ${SERIF} text-[clamp(36px,4vw,56px)] font-medium leading-[1.1] tracking-[-1.2px] text-[#171917]`}
+          >
+            Works
+          </h1>
+          <p className={`max-w-[640px] ${SANS} text-[15px] font-normal leading-[1.65] text-[#62645F]`}>
             Every artwork in the catalogue. Unpublished works are hidden from the website.
           </p>
         </div>
-        <Link href="/admin/products/new" className={cn(btnPrimary, "shrink-0 rounded-md sm:mt-8")}>
-          <Icon name="plus" className="h-4 w-4" />
-          New work
-        </Link>
+
+        <div className="shrink-0">
+          <Suspense fallback={<div className="h-[48px] w-full animate-pulse rounded-[10px] bg-[#EAE6E1] sm:w-[620px]" />}>
+            <WorksFilters categories={categories} />
+          </Suspense>
+        </div>
       </header>
 
-      <Suspense fallback={<div className="h-11 animate-pulse rounded-lg bg-sand/60" />}>
-        <WorksFilters categories={categories} />
-      </Suspense>
-
-      <section className="min-w-0 overflow-hidden rounded-xl border border-line bg-card">
-        <div className="border-b border-line px-5 py-3.5">
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-stone">{countLabel}</p>
+      {/* Unified Catalogue Container */}
+      <section
+        aria-label="Artwork catalogue"
+        className="mt-8 w-full min-w-0 overflow-hidden rounded-[16px] border border-[#DEDAD4] bg-[#FAF7F3] shadow-[0_4px_20px_rgba(36,30,23,0.035)]"
+      >
+        {/* Count Header */}
+        <div className="flex min-h-[54px] flex-wrap items-center justify-between gap-3 border-b border-[#DEDAD4] px-4 py-4 sm:px-6">
+          <p className={`${SANS} text-[12px] font-semibold uppercase tracking-[1.2px] text-[#171917]`}>
+            {countLabel}
+          </p>
+          {hasFilters && (
+            <Link
+              href="/admin/products"
+              className={`${SANS} text-[13px] font-medium text-[#103F38] transition hover:underline`}
+            >
+              Clear filters
+            </Link>
+          )}
         </div>
 
-        {products.length === 0 ? (
-          <EmptyState
-            title={q || status || categoryId ? "No matching works" : "No works yet"}
-            text={
-              q || status || categoryId
-                ? "Try a different search or clear the filters."
-                : "Add your first work to start building the catalogue."
-            }
-          />
+        {/* Empty / No-results / Catalogue Rows */}
+        {totalCount === 0 ? (
+          <div className="flex min-h-[320px] flex-col items-center justify-center px-6 py-12 text-center">
+            <div className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[#E9EDE6] text-[#103F38]">
+              <Icon name="image" className="h-8 w-8" />
+            </div>
+            <h2 className={`mt-5 ${SERIF} text-[30px] font-medium leading-[1.2] text-[#171917]`}>
+              Your catalogue begins here
+            </h2>
+            <p className={`mt-2 max-w-[400px] ${SANS} text-[14px] leading-[1.6] text-[#62645F]`}>
+              Add your first artwork to begin organizing the studio&apos;s collection.
+            </p>
+            <Link
+              href="/admin/products/new"
+              className={`mt-6 inline-flex h-[48px] min-w-[144px] items-center justify-center gap-2.5 rounded-[10px] bg-[#103F38] px-5 ${SANS} text-[14px] font-semibold text-white transition-colors duration-180 hover:bg-[#185349] active:bg-[#0B302A]`}
+            >
+              <Icon name="plus" className="h-5 w-5" />
+              <span>New work</span>
+            </Link>
+          </div>
+        ) : products.length === 0 ? (
+          <div className="flex min-h-[280px] flex-col items-center justify-center px-6 py-12 text-center">
+            <div className="flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[#E9EDE6] text-[#103F38]">
+              <Icon name="search" className="h-7 w-7" />
+            </div>
+            <h2 className={`mt-5 ${SERIF} text-[26px] font-medium leading-[1.2] text-[#171917]`}>
+              No matching artworks
+            </h2>
+            <p className={`mt-2 max-w-[380px] ${SANS} text-[14px] leading-[1.6] text-[#62645F]`}>
+              Try another search term or adjust your filters.
+            </p>
+            <Link
+              href="/admin/products"
+              className={`mt-6 inline-flex h-[44px] items-center justify-center rounded-[10px] border border-[#D7D2CC] bg-transparent px-5 ${SANS} text-[14px] font-medium text-[#454945] transition-colors duration-180 hover:border-[#103F38] hover:bg-[#E9EDE6] hover:text-[#103F38]`}
+            >
+              Clear filters
+            </Link>
+          </div>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-[#DEDAD4]">
             {products.map((product) => {
               const image = product.images[0];
+              const catIcon = categoryIcon(product.category.name);
+              const priceLabel = formatUsd(product.priceCents);
+              const hasPrice = product.priceCents != null;
+
               return (
-                <li key={product.id}>
-                  <Link
-                    href={`/admin/products/${product.id}`}
-                    prefetch={false}
-                    className="group flex items-center gap-4 px-5 py-4 transition hover:bg-ivory/70"
-                  >
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-sand sm:h-16 sm:w-16">
-                      {image ? (
-                        <img
-                          src={mediaUrl(image.storageKey)}
-                          alt=""
-                          className="h-full w-full object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <Icon name="image" className="h-5 w-5 text-stone" />
-                      )}
+                <li
+                  key={product.id}
+                  className="transition-colors duration-150 focus-within:bg-[#F0F2EC] hover:bg-[#F0F2EC]"
+                >
+                  {/* Desktop 6-column aligned grid (lg+) */}
+                  <div className="hidden min-h-[96px] items-center gap-x-5 px-6 py-3 lg:grid lg:grid-cols-[minmax(220px,1.6fr)_minmax(130px,0.9fr)_minmax(150px,1fr)_minmax(140px,0.85fr)_92px_44px]">
+                    {/* Column 1: Thumbnail + Title */}
+                    <div className="flex min-w-0 items-center gap-4">
+                      <Link
+                        href={`/admin/products/${product.id}`}
+                        prefetch={false}
+                        className="flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-[#DEDAD4] bg-[#EAE6E1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]"
+                      >
+                        {image ? (
+                          <img
+                            src={mediaUrl(image.storageKey)}
+                            alt={product.title}
+                            className="block h-full w-full object-contain object-center"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <Icon name="image" className="h-6 w-6 text-[#62645F]" />
+                        )}
+                      </Link>
+                      <Link
+                        href={`/admin/products/${product.id}`}
+                        prefetch={false}
+                        className={`min-w-0 break-words ${SERIF} text-[22px] xl:text-[24px] font-medium leading-[1.25] tracking-[-0.3px] text-[#171917] transition-colors duration-150 hover:text-[#103F38] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]`}
+                      >
+                        {product.title}
+                      </Link>
                     </div>
 
-                    <div className="flex min-w-0 flex-1 items-center justify-between gap-4">
-                      <div className="min-w-0">
-                        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                          <p className="font-serif text-xl leading-none tracking-[-0.01em] text-ink sm:text-[1.35rem]">
-                            {product.title}
-                          </p>
-                          <span className="hidden text-line sm:inline" aria-hidden>
-                            |
-                          </span>
-                          <p className="hidden text-sm text-stone sm:inline">{product.category.name}</p>
-                          <span className="hidden text-line sm:inline" aria-hidden>
-                            |
-                          </span>
-                          <p className="hidden text-sm tabular-nums text-stone sm:inline">
-                            {formatUsd(product.priceCents)}
-                          </p>
-                        </div>
-                        <p className="mt-1.5 text-sm text-stone sm:hidden">
-                          {product.category.name}
-                          <span className="mx-2 text-line" aria-hidden>
-                            |
-                          </span>
-                          {formatUsd(product.priceCents)}
+                    {/* Column 2: Category */}
+                    <div className={`flex min-w-0 items-center gap-2 ${SANS} text-[14px] font-normal leading-[1.5] text-[#454945]`}>
+                      <Icon name={catIcon} className="h-[18px] w-[18px] shrink-0 text-[#62645F]" />
+                      <span className="truncate">{product.category.name}</span>
+                    </div>
+
+                    {/* Column 3: Price */}
+                    <div
+                      className={`flex min-w-0 items-center gap-2 ${SANS} text-[14px] font-medium leading-[1.5] tabular-nums ${
+                        hasPrice ? "text-[#171917]" : "text-[#62645F]"
+                      }`}
+                    >
+                      <Icon name="tag" className="h-[18px] w-[18px] shrink-0 text-[#62645F]" />
+                      <span className="truncate">{priceLabel}</span>
+                    </div>
+
+                    {/* Column 4: Availability & Publication Status */}
+                    <div className="flex min-w-0 items-center">
+                      <ArtworkStatus availability={product.availability} published={product.published} />
+                    </div>
+
+                    {/* Column 5: Edit button */}
+                    <div className="flex justify-end">
+                      <Link
+                        href={`/admin/products/${product.id}`}
+                        prefetch={false}
+                        className={`inline-flex h-[42px] w-[92px] items-center justify-center gap-2 rounded-[8px] border border-[#D7D2CC] bg-transparent px-3 ${SANS} text-[14px] font-medium text-[#454945] transition-colors duration-180 hover:border-[#103F38] hover:bg-[#E9EDE6] hover:text-[#103F38] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]`}
+                      >
+                        <Icon name="pen" className="h-[17px] w-[17px] shrink-0" />
+                        <span>Edit</span>
+                      </Link>
+                    </div>
+
+                    {/* Column 6: Additional actions menu */}
+                    <div className="flex justify-end">
+                      <ArtworkActionsMenu
+                        id={product.id}
+                        slug={product.slug}
+                        title={product.title}
+                        published={product.published}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Tablet & Mobile stacked card layout (< lg) */}
+                  <div className="flex flex-col gap-3 p-4 sm:px-5 sm:py-4 lg:hidden">
+                    {/* Top row: Thumbnail + Title & Category */}
+                    <div className="flex items-center gap-4">
+                      <Link
+                        href={`/admin/products/${product.id}`}
+                        prefetch={false}
+                        className="flex h-[64px] w-[64px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-[#DEDAD4] bg-[#EAE6E1]"
+                      >
+                        {image ? (
+                          <img
+                            src={mediaUrl(image.storageKey)}
+                            alt={product.title}
+                            className="block h-full w-full object-contain object-center"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <Icon name="image" className="h-5 w-5 text-[#62645F]" />
+                        )}
+                      </Link>
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={`/admin/products/${product.id}`}
+                          prefetch={false}
+                          className={`block break-words ${SERIF} text-[22px] font-medium leading-[1.25] tracking-[-0.3px] text-[#171917] transition hover:text-[#103F38]`}
+                        >
+                          {product.title}
+                        </Link>
+                        <p className={`mt-1 inline-flex items-center gap-1.5 ${SANS} text-[13.5px] text-[#454945]`}>
+                          <Icon name={catIcon} className="h-4 w-4 shrink-0 text-[#62645F]" />
+                          <span>{product.category.name}</span>
                         </p>
                       </div>
-
-                      <div className="flex shrink-0 items-center gap-5">
-                        <div className="flex min-w-[6.75rem] flex-col items-end gap-1 sm:min-w-[7.5rem]">
-                          <Pill tone={availabilityTone(product.availability)} className="rounded-full px-2.5">
-                            {statusLabel(product.availability)}
-                          </Pill>
-                          {!product.published && (
-                            <Pill tone="muted" className="rounded-full px-2.5">
-                              Hidden
-                            </Pill>
-                          )}
-                        </div>
-                        <span className="w-12 text-right text-sm text-stone transition group-hover:text-teal">
-                          Edit →
-                        </span>
-                      </div>
                     </div>
-                  </Link>
+
+                    {/* Second row: Price & Availability Status */}
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <span
+                        className={`inline-flex items-center gap-1.5 ${SANS} text-[14px] font-medium tabular-nums ${
+                          hasPrice ? "text-[#171917]" : "text-[#62645F]"
+                        }`}
+                      >
+                        <Icon name="tag" className="h-4 w-4 shrink-0 text-[#62645F]" />
+                        <span>{priceLabel}</span>
+                      </span>
+                      <ArtworkStatus availability={product.availability} published={product.published} />
+                    </div>
+
+                    {/* Bottom row: Edit button + Actions menu */}
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <Link
+                        href={`/admin/products/${product.id}`}
+                        prefetch={false}
+                        className={`inline-flex h-[44px] flex-1 items-center justify-center gap-2 rounded-[8px] border border-[#D7D2CC] bg-transparent px-4 ${SANS} text-[14px] font-medium text-[#454945] transition-colors duration-180 hover:border-[#103F38] hover:bg-[#E9EDE6] hover:text-[#103F38]`}
+                      >
+                        <Icon name="pen" className="h-[17px] w-[17px] shrink-0" />
+                        <span>Edit</span>
+                      </Link>
+                      <ArtworkActionsMenu
+                        id={product.id}
+                        slug={product.slug}
+                        title={product.title}
+                        published={product.published}
+                      />
+                    </div>
+                  </div>
                 </li>
               );
             })}

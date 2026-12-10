@@ -1,9 +1,8 @@
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { sendMail } from "@/lib/email";
 import { cleanText } from "@/lib/utils";
+import { finishAdminMutation, runAdminMutation } from "@/lib/admin-notice";
 import {
   EmptyState,
   PageHeader,
@@ -76,73 +75,76 @@ function dateParts(date: string, time: string) {
 
 async function updateCall(formData: FormData) {
   "use server";
-  await requireAdmin();
-  const id = cleanText(String(formData.get("id") || ""), 80);
-  const status = cleanText(String(formData.get("status") || "REQUESTED"), 20).toUpperCase();
-  const rawLink = cleanText(String(formData.get("meetingLink") || ""), 300);
-  const meetingLink = rawLink && /^https?:\/\//i.test(rawLink) ? rawLink : null;
-  if (!id || !isStatus(status)) return;
+  return runAdminMutation(async () => {
+    await requireAdmin();
+    const id = cleanText(String(formData.get("id") || ""), 80);
+    const status = cleanText(String(formData.get("status") || "REQUESTED"), 20).toUpperCase();
+    const rawLink = cleanText(String(formData.get("meetingLink") || ""), 300);
+    const meetingLink = rawLink && /^https?:\/\//i.test(rawLink) ? rawLink : null;
+    if (!id || !isStatus(status)) return;
 
-  const existing = await prisma.$queryRaw<
-    {
-      name: string;
-      email: string;
-      preferredDate: string;
-      preferredTime: string;
-      timezone: string;
-      channel: string;
-      status: string;
-      productTitle: string | null;
-    }[]
-  >`
-    SELECT c."name", c."email", c."preferredDate", c."preferredTime", c."timezone", c."channel", c."status",
-           p."title" AS "productTitle"
-    FROM "CallSchedule" c
-    LEFT JOIN "Product" p ON p."id" = c."productId"
-    WHERE c."id" = ${id}
-    LIMIT 1
-  `;
+    const existing = await prisma.$queryRaw<
+      {
+        name: string;
+        email: string;
+        preferredDate: string;
+        preferredTime: string;
+        timezone: string;
+        channel: string;
+        status: string;
+        productTitle: string | null;
+      }[]
+    >`
+      SELECT c."name", c."email", c."preferredDate", c."preferredTime", c."timezone", c."channel", c."status",
+             p."title" AS "productTitle"
+      FROM "CallSchedule" c
+      LEFT JOIN "Product" p ON p."id" = c."productId"
+      WHERE c."id" = ${id}
+      LIMIT 1
+    `;
 
-  await prisma.$executeRaw`
-    UPDATE "CallSchedule"
-    SET "status" = ${status}, "meetingLink" = ${meetingLink}, "updatedAt" = ${new Date()}
-    WHERE "id" = ${id}
-  `;
+    await prisma.$executeRaw`
+      UPDATE "CallSchedule"
+      SET "status" = ${status}, "meetingLink" = ${meetingLink}, "updatedAt" = ${new Date()}
+      WHERE "id" = ${id}
+    `;
 
-  const row = existing[0];
-  if (row && row.status !== status && (status === "CONFIRMED" || status === "CANCELLED")) {
-    const subject =
-      status === "CONFIRMED"
-        ? `Your private call is confirmed${row.productTitle ? ` — ${row.productTitle}` : ""}`
-        : `Update on your studio call request${row.productTitle ? ` — ${row.productTitle}` : ""}`;
-    const body =
-      status === "CONFIRMED"
-        ? [
-            `Hello ${row.name},`,
-            "",
-            `Your private studio consultation${row.productTitle ? ` regarding "${row.productTitle}"` : ""} has been confirmed.`,
-            `Date & time: ${row.preferredDate} at ${row.preferredTime} (${row.timezone})`,
-            `Channel: ${row.channel}`,
-            meetingLink ? `Meeting link: ${meetingLink}` : null,
-            "",
-            "We look forward to speaking with you.",
-          ]
-            .filter(Boolean)
-            .join("\n")
-        : [
-            `Hello ${row.name},`,
-            "",
-            `Your private studio call scheduled for ${row.preferredDate} at ${row.preferredTime} (${row.timezone}) has been cancelled.`,
-            "If you would like to choose a new time, please request a new slot from the artwork page.",
-          ].join("\n");
+    const row = existing[0];
+    if (row && row.status !== status && (status === "CONFIRMED" || status === "CANCELLED")) {
+      const subject =
+        status === "CONFIRMED"
+          ? `Your private call is confirmed${row.productTitle ? ` — ${row.productTitle}` : ""}`
+          : `Update on your studio call request${row.productTitle ? ` — ${row.productTitle}` : ""}`;
+      const body =
+        status === "CONFIRMED"
+          ? [
+              `Hello ${row.name},`,
+              "",
+              `Your private studio consultation${row.productTitle ? ` regarding "${row.productTitle}"` : ""} has been confirmed.`,
+              `Date & time: ${row.preferredDate} at ${row.preferredTime} (${row.timezone})`,
+              `Channel: ${row.channel}`,
+              meetingLink ? `Meeting link: ${meetingLink}` : null,
+              "",
+              "We look forward to speaking with you.",
+            ]
+              .filter(Boolean)
+              .join("\n")
+          : [
+              `Hello ${row.name},`,
+              "",
+              `Your private studio call scheduled for ${row.preferredDate} at ${row.preferredTime} (${row.timezone}) has been cancelled.`,
+              "If you would like to choose a new time, please request a new slot from the artwork page.",
+            ].join("\n");
 
-    await sendMail({ to: row.email, subject, text: body }).catch(() => undefined);
-  }
+      await sendMail({ to: row.email, subject, text: body }).catch(() => undefined);
+    }
 
-  revalidatePath("/admin", "layout");
-  revalidatePath("/account");
-  revalidatePath("/account/calls");
-  redirect(`/admin/calls?notice=call-updated`);
+    await finishAdminMutation({
+      notice: "call-updated",
+      paths: ["/admin/calls", "/account", "/account/calls"],
+      layout: true,
+    });
+  });
 }
 
 function zoneLabel(zone: string) {

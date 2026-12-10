@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { formatWhen, statusLabel } from "@/lib/utils";
-import { EmptyState, PageHeader, Panel, Pill, humanize, paymentTone, tableClass } from "@/components/admin/ui";
+import { EmptyState, PageHeader, Panel, Pill, btnRow, humanize, paymentTone, tableClass } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Commissions" };
@@ -31,6 +31,7 @@ export default async function CommissionsAdmin() {
                   <th className={tableClass.th}>Status</th>
                   <th className={tableClass.th}>Payment</th>
                   <th className={tableClass.th}>Submitted</th>
+                  <th className={`${tableClass.th} text-right`}>Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -48,6 +49,11 @@ export default async function CommissionsAdmin() {
                       <Pill tone={paymentTone(row.paymentStatus)}>{humanize(row.paymentStatus)}</Pill>
                     </td>
                     <td className={`${tableClass.td} text-stone`}>{formatWhen(row.createdAt)}</td>
+                    <td className={`${tableClass.td} text-right`}>
+                      <Link href={`/admin/commissions/${row.id}`} className={btnRow}>
+                        View →
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>
