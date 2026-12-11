@@ -4,10 +4,43 @@ import { prisma } from "@/lib/db";
 import { updateCommission } from "@/app/admin/actions";
 import { statusLabel } from "@/lib/utils";
 import { AdminField, PageHeader, Panel, btnPrimary } from "@/components/admin/ui";
+import { CommissionBriefCard } from "@/components/admin/commission-brief";
 
 export const dynamic = "force-dynamic";
 
 const statuses = ["SUBMITTED", "IN_REVIEW", "QUOTED", "PAYMENT_CONFIRMED", "DESIGN_PREPARATION", "PRODUCTION", "INSPECTION", "DISPATCHED", "DELIVERED", "CANCELLED"];
+
+const SPEC_LABELS: Record<string, string> = {
+  type: "Artwork Type",
+  artworkType: "Artwork Type",
+  scale: "Scale",
+  size: "Scale",
+  orientation: "Orientation",
+  glass: "Glass",
+  glassColor: "Glass",
+  framing: "Framing",
+  frame: "Framing",
+  presentation: "Presentation",
+};
+
+const SPEC_ORDER = ["type", "artworkType", "scale", "size", "orientation", "glass", "glassColor", "framing", "frame", "presentation"];
+
+function buildSpecs(config: Record<string, string>, options: { id: string; label: string }[]) {
+  const entries = Object.entries(config).filter(([, v]) => Boolean(v));
+  entries.sort(([a], [b]) => {
+    const ia = SPEC_ORDER.indexOf(a);
+    const ib = SPEC_ORDER.indexOf(b);
+    if (ia === -1 && ib === -1) return a.localeCompare(b);
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+  return entries.map(([key, value]) => ({
+    key,
+    label: SPEC_LABELS[key] || key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()),
+    value: options.find((item) => item.id === value)?.label || value,
+  }));
+}
 
 export default async function CommissionAdmin({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -16,12 +49,14 @@ export default async function CommissionAdmin({ params }: { params: Promise<{ id
   const contact = (row.contact || {}) as Record<string, string>;
   const config = (row.configuration || {}) as Record<string, string>;
   const options = await prisma.commissionOption.findMany();
+  const specs = buildSpecs(config, options);
+
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-4xl space-y-6">
       <PageHeader
         eyebrow="Commissions"
         title={row.reference}
-        description={row.description}
+        description={statusLabel(row.status)}
         actions={
           <Link href="/admin/commissions" className="text-sm text-stone transition hover:text-ink">
             All commissions
@@ -29,44 +64,19 @@ export default async function CommissionAdmin({ params }: { params: Promise<{ id
         }
       />
 
-      {(row.instructions || Object.keys(config).length > 0 || contact.name || row.uploads.length > 0) && (
-        <Panel>
-          <h2 className="font-serif text-2xl tracking-tight">Brief</h2>
-          {row.instructions && <p className="mt-3 text-sm leading-relaxed text-stone">{row.instructions}</p>}
-          {Object.keys(config).length > 0 && (
-            <ul className="mt-4 space-y-1.5 text-sm">
-              {Object.entries(config).map(([key, value]) => (
-                <li key={key} className="text-stone">
-                  <span className="text-ink">{options.find((item) => item.id === value)?.label || value}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {(contact.name || contact.email) && (
-            <p className="mt-4 border-t border-line pt-4 text-sm leading-relaxed">
-              {contact.name}
-              {contact.email ? ` · ${contact.email}` : ""}
-              {(contact.line1 || contact.city || contact.country) && (
-                <>
-                  <br />
-                  {[contact.line1, contact.city, contact.country].filter(Boolean).join(", ")}
-                </>
-              )}
-            </p>
-          )}
-          {row.uploads.length > 0 && (
-            <ul className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
-              {row.uploads.map((file) => (
-                <li key={file.id}>
-                  <a className="text-teal transition hover:underline" href={`/api/commissions/${row.id}/files/${file.id}`}>
-                    {file.originalName}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-      )}
+      <CommissionBriefCard
+        commissionId={row.id}
+        description={row.description}
+        instructions={row.instructions}
+        specs={specs}
+        contact={contact}
+        uploads={row.uploads.map((f) => ({
+          id: f.id,
+          originalName: f.originalName,
+          mimeType: f.mime,
+          size: f.size,
+        }))}
+      />
 
       <Panel>
         <h2 className="font-serif text-2xl tracking-tight">Studio reply</h2>

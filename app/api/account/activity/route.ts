@@ -7,8 +7,15 @@ export const dynamic = "force-dynamic";
 
 /**
  * Lightweight real-time activity fingerprint for signed-in collectors.
- * Polled by <UserLiveSync /> so studio replies, order stage updates, quotes,
- * commission updates, and call confirmations appear automatically without reloading.
+ * Polled by <UserLiveSync />.
+ *
+ * Notifications are driven by STUDIO actions only:
+ * - studioEvent: the latest order/commission stage change written by a studio admin
+ *   (StatusEvent.actorId is set). Collector actions such as draft autosave, submitting,
+ *   cancelling, or checkout never create these events, so they never notify the collector
+ *   about their own changes.
+ * - latestOrder / latestCommission: current snapshot, used to detect a newly confirmed price.
+ * - latestReply / latestCall: studio replies and call confirmations.
  */
 export async function GET() {
   try {
@@ -17,7 +24,7 @@ export async function GET() {
       return NextResponse.json({ authenticated: false }, { status: 401 });
     }
 
-    const [latestOrder, latestCommission, latestReplyRows, latestCallRows] = await Promise.all([
+    const [latestOrder, latestCommission, latestReplyRows, latestCallRows, studioEventRow] = await Promise.all([
       prisma.order.findFirst({
         where: {
           OR: [
@@ -76,12 +83,47 @@ export async function GET() {
         ORDER BY c."updatedAt" DESC
         LIMIT 1
       `,
+      prisma.statusEvent.findFirst({
+        where: {
+          actorId: { not: null },
+          OR: [
+            { commission: { is: { userId: session.id } } },
+            {
+              order: {
+                is: {
+                  OR: [
+                    { userId: session.id },
+                    { email: { equals: session.email, mode: "insensitive" } },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          toStatus: true,
+          createdAt: true,
+          commission: { select: { reference: true } },
+          order: { select: { reference: true } },
+        },
+      }),
     ]);
 
     const latestReply = latestReplyRows[0] ?? null;
     const latestCall = latestCallRows[0] ?? null;
 
     return NextResponse.json({
+      studioEvent: studioEventRow
+        ? {
+            id: studioEventRow.id,
+            kind: studioEventRow.commission ? "commission" : "order",
+            reference: studioEventRow.commission?.reference ?? studioEventRow.order?.reference ?? "",
+            toStatus: studioEventRow.toStatus,
+            createdAt: studioEventRow.createdAt.toISOString(),
+          }
+        : null,
       latestOrder: latestOrder
         ? {
             id: latestOrder.id,

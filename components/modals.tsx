@@ -242,12 +242,18 @@ function QuickView({ slug }: { slug: string }) {
                 View the work
               </Button>
               {product.purchasable ? (
-                <Button
-                  variant="outline"
-                  onClick={() => ui.addToCart(product.id).then(() => ui.close())}
-                >
-                  Add to Cart
-                </Button>
+                ui.inCart(product.id) ? (
+                  <Button variant="outline" href="/cart" onClick={() => ui.close()}>
+                    In Cart · View Bag
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    onClick={() => ui.addToCart(product.id).then(() => ui.close())}
+                  >
+                    Add to Cart
+                  </Button>
+                )
               ) : (
                 <Button variant="outline" onClick={() => ui.open({ name: "acquire", productId: product.id, title: product.title })}>
                   Request to Acquire

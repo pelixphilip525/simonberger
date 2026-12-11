@@ -445,7 +445,7 @@ export async function saveOption(formData: FormData) {
     };
     if (id) await prisma.commissionOption.update({ where: { id }, data });
     else await prisma.commissionOption.create({ data });
-    await finishAdminMutation({ notice: "option-saved", paths: ["/admin/options"] });
+    await finishAdminMutation({ notice: "option-saved", paths: ["/admin/pricing", "/commissions/new"] });
   });
 }
 

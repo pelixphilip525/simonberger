@@ -46,6 +46,9 @@ type UiValue = {
   close: () => void;
   cartItems: CartLine[];
   cartCount: number;
+  inCart: (productId: string) => boolean;
+  balanceCents: number;
+  refreshBalance: () => Promise<void>;
   cartStatus: CartStatus;
   cartError: string | null;
   refreshCart: () => Promise<void>;
@@ -68,6 +71,7 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
   const [user, setUser] = useState(initialUser);
   const [modal, setModal] = useState<ModalState>({ name: "none" });
   const [cartItems, setCartItems] = useState<CartLine[]>([]);
+  const [balanceCents, setBalanceCents] = useState<number>(0);
   const [cartStatus, setCartStatus] = useState<CartStatus>("loading");
   const [cartError, setCartError] = useState<string | null>(null);
   const cartCount = useMemo(
@@ -193,6 +197,23 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
     refreshCart().catch(() => undefined);
   }, [user, refreshCart]);
 
+  const refreshBalance = useCallback(async () => {
+    if (!user) {
+      setBalanceCents(0);
+      return;
+    }
+    try {
+      const data = await api<{ balanceCents: number }>("/api/account/balance");
+      setBalanceCents(typeof data.balanceCents === "number" ? data.balanceCents : 0);
+    } catch {
+      // Keep previous balance on transient failure
+    }
+  }, [user]);
+
+  useEffect(() => {
+    refreshBalance().catch(() => undefined);
+  }, [user, refreshBalance]);
+
   const value = useMemo<UiValue>(() => {
     const requireAuth = (actionLabel?: string) => {
       if (user) return true;
@@ -212,6 +233,9 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
       close: () => setModal({ name: "none" }),
       cartItems,
       cartCount,
+      inCart: (id) => cartItems.some((item) => item.product.id === id),
+      balanceCents,
+      refreshBalance,
       cartStatus,
       cartError,
       refreshCart,
@@ -244,6 +268,8 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
     modal,
     cartItems,
     cartCount,
+    balanceCents,
+    refreshBalance,
     cartStatus,
     cartError,
     refreshCart,

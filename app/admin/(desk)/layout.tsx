@@ -32,7 +32,8 @@ export default async function DeskLayout({ children }: { children: React.ReactNo
       items: [
         { href: "/admin/orders", label: "Orders", icon: "bag", badge: counts.ordersAwaitingPayment },
         { href: "/admin/commissions", label: "Commissions", icon: "filePen", badge: counts.newCommissions },
-        { href: "/admin/payments", label: "Payments", icon: "shieldCheck", badge: counts.latePayments },
+        { href: "/admin/pricing", label: "Commission pricing", icon: "sliders" },
+        { href: "/admin/payments", label: "Payments", icon: "shieldCheck", badge: counts.pendingDeposits + counts.latePayments },
         { href: "/admin/wallets", label: "Wallets", icon: "wallet" },
       ],
     },
@@ -50,7 +51,6 @@ export default async function DeskLayout({ children }: { children: React.ReactNo
       label: "Catalog",
       items: [
         { href: "/admin/products", label: "Works", icon: "frame" },
-        { href: "/admin/options", label: "Commission options", icon: "sliders" },
         { href: "/admin/shipping", label: "Shipping", icon: "truck" },
       ],
     },

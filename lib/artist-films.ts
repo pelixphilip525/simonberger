@@ -1,6 +1,3 @@
-import { aboutImages } from "@/lib/archive";
-import { mediaUrl } from "@/lib/files";
-
 export type ArtistFilm = {
   id: string;
   category: string;
@@ -14,38 +11,42 @@ export type ArtistFilm = {
 };
 
 export function getArtistFilms(): ArtistFilm[] {
-  const images = aboutImages();
-
   return [
     {
-      id: "the-artist",
-      category: "01 · THE ARTIST",
-      title: "Meet Simon Berger",
-      description: "An introduction to the artist, his vision and distinctive artistic language.",
+      id: "live-creation",
+      category: "01 · LIVE CREATION",
+      title: "A Portrait Takes Form",
+      description:
+        "Witness a portrait emerge through controlled impacts as Simon Berger transforms glass before a live audience.",
       src: "/videos/Simon%20Berger%20Swiss%20Contemporary%20Artist%20NOA%20contemporary.mp4",
-      poster: images.portrait.src,
-      posterAlt: "Simon Berger in his studio",
-      posterPosition: "center 22%",
+      poster: "/videos/film-01-poster.jpg",
+      posterAlt: "Simon Berger working on a framed glass portrait during a live creation",
+      posterPosition: "center 38%",
+      duration: "0:13",
     },
     {
-      id: "the-process",
-      category: "02 · THE PROCESS",
-      title: "From Impact to Image",
-      description: "Discover how controlled fractures transform glass into expressive works of art.",
+      id: "artistic-performance",
+      category: "02 · ARTISTIC PERFORMANCE",
+      title: "Art Before an Audience",
+      description:
+        "Experience the energy of a live gallery performance, where artistic creation becomes a shared encounter.",
       src: "/videos/Simon%20Berger%20Swiss%20Contemporary%20Artist%20NOA%20contemporary%20(1).mp4",
-      poster: images.materiality.src,
-      posterAlt: "Simon Berger working with glass in the studio",
-      posterPosition: "center",
+      poster: "/videos/film-02-poster.jpg",
+      posterAlt: "Overhead view of Simon Berger performing live in a gallery surrounded by visitors",
+      posterPosition: "center 45%",
+      duration: "0:16",
     },
     {
-      id: "the-artworks",
-      category: "03 · THE ARTWORKS",
-      title: "Beyond the Surface",
-      description: "Explore the relationship between fractured glass, light and human perception.",
+      id: "exhibition-events",
+      category: "03 · EXHIBITION & EVENTS",
+      title: "The Persistence of Presence",
+      description:
+        "Explore a moment of live creation, exhibition and dialogue between the artist, his works and the public.",
       src: "/videos/Simon%20Berger%20Swiss%20Contemporary%20Artist%20NOA%20contemporary%20(2).mp4",
-      poster: mediaUrl("archive/WORKS/Jupiter_web.jpg"),
-      posterAlt: "Fractured glass artwork by Simon Berger",
-      posterPosition: "center",
+      poster: "/videos/film-03-poster.jpg",
+      posterAlt: "Completed fractured glass portrait on display in an exhibition space",
+      posterPosition: "center 42%",
+      duration: "0:28",
     },
   ];
 }

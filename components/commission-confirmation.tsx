@@ -22,6 +22,7 @@ export function CommissionConfirmationView({
   reference,
   status,
   paymentStatus,
+  payableCents,
   payableLabel,
   canPay,
   uploadCount,
@@ -32,6 +33,7 @@ export function CommissionConfirmationView({
   reference: string;
   status: string;
   paymentStatus: string;
+  payableCents?: number | null;
   payableLabel: string | null;
   canPay: boolean;
   uploadCount: number;
@@ -173,6 +175,7 @@ export function CommissionConfirmationView({
           <PaymentPanel
             commissionId={commissionId}
             canPay={canPay}
+            amountCents={payableCents}
             amountLabel={payableLabel}
             reason="The studio will confirm an amount before payment opens. You can follow the commission from your account."
           />

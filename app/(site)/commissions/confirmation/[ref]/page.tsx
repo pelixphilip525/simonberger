@@ -35,6 +35,7 @@ export default async function CommissionConfirmation({ params }: { params: Promi
       reference={commission.reference}
       status={commission.status}
       paymentStatus={commission.paymentStatus}
+      payableCents={commission.payableCents}
       payableLabel={commission.payableCents ? formatUsd(commission.payableCents) : null}
       canPay={canPay}
       uploadCount={commission.uploads.length}

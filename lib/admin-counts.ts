@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { getPendingDepositCount } from "@/lib/account-balance";
 
 export type DeskCounts = {
   unreadMessages: number;
@@ -6,6 +7,7 @@ export type DeskCounts = {
   newCommissions: number;
   ordersAwaitingPayment: number;
   latePayments: number;
+  pendingDeposits: number;
   unpricedWorks: number;
   activeWallets: number;
   subscribers: number;
@@ -19,6 +21,7 @@ export async function getDeskCounts(): Promise<DeskCounts> {
     newCommissions,
     ordersAwaitingPayment,
     latePayments,
+    pendingDeposits,
     unpricedWorks,
     activeWallets,
     subscribers,
@@ -28,6 +31,7 @@ export async function getDeskCounts(): Promise<DeskCounts> {
     prisma.commission.count({ where: { status: "SUBMITTED" } }),
     prisma.order.count({ where: { paymentStatus: { in: ["UNPAID", "AWAITING_QUOTE", "PENDING"] } } }),
     prisma.payment.count({ where: { status: "LATE_REVIEW" } }),
+    getPendingDepositCount().catch(() => 0),
     prisma.product.count({ where: { published: true, priceCents: null } }),
     prisma.walletConfig.count({ where: { active: true } }),
     prisma.newsletterSubscriber.count({ where: { active: true } }),
@@ -39,6 +43,7 @@ export async function getDeskCounts(): Promise<DeskCounts> {
     newCommissions,
     ordersAwaitingPayment,
     latePayments,
+    pendingDeposits,
     unpricedWorks,
     activeWallets,
     subscribers,

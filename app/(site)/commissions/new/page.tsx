@@ -4,6 +4,7 @@ import { getSession, readGuestKey } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { toDraft } from "@/lib/commissions";
 import { mediaUrl } from "@/lib/files";
+import { getActivePricingRules } from "@/lib/commission-pricing";
 import { Icon } from "@/components/icons";
 import { CommissionWizard } from "@/components/commission-wizard";
 
@@ -15,7 +16,7 @@ export default async function NewCommissionPage() {
   const guest = await readGuestKey();
   const settings = await getSettings();
 
-  const [existing, options, addresses, portraitWork, sculptureWork] = await Promise.all([
+  const [existing, options, addresses, portraitWork, sculptureWork, pricingRules] = await Promise.all([
     prisma.commission.findFirst({
       where: {
         status: "DRAFT",
@@ -38,6 +39,7 @@ export default async function NewCommissionPage() {
       include: { images: { orderBy: { sortOrder: "asc" }, take: 1 } },
       orderBy: { sortOrder: "asc" },
     }),
+    getActivePricingRules(),
   ]);
 
   const artworkImages: Record<string, string> = {
@@ -114,6 +116,7 @@ export default async function NewCommissionPage() {
         userPrefill={userPrefill}
         savedAddresses={savedAddresses}
         artworkImages={artworkImages}
+        pricingRules={pricingRules}
       />
     </div>
   );

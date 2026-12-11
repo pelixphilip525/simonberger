@@ -9,6 +9,13 @@ import { useUi } from "@/components/providers";
 import { PaymentPanel } from "@/components/payment-panel";
 import { countries } from "@/lib/countries";
 import { formatUsd } from "@/lib/utils";
+import {
+  DEFAULT_PRICING_RULES,
+  calculateCommissionEstimate,
+  getOptionPriceHint,
+  type CommissionPricingRules,
+} from "@/lib/commission-pricing";
+import { CommissionEstimatePanel } from "@/components/commission-estimate-panel";
 
 export type Option = {
   id: string;
@@ -78,6 +85,7 @@ export function CommissionWizard({
   userPrefill,
   savedAddresses = [],
   artworkImages = {},
+  pricingRules = DEFAULT_PRICING_RULES,
 }: {
   initial: Draft | null;
   options: Option[];
@@ -85,6 +93,7 @@ export function CommissionWizard({
   userPrefill?: UserPrefill;
   savedAddresses?: SavedAddress[];
   artworkImages?: Record<string, string>;
+  pricingRules?: CommissionPricingRules;
 }) {
   const router = useRouter();
   const ui = useUi();
@@ -129,6 +138,23 @@ export function CommissionWizard({
     .reduce((sum, option) => sum + (option.priceCents || 0), 0);
   const pricedSelections = options.filter((option) => Object.values(configuration).includes(option.id));
   const allPriced = pricedSelections.length > 0 && pricedSelections.every((option) => option.priceCents != null);
+
+  const selectedLabels = useMemo(() => {
+    const byId = new Map(options.map((o) => [o.id, o]));
+    return {
+      artworkType: configuration.artworkType ? byId.get(configuration.artworkType)?.label : undefined,
+      scale: configuration.scale ? byId.get(configuration.scale)?.label : undefined,
+      orientation: configuration.orientation ? byId.get(configuration.orientation)?.label : undefined,
+      glass: configuration.glass ? byId.get(configuration.glass)?.label : undefined,
+      frame: configuration.frame ? byId.get(configuration.frame)?.label : undefined,
+      presentation: configuration.presentation ? byId.get(configuration.presentation)?.label : undefined,
+    };
+  }, [configuration, options]);
+
+  const liveEstimate = useMemo(
+    () => calculateCommissionEstimate(selectedLabels, pricingRules),
+    [selectedLabels, pricingRules],
+  );
 
   function scrollToCard() {
     cardTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -460,9 +486,16 @@ export function CommissionWizard({
                               <span className="cm-radio-dot" aria-hidden />
                               <span className="cm-photo-card__title">{item.label}</span>
                             </div>
-                            {item.priceCents != null && (
-                              <span className="cm-opt-price">{formatUsd(item.priceCents)} rate-card</span>
-                            )}
+                            {(() => {
+                              const hint = getOptionPriceHint(
+                                "artworkType",
+                                item.label,
+                                selectedLabels.artworkType,
+                                selectedLabels.scale,
+                                pricingRules,
+                              );
+                              return hint ? <span className="cm-opt-price">{hint}</span> : null;
+                            })()}
                           </label>
                         );
                       })}
@@ -485,9 +518,16 @@ export function CommissionWizard({
                             />
                             <OrientationDiagram label={item.label} />
                             <span className="cm-visual-card__title">{item.label}</span>
-                            {item.priceCents != null && (
-                              <span className="cm-opt-price">{formatUsd(item.priceCents)}</span>
-                            )}
+                            {(() => {
+                              const hint = getOptionPriceHint(
+                                "orientation",
+                                item.label,
+                                selectedLabels.artworkType,
+                                selectedLabels.scale,
+                                pricingRules,
+                              );
+                              return hint ? <span className="cm-opt-price">{hint}</span> : null;
+                            })()}
                           </label>
                         );
                       })}
@@ -510,9 +550,16 @@ export function CommissionWizard({
                             />
                             <GlassSwatch label={item.label} />
                             <span className="cm-visual-card__title">{item.label}</span>
-                            {item.priceCents != null && (
-                              <span className="cm-opt-price">{formatUsd(item.priceCents)}</span>
-                            )}
+                            {(() => {
+                              const hint = getOptionPriceHint(
+                                "glass",
+                                item.label,
+                                selectedLabels.artworkType,
+                                selectedLabels.scale,
+                                pricingRules,
+                              );
+                              return hint ? <span className="cm-opt-price">{hint}</span> : null;
+                            })()}
                           </label>
                         );
                       })}
@@ -535,9 +582,16 @@ export function CommissionWizard({
                             />
                             <FrameOrPresentationDiagram group={key} label={item.label} />
                             <span className="cm-visual-card__title">{item.label}</span>
-                            {item.priceCents != null && (
-                              <span className="cm-opt-price">{formatUsd(item.priceCents)}</span>
-                            )}
+                            {(() => {
+                              const hint = getOptionPriceHint(
+                                key === "frame" ? "frame" : "presentation",
+                                item.label,
+                                selectedLabels.artworkType,
+                                selectedLabels.scale,
+                                pricingRules,
+                              );
+                              return hint ? <span className="cm-opt-price">{hint}</span> : null;
+                            })()}
                           </label>
                         );
                       })}
@@ -561,9 +615,16 @@ export function CommissionWizard({
                             <span className="cm-radio-dot" aria-hidden />
                             <span className="cm-scale-card__copy">
                               <span className="cm-scale-card__title">{item.label}</span>
-                              {item.priceCents != null && (
-                                <span className="cm-opt-price">{formatUsd(item.priceCents)} rate-card</span>
-                              )}
+                              {(() => {
+                                const hint = getOptionPriceHint(
+                                  "scale",
+                                  item.label,
+                                  selectedLabels.artworkType,
+                                  selectedLabels.scale,
+                                  pricingRules,
+                                );
+                                return hint ? <span className="cm-opt-price">{hint}</span> : null;
+                              })()}
                             </span>
                             <Icon name="ruler" className="cm-scale-card__icon" />
                           </label>
@@ -573,6 +634,10 @@ export function CommissionWizard({
                   )}
                 </fieldset>
               ))}
+            </div>
+
+            <div className="mt-6">
+              <CommissionEstimatePanel estimate={liveEstimate} />
             </div>
           </div>
         )}
@@ -586,6 +651,10 @@ export function CommissionWizard({
                 Take a moment to review your inspiration, artwork preferences, and reference files before continuing.
               </p>
             </header>
+
+            <div className="mb-6">
+              <CommissionEstimatePanel estimate={liveEstimate} compact />
+            </div>
 
             <div className="cm-review-stack">
               <section className="cm-review-section">
@@ -924,9 +993,13 @@ export function CommissionWizard({
               </section>
 
               {draft?.payableCents ? (
-                <PaymentPanel commissionId={draft.id} canPay amountLabel={formatUsd(draft.payableCents)} />
+                <PaymentPanel
+                  commissionId={draft.id}
+                  canPay
+                  amountCents={draft.payableCents}
+                  amountLabel={formatUsd(draft.payableCents)}
+                />
               ) : null}
-
               <section className="cm-next-steps">
                 <h3 className="cm-subsection-title">What happens next?</h3>
                 <div className="cm-next-steps__grid">

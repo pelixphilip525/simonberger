@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { getDeskCounts } from "@/lib/admin-counts";
 import { getLatestVisitorLocation } from "@/lib/user-locations";
+import { getLatestDeposit } from "@/lib/account-balance";
 import { jsonError } from "@/lib/utils";
 import { isDbConnectionError, OFFLINE_MESSAGE } from "@/lib/db-errors";
 
@@ -18,7 +19,7 @@ export async function GET() {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") return jsonError("Unauthorized.", 401);
 
-    const [counts, latestMessage, latestCall, latestOrder, latestPayment, latestUser, latestVisit] = await Promise.all([
+    const [counts, latestMessage, latestCall, latestOrder, latestPayment, latestUser, latestVisit, latestDeposit] = await Promise.all([
       getDeskCounts(),
       prisma.contactMessage.findFirst({
         orderBy: { createdAt: "desc" },
@@ -59,6 +60,7 @@ export async function GET() {
         select: { id: true, name: true, email: true, createdAt: true },
       }),
       getLatestVisitorLocation().catch(() => null),
+      getLatestDeposit().catch(() => null),
     ]);
 
     const call = latestCall[0] ?? null;
@@ -70,6 +72,7 @@ export async function GET() {
         newCommissions: counts.newCommissions,
         ordersAwaitingPayment: counts.ordersAwaitingPayment,
         latePayments: counts.latePayments,
+        pendingDeposits: counts.pendingDeposits,
       },
       latestMessage: latestMessage
         ? {
@@ -123,6 +126,15 @@ export async function GET() {
             status: latestPayment.status,
             reference: latestPayment.order?.reference || latestPayment.commission?.reference || "",
             updatedAt: latestPayment.updatedAt.toISOString(),
+          }
+        : null,
+      latestDeposit: latestDeposit
+        ? {
+            id: latestDeposit.id,
+            status: latestDeposit.status,
+            requestedCents: latestDeposit.requestedCents,
+            who: latestDeposit.userName || latestDeposit.userEmail || "Collector",
+            createdAt: latestDeposit.createdAt,
           }
         : null,
       serverTime: new Date().toISOString(),

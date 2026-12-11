@@ -166,6 +166,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ r
                 <PaymentPanel
                   orderId={order.id}
                   canPay={canPay}
+                  amountCents={order.totalCents}
                   amountLabel={order.totalCents == null ? null : formatUsd(order.totalCents)}
                   reason={undefined}
                 />

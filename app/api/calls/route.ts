@@ -3,10 +3,16 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { sendMail } from "@/lib/email";
 import { getSettings } from "@/lib/settings";
+import { deductBalanceForPurchase } from "@/lib/account-balance";
 import { rateLimit } from "@/lib/rate-limit";
 import { cleanText, clientIp, jsonError, sameOrigin } from "@/lib/utils";
 
 const VALID_CHANNELS = new Set(["VIDEO", "PHONE", "WHATSAPP"]);
+const CALL_DURATION_FEES: Record<string, { label: string; feeCents: number }> = {
+  "15m": { label: "15 minutes", feeCents: 100 },
+  "30m": { label: "30 minutes", feeCents: 100 },
+  "30m+": { label: "More than 30 minutes", feeCents: 200 },
+};
 
 function isPastDate(dateStr: string) {
   const today = new Date();
@@ -83,6 +89,25 @@ export async function POST(request: Request) {
   }
 
   const id = `call_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const paymentMethod = cleanText(String(body?.paymentMethod || "BALANCE"), 20).toUpperCase();
+  const durationId = cleanText(String(body?.durationId || "30m"), 10);
+  const durationMeta = CALL_DURATION_FEES[durationId] ?? CALL_DURATION_FEES["30m"];
+
+  let balanceAfterCents: number | null = null;
+  if (paymentMethod === "BALANCE") {
+    try {
+      const deducted = await deductBalanceForPurchase({
+        userId: session.id,
+        amountCents: durationMeta.feeCents,
+        reference: id,
+        description: `Private call (${durationMeta.label})${productTitle ? ` — ${productTitle}` : ""}`,
+      });
+      balanceAfterCents = deducted.balanceAfterCents;
+    } catch (reason) {
+      return jsonError(reason instanceof Error ? reason.message : "Insufficient account balance.", 400);
+    }
+  }
+
   const now = new Date();
   await prisma.$executeRaw`
     INSERT INTO "CallSchedule"

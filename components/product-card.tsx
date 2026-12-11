@@ -21,6 +21,7 @@ export function ProductCard({
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const menuTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wished = ui.wished(product.id);
+  const inCart = ui.inCart(product.id);
   const { medium, frame } = splitMaterial(product.material);
   const priceLabel =
     product.purchasable && product.priceCents != null ? formatUsd(product.priceCents) : availabilityLine(product.availability);
@@ -164,10 +165,20 @@ export function ProductCard({
           {sold ? (
             <span className="artwork-card__cta pointer-events-none !bg-transparent !text-[#62645F] !border-[#E5E0DA]">Sold</span>
           ) : product.purchasable ? (
-            <button type="button" className="artwork-card__cta" disabled={pending} onClick={add}>
-              <Icon name="basket" className="artwork-card__cta-icon" />
-              <span className="artwork-card__cta-label">{pending ? "Adding…" : "Add to Cart"}</span>
-            </button>
+            inCart ? (
+              <Link
+                href="/cart"
+                className="artwork-card__cta !bg-[#E9EDE6] !text-[#103F38] !border-[#103F38]/30 hover:!bg-[#dde5d8]"
+              >
+                <Icon name="check" className="artwork-card__cta-icon" />
+                <span className="artwork-card__cta-label">In Cart</span>
+              </Link>
+            ) : (
+              <button type="button" className="artwork-card__cta" disabled={pending} onClick={add}>
+                <Icon name="basket" className="artwork-card__cta-icon" />
+                <span className="artwork-card__cta-label">{pending ? "Adding…" : "Add to Cart"}</span>
+              </button>
+            )
           ) : (
             <button type="button" className="artwork-card__cta" onClick={openAcquire}>
               <Icon name="chat" className="artwork-card__cta-icon" />
@@ -228,18 +239,30 @@ export function ProductCard({
                   <Icon name="heart" className={cn("artwork-card__menu-icon", wished && "fill-current")} />
                   <span>{wished ? "Saved in Favorites" : "Add to Favorites"}</span>
                 </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={cn("artwork-card__menu-item", (!ui.user || pending || sold) && "cursor-not-allowed opacity-45")}
-                  disabled={!ui.user || pending || sold}
-                  title={!ui.user ? "Sign in to add to cart" : undefined}
-                  tabIndex={menuOpen && ui.user ? 0 : -1}
-                  onClick={add}
-                >
-                  <Icon name="basket" className="artwork-card__menu-icon" />
-                  <span>{sold ? "Sold" : pending ? "Adding…" : "Add to Cart"}</span>
-                </button>
+                {inCart ? (
+                  <Link
+                    href="/cart"
+                    role="menuitem"
+                    className="artwork-card__menu-item is-active"
+                    tabIndex={menuOpen ? 0 : -1}
+                  >
+                    <Icon name="check" className="artwork-card__menu-icon" />
+                    <span>In Cart · View Bag</span>
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={cn("artwork-card__menu-item", (!ui.user || pending || sold) && "cursor-not-allowed opacity-45")}
+                    disabled={!ui.user || pending || sold}
+                    title={!ui.user ? "Sign in to add to cart" : undefined}
+                    tabIndex={menuOpen && ui.user ? 0 : -1}
+                    onClick={add}
+                  >
+                    <Icon name="basket" className="artwork-card__menu-icon" />
+                    <span>{sold ? "Sold" : pending ? "Adding…" : "Add to Cart"}</span>
+                  </button>
+                )}
               </div>
             </div>
           )}

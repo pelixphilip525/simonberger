@@ -14,6 +14,7 @@ type ActivityPayload = {
     newCommissions: number;
     ordersAwaitingPayment: number;
     latePayments: number;
+    pendingDeposits?: number;
   };
   latestMessage: {
     id: string;
@@ -55,6 +56,13 @@ type ActivityPayload = {
     area: string;
     who: string;
     path: string | null;
+    createdAt: string;
+  } | null;
+  latestDeposit?: {
+    id: string;
+    status: string;
+    requestedCents: number;
+    who: string;
     createdAt: string;
   } | null;
 };
@@ -485,8 +493,25 @@ export function AdminLiveSync() {
         }
 
         if (
+          data.latestDeposit &&
+          data.latestDeposit.status === "PENDING" &&
+          (!previous.latestDeposit || data.latestDeposit.id !== previous.latestDeposit.id)
+        ) {
+          const usd = (data.latestDeposit.requestedCents / 100).toLocaleString("en-US", {
+            style: "currency",
+            currency: "USD",
+          });
+          pushAdminToast(
+            `New deposit of ${usd} submitted by ${data.latestDeposit.who} — verify actual amount received.`,
+            "warning",
+          );
+          shouldRefresh = true;
+        }
+
+        if (
           data.counts.ordersAwaitingPayment > previous.counts.ordersAwaitingPayment ||
-          data.counts.latePayments > previous.counts.latePayments
+          data.counts.latePayments > previous.counts.latePayments ||
+          (data.counts.pendingDeposits ?? 0) > (previous.counts.pendingDeposits ?? 0)
         ) {
           shouldRefresh = true;
         }

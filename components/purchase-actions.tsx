@@ -12,10 +12,15 @@ export function PurchaseActions({ product }: { product: Card }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const wished = ui.wished(product.id);
+  const inCart = ui.inCart(product.id);
   const sold = product.availability === "SOLD";
 
   async function add(buyNow = false) {
     if (!ui.requireAuth(buyNow ? "proceed to checkout" : "add items to your basket")) return;
+    if (inCart) {
+      router.push(buyNow ? "/checkout" : "/cart");
+      return;
+    }
     setLoading(true);
     try {
       await ui.addToCart(product.id);
@@ -35,13 +40,16 @@ export function PurchaseActions({ product }: { product: Card }) {
         ) : product.purchasable ? (
           <button
             type="button"
-            className="work-actions__primary"
+            className={cn(
+              "work-actions__primary",
+              inCart && "!bg-[#E9EDE6] !text-[#103F38] !border-[#103F38]/30 hover:!bg-[#dde5d8]",
+            )}
             disabled={loading}
             aria-busy={loading}
             onClick={() => add(false)}
           >
-            <Icon name="basket" className="work-actions__icon" />
-            <span>{loading ? "Adding…" : "Add to Cart"}</span>
+            <Icon name={inCart ? "check" : "basket"} className="work-actions__icon" />
+            <span>{loading ? "Adding…" : inCart ? "In Cart · View Bag" : "Add to Cart"}</span>
           </button>
         ) : (
           <button

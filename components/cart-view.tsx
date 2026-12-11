@@ -202,11 +202,15 @@ function EmptyCartState({ headingRef }: { headingRef: React.RefObject<HTMLHeadin
 
 function CartItemCard({
   item,
+  selected,
+  onToggleSelect,
   removing,
   onRemove,
   onQuantityChange,
 }: {
   item: CartLine;
+  selected: boolean;
+  onToggleSelect: (itemId: string) => void;
   removing: boolean;
   onRemove: (item: CartLine) => void;
   onQuantityChange: (itemId: string, quantity: number) => void;
@@ -216,8 +220,25 @@ function CartItemCard({
   const unavailable = !product.purchasable;
 
   return (
-    <li className="rounded-[12px] border border-[#DEDAD4] bg-[#FAF7F3] p-4 sm:rounded-[16px] sm:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6">
+    <li
+      className={`rounded-[12px] border bg-[#FAF7F3] p-4 transition-colors sm:rounded-[16px] sm:p-6 ${
+        selected ? "border-[#103F38]/45" : "border-[#DEDAD4] opacity-80"
+      }`}
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
+        <label className="inline-flex cursor-pointer items-center gap-2 self-start pt-1">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggleSelect(item.id)}
+            aria-label={`Select ${product.title} for purchase`}
+            className="h-5 w-5 cursor-pointer rounded border-[#DEDAD4] accent-[#103F38]"
+          />
+          <span className="text-[12px] font-medium text-[#62645F] sm:sr-only">
+            {selected ? "Selected" : "Select"}
+          </span>
+        </label>
+
         <Link
           href={`/works/${product.slug}`}
           className="block h-[112px] w-[112px] shrink-0 overflow-hidden rounded-[12px] bg-[#EAE6E1] sm:h-[160px] sm:w-[160px]"
@@ -317,12 +338,16 @@ export function CartView() {
   const router = useRouter();
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [payingBalance, setPayingBalance] = useState(false);
+  const [payError, setPayError] = useState("");
+  const [unselectedIds, setUnselectedIds] = useState<Set<string>>(() => new Set());
   const emptyHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     ui.refreshCart().catch(() => undefined);
-  }, [ui.refreshCart]);
+    ui.refreshBalance().catch(() => undefined);
+  }, [ui.refreshCart, ui.refreshBalance]);
 
   if (ui.cartStatus === "loading") {
     return <CartLoadingState />;
@@ -358,9 +383,77 @@ export function CartView() {
     );
   }
 
-  const hasUnpriced = items.some((item) => item.product.priceCents == null);
-  const hasUnavailable = items.some((item) => !item.product.purchasable);
-  const subtotalCents = items.reduce((sum, item) => sum + (item.product.priceCents || 0) * item.quantity, 0);
+  const selectedItems = items.filter((item) => !unselectedIds.has(item.id));
+  const allSelected = items.length > 0 && selectedItems.length === items.length;
+  const hasUnpriced = selectedItems.some((item) => item.product.priceCents == null);
+  const hasUnavailable = selectedItems.some((item) => !item.product.purchasable);
+  const subtotalCents = selectedItems.reduce((sum, item) => sum + (item.product.priceCents || 0) * item.quantity, 0);
+  const canPayWithBalance =
+    selectedItems.length > 0 && !hasUnpriced && !hasUnavailable && subtotalCents > 0 && ui.balanceCents >= subtotalCents;
+  const balanceShortfallCents = Math.max(0, subtotalCents - ui.balanceCents);
+
+  function toggleSelectAll() {
+    setPayError("");
+    if (allSelected) {
+      setUnselectedIds(new Set(items.map((item) => item.id)));
+    } else {
+      setUnselectedIds(new Set());
+    }
+  }
+
+  function toggleSelectItem(itemId: string) {
+    setPayError("");
+    setUnselectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  }
+
+  async function handlePayWithBalance() {
+    if (!ui.requireAuth("pay using your account balance")) return;
+    if (selectedItems.length === 0) {
+      setPayError("Select at least one artwork to purchase.");
+      return;
+    }
+    if (!canPayWithBalance) {
+      setPayError(`Insufficient account balance. You need ${formatUsd(balanceShortfallCents)} more.`);
+      return;
+    }
+    setPayError("");
+    setPayingBalance(true);
+    try {
+      const res = await fetch("/api/payments/balance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fromCart: true,
+          itemIds: selectedItems.map((item) => item.id),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPayError(data.error || "Could not complete purchase with account balance.");
+        return;
+      }
+      await Promise.all([ui.refreshCart(), ui.refreshBalance()]);
+      ui.setNotice(
+        `Purchase completed. Remaining balance: ${formatUsd(data.balanceAfterCents)}.`,
+        "normal",
+      );
+      router.push(`/checkout/confirmation/${data.reference}`);
+    } catch {
+      setPayError("Could not complete purchase. Please try again.");
+    } finally {
+      setPayingBalance(false);
+    }
+  }
+
+  function handlePayWithWallet() {
+    if (!ui.requireAuth("pay with a cryptocurrency wallet")) return;
+    ui.setNotice("Cryptocurrency wallet payment will be connected here.", "normal");
+  }
 
   async function handleRemove(item: CartLine) {
     setRemovingId(item.id);
@@ -399,9 +492,22 @@ export function CartView() {
         tabIndex={-1}
         className="mb-6 flex flex-wrap items-center justify-between gap-3 border-y border-[#DEDAD4] py-4 text-[14px] focus:outline-none"
       >
-        <p className="font-semibold text-[#171917]">
-          {totalCount} {totalCount === 1 ? "artwork" : "artworks"} in your bag
-        </p>
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="inline-flex cursor-pointer items-center gap-2.5 font-semibold text-[#171917]">
+            <input
+              type="checkbox"
+              checked={allSelected}
+              onChange={toggleSelectAll}
+              className="h-5 w-5 cursor-pointer rounded border-[#DEDAD4] accent-[#103F38]"
+            />
+            <span>
+              Select all ({selectedItems.length}/{items.length})
+            </span>
+          </label>
+          <span className="text-[13px] text-[#62645F]">
+            {totalCount} {totalCount === 1 ? "artwork" : "artworks"} in your bag
+          </span>
+        </div>
         <Link
           href="/works"
           className="inline-flex min-h-[44px] items-center gap-2 font-medium text-[#103F38] underline-offset-4 transition-colors hover:text-[#185349] hover:underline"
@@ -417,6 +523,8 @@ export function CartView() {
             <CartItemCard
               key={item.id}
               item={item}
+              selected={!unselectedIds.has(item.id)}
+              onToggleSelect={toggleSelectItem}
               removing={removingId === item.id}
               onRemove={handleRemove}
               onQuantityChange={handleQuantityChange}
@@ -452,8 +560,23 @@ export function CartView() {
             <hr className="border-[#DEDAD4]" />
 
             <div className="flex items-baseline justify-between gap-4 pt-0.5">
-              <span className="text-[14px] font-semibold text-[#171917]">Artwork subtotal</span>
+              <span className="text-[14px] font-semibold text-[#171917]">
+                Selected subtotal ({selectedItems.length})
+              </span>
               <PriceDisplay cents={hasUnpriced ? null : subtotalCents} size="summary" />
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-[10px] border border-[#DEDAD4] bg-[#FCFAF7] px-3.5 py-2.5 text-[13px]">
+              <span className="text-[#62645F]">
+                Account balance:{" "}
+                <strong className="text-[#171917]">{formatUsd(ui.balanceCents)}</strong>
+              </span>
+              <Link
+                href="/account/balance"
+                className="text-[12px] font-medium text-[#103F38] underline-offset-4 hover:underline"
+              >
+                Deposit funds →
+              </Link>
             </div>
 
             {hasUnavailable ? (
@@ -461,23 +584,56 @@ export function CartView() {
                 <button
                   type="button"
                   disabled
-                  className="inline-flex min-h-[54px] w-full cursor-not-allowed items-center justify-center gap-3 rounded-[10px] bg-[#103F38]/40 px-5 text-[15px] font-semibold text-white"
+                  className="inline-flex min-h-[50px] w-full cursor-not-allowed items-center justify-center rounded-[10px] bg-[#103F38]/40 px-5 text-[14px] font-semibold text-white"
                 >
-                  <span>Proceed to Checkout</span>
-                  <Icon name="arrowRight" className="h-[19px] w-[19px]" />
+                  Pay with Account Balance
                 </button>
                 <p role="alert" className="text-center text-[12.5px] text-[#A33D36]">
-                  Remove unavailable artworks before proceeding to checkout.
+                  Remove unavailable artworks before completing payment.
                 </p>
               </div>
             ) : (
-              <Link
-                href="/checkout"
-                className="mt-1 inline-flex min-h-[54px] w-full items-center justify-center gap-3 rounded-[10px] bg-[#103F38] px-5 text-[15px] font-semibold text-white transition-colors duration-150 hover:bg-[#185349] active:bg-[#0B302A]"
-              >
-                <span>Proceed to Checkout</span>
-                <Icon name="arrowRight" className="h-[19px] w-[19px]" />
-              </Link>
+              <div className="space-y-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={payingBalance || !canPayWithBalance}
+                  onClick={handlePayWithBalance}
+                  className="inline-flex min-h-[50px] w-full items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-[#185349] active:bg-[#0B302A] disabled:cursor-not-allowed disabled:bg-[#103F38]/35"
+                >
+                  {payingBalance ? "Processing…" : "Pay with Account Balance"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={selectedItems.length === 0}
+                  onClick={handlePayWithWallet}
+                  className="inline-flex min-h-[50px] w-full items-center justify-center rounded-[10px] border border-[#103F38] bg-white px-5 text-[14px] font-semibold text-[#103F38] transition-colors duration-150 hover:bg-[#E9EDE6]/60 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Pay with Crypto Wallet
+                </button>
+
+                {selectedItems.length === 0 && (
+                  <p className="text-center text-[12px] text-[#62645F]">
+                    Select at least one artwork in your bag to purchase.
+                  </p>
+                )}
+
+                {selectedItems.length > 0 && !hasUnpriced && !canPayWithBalance && subtotalCents > 0 && (
+                  <p className="text-center text-[12px] leading-relaxed text-[#806331]">
+                    Insufficient account balance ({formatUsd(balanceShortfallCents)} short).{" "}
+                    <Link href="/account/balance" className="font-medium text-[#103F38] underline underline-offset-4">
+                      Deposit funds
+                    </Link>{" "}
+                    or pay with a crypto wallet.
+                  </p>
+                )}
+
+                {payError && (
+                  <p role="alert" className="text-center text-[12.5px] text-[#A33D36]">
+                    {payError}
+                  </p>
+                )}
+              </div>
             )}
 
             <p className="mt-1 flex items-center justify-center gap-2 text-center text-[12px] text-[#62645F]">

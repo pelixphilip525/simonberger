@@ -1,0 +1,204 @@
+import crypto from "crypto";
+import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { deductBalanceForPurchase } from "@/lib/account-balance";
+import { jsonError } from "@/lib/utils";
+
+function makeOrderRef() {
+  return `SB-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+}
+
+const PRE_PAYMENT_COMMISSION_STATUSES = ["DRAFT", "SUBMITTED", "IN_REVIEW", "QUOTED"];
+
+export async function POST(request: Request) {
+  const session = await getSession();
+  if (!session) return jsonError("Sign in to pay with your account balance.", 401);
+
+  const body = await request.json().catch(() => null);
+  const orderId = typeof body?.orderId === "string" ? body.orderId : "";
+  const commissionId = typeof body?.commissionId === "string" ? body.commissionId : "";
+  const fromCart = Boolean(body?.fromCart);
+  const requestedItemIds = Array.isArray(body?.itemIds)
+    ? body.itemIds.filter((id: unknown): id is string => typeof id === "string" && id.length > 0)
+    : null;
+
+  try {
+    if (orderId) {
+      const order = await prisma.order.findUnique({ where: { id: orderId } });
+      if (!order || order.userId !== session.id) return jsonError("Order not found.", 404);
+      if (order.paymentStatus === "PAID") return jsonError("This order has already been paid.", 400);
+      if (order.totalCents == null || order.totalCents <= 0) {
+        return jsonError("This order does not have a confirmed payable amount yet.", 400);
+      }
+
+      const { balanceAfterCents } = await deductBalanceForPurchase({
+        userId: session.id,
+        amountCents: order.totalCents,
+        reference: order.reference,
+        description: `Order ${order.reference} paid via account balance`,
+      });
+
+      const nextStatus = order.status === "RECEIVED" ? "PAYMENT_CONFIRMED" : order.status;
+      await prisma.order.update({
+        where: { id: order.id },
+        data: { paymentStatus: "PAID", status: nextStatus },
+      });
+      // No actorId: collector-initiated events never trigger a studio notice.
+      await prisma.statusEvent.create({
+        data: {
+          orderId: order.id,
+          fromStatus: order.status,
+          toStatus: nextStatus,
+          note: "Paid from account balance.",
+        },
+      });
+
+      revalidatePath(`/checkout/confirmation/${order.reference}`);
+      revalidatePath("/account/orders");
+      revalidatePath("/admin/orders");
+      return NextResponse.json({
+        ok: true,
+        reference: order.reference,
+        balanceAfterCents,
+      });
+    }
+
+    if (commissionId) {
+      const commission = await prisma.commission.findUnique({ where: { id: commissionId } });
+      if (!commission || commission.userId !== session.id) return jsonError("Commission not found.", 404);
+      if (commission.paymentStatus === "PAID") return jsonError("This commission has already been paid.", 400);
+      if (commission.payableCents == null || commission.payableCents <= 0) {
+        return jsonError("The studio has not confirmed a payable amount for this commission yet.", 400);
+      }
+
+      const { balanceAfterCents } = await deductBalanceForPurchase({
+        userId: session.id,
+        amountCents: commission.payableCents,
+        reference: commission.reference,
+        description: `Commission ${commission.reference} paid via account balance`,
+      });
+
+      const nextStatus = PRE_PAYMENT_COMMISSION_STATUSES.includes(commission.status)
+        ? "PAYMENT_CONFIRMED"
+        : commission.status;
+      await prisma.commission.update({
+        where: { id: commission.id },
+        data: { paymentStatus: "PAID", status: nextStatus },
+      });
+      await prisma.statusEvent.create({
+        data: {
+          commissionId: commission.id,
+          fromStatus: commission.status,
+          toStatus: nextStatus,
+          note: "Paid from account balance.",
+        },
+      });
+
+      revalidatePath("/account/commissions");
+      revalidatePath("/admin/commissions");
+      return NextResponse.json({
+        ok: true,
+        reference: commission.reference,
+        balanceAfterCents,
+      });
+    }
+
+    if (fromCart) {
+      const cart = await prisma.cart.findFirst({
+        where: { userId: session.id },
+        include: {
+          items: {
+            include: {
+              product: {
+                include: { images: { orderBy: { sortOrder: "asc" }, take: 1 } },
+              },
+            },
+          },
+        },
+      });
+
+      if (!cart || cart.items.length === 0) {
+        return jsonError("Your shopping bag is empty.", 400);
+      }
+
+      const selectedItems =
+        requestedItemIds && requestedItemIds.length > 0
+          ? cart.items.filter((item) => requestedItemIds.includes(item.id))
+          : cart.items;
+
+      if (selectedItems.length === 0) {
+        return jsonError("Select at least one artwork in your bag to purchase.", 400);
+      }
+
+      for (const item of selectedItems) {
+        if (!item.product.published || item.product.availability === "SOLD" || item.product.priceCents == null) {
+          return jsonError(`"${item.product.title}" is not available for instant purchase.`, 400);
+        }
+      }
+
+      const subtotalCents = selectedItems.reduce(
+        (sum, item) => sum + (item.product.priceCents || 0) * item.quantity,
+        0,
+      );
+      if (subtotalCents <= 0) return jsonError("Invalid cart total.", 400);
+
+      const orderRef = makeOrderRef();
+      const { balanceAfterCents } = await deductBalanceForPurchase({
+        userId: session.id,
+        amountCents: subtotalCents,
+        reference: orderRef,
+        description: `Artwork purchase ${orderRef} via account balance`,
+      });
+
+      const order = await prisma.order.create({
+        data: {
+          reference: orderRef,
+          userId: session.id,
+          kind: "ORDER",
+          status: "PAYMENT_CONFIRMED",
+          paymentStatus: "PAID",
+          email: session.email,
+          customerName: session.name || session.email,
+          currency: "USD",
+          subtotalCents,
+          shippingCents: 0,
+          taxCents: 0,
+          totalCents: subtotalCents,
+          customerNote: "Paid via account balance",
+          items: {
+            create: selectedItems.map((item) => ({
+              productId: item.productId,
+              title: item.product.title,
+              slug: item.product.slug,
+              imageKey: item.product.images[0]?.storageKey || null,
+              unitPriceCents: item.product.priceCents,
+              quantity: item.quantity,
+            })),
+          },
+        },
+      });
+
+      await prisma.cartItem.deleteMany({
+        where: {
+          cartId: cart.id,
+          id: { in: selectedItems.map((item) => item.id) },
+        },
+      });
+
+      revalidatePath("/cart");
+      revalidatePath("/account/orders");
+      revalidatePath("/admin/orders");
+      return NextResponse.json({
+        ok: true,
+        reference: order.reference,
+        balanceAfterCents,
+      });
+    }
+
+    return jsonError("Missing order, commission, or cart reference.", 400);
+  } catch (error) {
+    return jsonError(error instanceof Error ? error.message : "Payment failed.", 400);
+  }
+}

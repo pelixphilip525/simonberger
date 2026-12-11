@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
+import { Dialog } from "@/components/dialog";
 import { useUi } from "@/components/providers";
 import { api } from "@/lib/client";
+import { formatUsd } from "@/lib/utils";
 
 const TIME_SLOTS = [
   "09:00",
@@ -24,9 +27,9 @@ const CHANNELS = [
 ] as const;
 
 const CALL_DURATIONS = [
-  { id: "15m", label: "15 minutes", price: "$1" },
-  { id: "30m", label: "30 minutes", price: "$1" },
-  { id: "30m+", label: "More than 30 minutes", price: "$2" },
+  { id: "15m", label: "15 minutes", price: "$1", feeCents: 100 },
+  { id: "30m", label: "30 minutes", price: "$1", feeCents: 100 },
+  { id: "30m+", label: "More than 30 minutes", price: "$2", feeCents: 200 },
 ] as const;
 
 function todayIso() {
@@ -68,6 +71,8 @@ export function ArtworkConsultation({
   const [bookingCall, setBookingCall] = useState(false);
   const [callBooked, setCallBooked] = useState(false);
   const [callError, setCallError] = useState("");
+  const [payDialogOpen, setPayDialogOpen] = useState(false);
+  const [payError, setPayError] = useState("");
 
   const selectedDuration =
     CALL_DURATIONS.find((item) => item.id === duration) ?? CALL_DURATIONS[1];
@@ -118,12 +123,25 @@ export function ArtworkConsultation({
     }
   }
 
-  async function onScheduleCall(event: React.FormEvent<HTMLFormElement>) {
+  function onScheduleCall(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!ui.requireAuth("schedule a private call")) return;
-    if (bookingCall) return;
-    setBookingCall(true);
     setCallError("");
+    setPayError("");
+    ui.refreshBalance().catch(() => undefined);
+    setPayDialogOpen(true);
+  }
+
+  async function confirmCallWithBalance() {
+    if (!ui.requireAuth("pay using your account balance")) return;
+    if (bookingCall) return;
+    if (ui.balanceCents < selectedDuration.feeCents) {
+      const shortfall = selectedDuration.feeCents - ui.balanceCents;
+      setPayError(`Insufficient account balance. You need ${formatUsd(shortfall)} more.`);
+      return;
+    }
+    setBookingCall(true);
+    setPayError("");
     try {
       await api("/api/calls", {
         method: "POST",
@@ -135,6 +153,8 @@ export function ArtworkConsultation({
           preferredTime,
           timezone,
           channel,
+          durationId: selectedDuration.id,
+          paymentMethod: "BALANCE",
           notes: [`Duration: ${selectedDuration.label} (${selectedDuration.price})`, notes.trim()]
             .filter(Boolean)
             .join("\n"),
@@ -142,16 +162,23 @@ export function ArtworkConsultation({
           productTitle,
         }),
       });
+      await ui.refreshBalance();
+      setPayDialogOpen(false);
       setCallBooked(true);
       setNotes("");
-      ui.setNotice("Private call scheduled. The studio will confirm shortly.", "normal");
+      ui.setNotice("Private call scheduled and paid from your account balance.", "normal");
     } catch (reason) {
       const err = reason instanceof Error ? reason.message : "Could not schedule call.";
-      setCallError(err);
+      setPayError(err);
       ui.setNotice(err, "error");
     } finally {
       setBookingCall(false);
     }
+  }
+
+  function handleCallWalletPay() {
+    if (!ui.requireAuth("pay with a cryptocurrency wallet")) return;
+    ui.setNotice("Cryptocurrency wallet payment will be connected here.", "normal");
   }
 
   return (
@@ -478,6 +505,88 @@ export function ArtworkConsultation({
           </div>
         </form>
       )}
+
+      <Dialog
+        open={payDialogOpen}
+        title="Choose Payment Method"
+        onClose={() => {
+          if (!bookingCall) setPayDialogOpen(false);
+        }}
+      >
+        <div className="space-y-4 text-sm">
+          <div className="rounded-[10px] border border-[#DEDAD4] bg-[#FAF7F3] p-4 space-y-1.5">
+            <p className="font-medium text-[#171917]">
+              Private Call · {selectedDuration.label}
+            </p>
+            <p className="text-xs text-[#62645F]">
+              {preferredDate} at {preferredTime} ({timezone}) ·{" "}
+              {CHANNELS.find((c) => c.id === channel)?.label}
+            </p>
+            <div className="mt-2 flex items-center justify-between border-t border-[#DEDAD4] pt-2.5 text-[13px]">
+              <span className="text-[#62645F]">Consultation fee</span>
+              <strong className="font-serif text-lg text-[#103F38]">
+                {formatUsd(selectedDuration.feeCents)}
+              </strong>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[#DEDAD4] bg-[#FCFAF7] px-3.5 py-2.5 text-[13px]">
+            <span className="text-[#62645F]">
+              Account balance:{" "}
+              <strong className="text-[#171917]">{formatUsd(ui.balanceCents)}</strong>
+            </span>
+            <Link
+              href="/account/balance"
+              onClick={() => setPayDialogOpen(false)}
+              className="text-[12px] font-medium text-[#103F38] underline-offset-4 hover:underline"
+            >
+              Deposit funds →
+            </Link>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              disabled={bookingCall || ui.balanceCents < selectedDuration.feeCents}
+              onClick={confirmCallWithBalance}
+              className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition hover:bg-[#185349] disabled:cursor-not-allowed disabled:bg-[#103F38]/35"
+            >
+              {bookingCall
+                ? "Processing…"
+                : `Pay with Account Balance (${selectedDuration.price})`}
+            </button>
+
+            <button
+              type="button"
+              disabled={bookingCall}
+              onClick={handleCallWalletPay}
+              className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] border border-[#103F38] bg-white px-5 text-[14px] font-semibold text-[#103F38] transition hover:bg-[#E9EDE6]/60"
+            >
+              Pay with Crypto Wallet
+            </button>
+          </div>
+
+          {ui.balanceCents < selectedDuration.feeCents && (
+            <p className="text-center text-[12px] leading-relaxed text-[#806331]">
+              Insufficient account balance ({formatUsd(selectedDuration.feeCents - ui.balanceCents)} short).{" "}
+              <Link
+                href="/account/balance"
+                onClick={() => setPayDialogOpen(false)}
+                className="font-medium text-[#103F38] underline underline-offset-4"
+              >
+                Deposit funds
+              </Link>{" "}
+              or pay with a crypto wallet.
+            </p>
+          )}
+
+          {payError && (
+            <p className="text-center text-[12.5px] text-[#A33D36]" role="alert">
+              {payError}
+            </p>
+          )}
+        </div>
+      </Dialog>
     </section>
   );
 }

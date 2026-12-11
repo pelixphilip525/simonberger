@@ -9,6 +9,7 @@ import { removeAvatar, uploadAvatar } from "@/app/(site)/account/actions";
 
 const NAV_ITEMS = [
   { href: "/account", label: "Overview", icon: "dashboard", exact: true },
+  { href: "/account/balance", label: "Balance", icon: "wallet", exact: false },
   { href: "/account/profile", label: "Profile", icon: "user", exact: false },
   { href: "/account/addresses", label: "Addresses", icon: "pin", exact: false },
   { href: "/account/calls", label: "Calls", icon: "phone", exact: false },
@@ -18,6 +19,7 @@ const NAV_ITEMS = [
 ] as const;
 
 const PAGE_LABELS: Record<string, string> = {
+  "/account/balance": "Balance & Deposits",
   "/account/orders": "Orders",
   "/account/commissions": "Commissions",
   "/account/calls": "Calls",
