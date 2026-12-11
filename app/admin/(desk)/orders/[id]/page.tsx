@@ -13,6 +13,15 @@ export default async function OrderAdmin({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const order = await prisma.order.findUnique({ where: { id }, include: { items: true, payments: true, shipment: true, messages: true } });
   if (!order) notFound();
+  const isPaid = order.paymentStatus === "PAID";
+  const currentIdx = statuses.indexOf(order.status);
+  const selectableStatuses = isPaid
+    ? statuses.filter((s, idx) => {
+        if (s === "CANCELLED") return true;
+        if (s === "RECEIVED" || s === "PAYMENT_CONFIRMED") return s === order.status;
+        return currentIdx === -1 || idx >= currentIdx;
+      })
+    : statuses;
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader
@@ -44,18 +53,34 @@ export default async function OrderAdmin({ params }: { params: Promise<{ id: str
           <input type="hidden" name="id" value={order.id} />
           <AdminField label="Status">
             <select className="field" name="status" defaultValue={order.status}>
-              {statuses.map((status) => (
+              {selectableStatuses.map((status) => (
                 <option key={status} value={status}>
                   {statusLabel(status)}
                 </option>
               ))}
             </select>
           </AdminField>
-          <AdminField label="Quoted artwork price USD">
-            <input className="field" name="price" defaultValue={order.subtotalCents ? (order.subtotalCents / 100).toString() : ""} />
+          <AdminField
+            label="Quoted artwork price USD"
+            hint={isPaid ? "Locked after payment is confirmed." : undefined}
+          >
+            <input
+              className="field disabled:bg-ivory/70 disabled:text-stone"
+              name="price"
+              disabled={isPaid}
+              defaultValue={order.subtotalCents ? (order.subtotalCents / 100).toString() : ""}
+            />
           </AdminField>
-          <AdminField label="Shipping USD" hint="Leave blank to keep it quoted">
-            <input className="field" name="shipping" defaultValue={order.shippingCents == null ? "" : (order.shippingCents / 100).toString()} />
+          <AdminField
+            label="Shipping USD"
+            hint={isPaid ? "Locked after payment is confirmed." : "Leave blank to keep it quoted"}
+          >
+            <input
+              className="field disabled:bg-ivory/70 disabled:text-stone"
+              name="shipping"
+              disabled={isPaid}
+              defaultValue={order.shippingCents == null ? "" : (order.shippingCents / 100).toString()}
+            />
           </AdminField>
           <div className="grid gap-4 sm:grid-cols-2">
             <AdminField label="Carrier">

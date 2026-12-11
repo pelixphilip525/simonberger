@@ -26,11 +26,15 @@ export async function POST(request: Request) {
 
   try {
     if (orderId) {
-      const order = await prisma.order.findUnique({ where: { id: orderId } });
+      const order = await prisma.order.findUnique({ where: { id: orderId }, include: { items: { include: { product: true } } } });
       if (!order || order.userId !== session.id) return jsonError("Order not found.", 404);
       if (order.paymentStatus === "PAID") return jsonError("This order has already been paid.", 400);
       if (order.totalCents == null || order.totalCents <= 0) {
         return jsonError("This order does not have a confirmed payable amount yet.", 400);
+      }
+      const soldItem = order.items.find((item) => item.product.availability === "SOLD");
+      if (soldItem) {
+        return jsonError(`"${soldItem.title}" has already been sold.`, 400);
       }
 
       const { balanceAfterCents } = await deductBalanceForPurchase({
@@ -40,10 +44,17 @@ export async function POST(request: Request) {
         description: `Order ${order.reference} paid via account balance`,
       });
 
-      const nextStatus = order.status === "RECEIVED" ? "PAYMENT_CONFIRMED" : order.status;
+      const nextStatus =
+        order.status === "RECEIVED" || order.status === "PAYMENT_CONFIRMED"
+          ? "DESIGN_PREPARATION"
+          : order.status;
       await prisma.order.update({
         where: { id: order.id },
         data: { paymentStatus: "PAID", status: nextStatus },
+      });
+      await prisma.product.updateMany({
+        where: { id: { in: order.items.map((item) => item.productId) } },
+        data: { availability: "SOLD", reservedOrderId: null, reservedUntil: null },
       });
       // No actorId: collector-initiated events never trigger a studio notice.
       await prisma.statusEvent.create({
@@ -51,10 +62,13 @@ export async function POST(request: Request) {
           orderId: order.id,
           fromStatus: order.status,
           toStatus: nextStatus,
-          note: "Paid from account balance.",
+          note: "Payment confirmed from account balance — moved to Design Preparation.",
         },
       });
 
+      revalidatePath("/");
+      revalidatePath("/works");
+      revalidatePath("/collections");
       revalidatePath(`/checkout/confirmation/${order.reference}`);
       revalidatePath("/account/orders");
       revalidatePath("/admin/orders");
@@ -80,9 +94,10 @@ export async function POST(request: Request) {
         description: `Commission ${commission.reference} paid via account balance`,
       });
 
-      const nextStatus = PRE_PAYMENT_COMMISSION_STATUSES.includes(commission.status)
-        ? "PAYMENT_CONFIRMED"
-        : commission.status;
+      const nextStatus =
+        PRE_PAYMENT_COMMISSION_STATUSES.includes(commission.status) || commission.status === "PAYMENT_CONFIRMED"
+          ? "DESIGN_PREPARATION"
+          : commission.status;
       await prisma.commission.update({
         where: { id: commission.id },
         data: { paymentStatus: "PAID", status: nextStatus },
@@ -92,7 +107,7 @@ export async function POST(request: Request) {
           commissionId: commission.id,
           fromStatus: commission.status,
           toStatus: nextStatus,
-          note: "Paid from account balance.",
+          note: "Payment confirmed from account balance — moved to Design Preparation.",
         },
       });
 
@@ -157,7 +172,7 @@ export async function POST(request: Request) {
           reference: orderRef,
           userId: session.id,
           kind: "ORDER",
-          status: "PAYMENT_CONFIRMED",
+          status: "DESIGN_PREPARATION",
           paymentStatus: "PAID",
           email: session.email,
           customerName: session.name || session.email,
@@ -180,6 +195,11 @@ export async function POST(request: Request) {
         },
       });
 
+      await prisma.product.updateMany({
+        where: { id: { in: selectedItems.map((item) => item.productId) } },
+        data: { availability: "SOLD", reservedOrderId: null, reservedUntil: null },
+      });
+
       await prisma.cartItem.deleteMany({
         where: {
           cartId: cart.id,
@@ -187,6 +207,9 @@ export async function POST(request: Request) {
         },
       });
 
+      revalidatePath("/");
+      revalidatePath("/works");
+      revalidatePath("/collections");
       revalidatePath("/cart");
       revalidatePath("/account/orders");
       revalidatePath("/admin/orders");

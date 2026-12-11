@@ -259,17 +259,29 @@ export async function updateOrder(formData: FormData) {
       await finishAdminMutation({ notice: "payment-not-verified", paths: [`/admin/orders/${id}`] });
       return;
     }
+    // Prevent reverting a PAID order backwards to an earlier fulfilment stage.
+    const ORDER_FLOW = ["RECEIVED", "PAYMENT_CONFIRMED", "DESIGN_PREPARATION", "PRODUCTION", "INSPECTION", "DISPATCHED", "DELIVERED"];
+    if (order.paymentStatus === "PAID" && status !== "CANCELLED") {
+      const curIdx = ORDER_FLOW.indexOf(order.status);
+      const nextIdx = ORDER_FLOW.indexOf(status);
+      if (nextIdx !== -1 && (status === "RECEIVED" || (curIdx !== -1 && nextIdx < curIdx))) {
+        throw new Error("Paid orders cannot be reverted to an earlier stage.");
+      }
+    }
+
+    const isPaid = order.paymentStatus === "PAID";
     const shippingText = String(formData.get("shipping") ?? "");
-    const shippingCents = shippingText.trim() === "" ? null : dollarsToCents(shippingText.trim());
+    const shippingCents = isPaid
+      ? order.shippingCents
+      : shippingText.trim() === ""
+        ? null
+        : dollarsToCents(shippingText.trim());
     const taxCents = order.taxCents || 0;
-    const totalCents = order.kind === "ACQUISITION" && shippingCents == null && order.subtotalCents === 0
-      ? (formData.get("price") ? dollarsToCents(String(formData.get("price"))) : null)
-      : shippingCents == null ? null : order.subtotalCents + (formData.get("price") ? dollarsToCents(String(formData.get("price")))! - order.subtotalCents : 0) + shippingCents + taxCents;
 
     let subtotal = order.subtotalCents;
-    const quoted = String(formData.get("price") || "").trim();
+    const quoted = isPaid ? "" : String(formData.get("price") || "").trim();
     if (quoted) subtotal = dollarsToCents(quoted) || 0;
-    const nextTotal = shippingCents == null ? null : subtotal + shippingCents + taxCents;
+    const nextTotal = isPaid ? order.totalCents : shippingCents == null ? null : subtotal + shippingCents + taxCents;
     const paymentStatus = order.paymentStatus === "PAID"
       ? "PAID"
       : nextTotal == null
