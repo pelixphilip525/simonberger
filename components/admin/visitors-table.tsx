@@ -25,6 +25,20 @@ type SortKey = "newest" | "oldest" | "area" | "ip" | "visitor";
 const controlClass =
   "w-full rounded-sm border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition focus:border-teal";
 
+const PAGE_SIZES = [10, 25, 50, 100] as const;
+
+function buildPageNumbers(current: number, total: number): (number | "...")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages: (number | "...")[] = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push("...");
+  for (let p = start; p <= end; p += 1) pages.push(p);
+  if (end < total - 1) pages.push("...");
+  pages.push(total);
+  return pages;
+}
+
 export function VisitorsTable({ rows }: { rows: VisitorRowItem[] }) {
   const router = useRouter();
   const [items, setItems] = useState<VisitorRowItem[]>(rows);
@@ -34,6 +48,8 @@ export function VisitorsTable({ rows }: { rows: VisitorRowItem[] }) {
   const [visitorType, setVisitorType] = useState<VisitorTypeFilter>("all");
   const [areaFilter, setAreaFilter] = useState("all");
   const [sort, setSort] = useState<SortKey>("newest");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(25);
 
   useEffect(() => {
     setItems(rows);
@@ -84,6 +100,20 @@ export function VisitorsTable({ rows }: { rows: VisitorRowItem[] }) {
     });
     return sorted;
   }, [items, query, visitorType, areaFilter, sort]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, visitorType, areaFilter, sort, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const endIdx = Math.min(startIdx + pageSize, filtered.length);
+  const paginated = useMemo(
+    () => filtered.slice(startIdx, endIdx),
+    [filtered, startIdx, endIdx],
+  );
+  const pageNumbers = useMemo(() => buildPageNumbers(safePage, totalPages), [safePage, totalPages]);
 
   async function handleDelete(id: string) {
     setDeletingId(id);
@@ -231,7 +261,7 @@ export function VisitorsTable({ rows }: { rows: VisitorRowItem[] }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {filtered.map((row) => (
+                {paginated.map((row) => (
                   <tr key={row.id} className={tableClass.row}>
                     <td className={tableClass.td}>
                       {row.userId ? (
@@ -265,6 +295,76 @@ export function VisitorsTable({ rows }: { rows: VisitorRowItem[] }) {
                 ))}
               </tbody>
             </table>
+
+            {/* Pagination Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-ivory/40 px-5 py-3 text-xs text-stone">
+              <div className="flex flex-wrap items-center gap-3">
+                <span>
+                  Showing <strong className="text-ink">{startIdx + 1}–{endIdx}</strong> of{" "}
+                  <strong className="text-ink">{filtered.length}</strong>{" "}
+                  {filtered.length === 1 ? "visit" : "visits"}
+                </span>
+                <label className="inline-flex items-center gap-1.5">
+                  <span>Per page</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => setPageSize(Number(e.target.value))}
+                    className="rounded-sm border border-line bg-white px-2 py-1 text-xs text-ink outline-none focus:border-teal"
+                    aria-label="Rows per page"
+                  >
+                    {PAGE_SIZES.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {totalPages > 1 && (
+                <nav className="flex items-center gap-1" aria-label="Locations pagination">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="rounded-sm border border-line bg-white px-2.5 py-1 text-xs font-medium text-ink transition hover:border-teal hover:text-teal disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Previous
+                  </button>
+
+                  {pageNumbers.map((entry, idx) =>
+                    entry === "..." ? (
+                      <span key={`ellipsis-${idx}`} className="px-1.5 text-stone">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={entry}
+                        type="button"
+                        aria-current={entry === safePage ? "page" : undefined}
+                        onClick={() => setPage(entry)}
+                        className={`min-w-[28px] rounded-sm border px-2 py-1 text-xs font-medium transition ${
+                          entry === safePage
+                            ? "border-teal bg-teal text-white"
+                            : "border-line bg-white text-ink hover:border-teal hover:text-teal"
+                        }`}
+                      >
+                        {entry}
+                      </button>
+                    ),
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="rounded-sm border border-line bg-white px-2.5 py-1 text-xs font-medium text-ink transition hover:border-teal hover:text-teal disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </nav>
+              )}
+            </div>
           </div>
         )}
       </Panel>

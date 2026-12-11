@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUi } from "@/components/providers";
+import { WalletConnectModal } from "@/components/wallet-connect-modal";
 import { formatUsd } from "@/lib/utils";
 
 export function PaymentPanel({
@@ -24,6 +25,7 @@ export function PaymentPanel({
   const ui = useUi();
   const router = useRouter();
   const [payingBalance, setPayingBalance] = useState(false);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [error, setError] = useState("");
   const [paidSuccess, setPaidSuccess] = useState(false);
 
@@ -79,7 +81,7 @@ export function PaymentPanel({
 
   function handleWalletPay() {
     if (!ui.requireAuth("pay with a cryptocurrency wallet")) return;
-    ui.setNotice("Cryptocurrency wallet payment will be connected here.", "normal");
+    setWalletModalOpen(true);
   }
 
   if (paidSuccess) {
@@ -130,7 +132,7 @@ export function PaymentPanel({
           onClick={handleWalletPay}
           className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-[10px] border border-[#103F38] bg-white px-5 text-[14px] font-semibold text-[#103F38] transition hover:bg-[#E9EDE6]/60"
         >
-          Pay with Crypto Wallet
+          Pay with Wallet
         </button>
       </div>
 
@@ -138,13 +140,18 @@ export function PaymentPanel({
         <p className="text-[12.5px] leading-relaxed text-[#806331]">
           Your account balance is {formatUsd(shortfallCents)} short for this purchase.{" "}
           <Link href="/account/balance" className="font-medium text-[#103F38] underline underline-offset-4">
-            Deposit funds via crypto wallet
+            Deposit funds via wallet
           </Link>{" "}
           or pay directly with your wallet.
         </p>
       )}
 
       {error && <p className="text-sm text-[#A33D36]">{error}</p>}
+
+      <WalletConnectModal
+        open={walletModalOpen}
+        onClose={() => setWalletModalOpen(false)}
+      />
     </div>
   );
 }

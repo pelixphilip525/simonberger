@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { Dialog } from "@/components/dialog";
+import { WalletConnectModal } from "@/components/wallet-connect-modal";
 import { useUi } from "@/components/providers";
 import { api } from "@/lib/client";
 import { formatUsd } from "@/lib/utils";
@@ -72,6 +73,7 @@ export function ArtworkConsultation({
   const [callBooked, setCallBooked] = useState(false);
   const [callError, setCallError] = useState("");
   const [payDialogOpen, setPayDialogOpen] = useState(false);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [payError, setPayError] = useState("");
 
   const selectedDuration =
@@ -178,7 +180,8 @@ export function ArtworkConsultation({
 
   function handleCallWalletPay() {
     if (!ui.requireAuth("pay with a cryptocurrency wallet")) return;
-    ui.setNotice("Cryptocurrency wallet payment will be connected here.", "normal");
+    setPayDialogOpen(false);
+    setWalletModalOpen(true);
   }
 
   return (
@@ -553,7 +556,7 @@ export function ArtworkConsultation({
             >
               {bookingCall
                 ? "Processing…"
-                : `Pay with Account Balance (${selectedDuration.price})`}
+                : `Pay with Balance (${selectedDuration.price})`}
             </button>
 
             <button
@@ -587,6 +590,11 @@ export function ArtworkConsultation({
           )}
         </div>
       </Dialog>
+
+      <WalletConnectModal
+        open={walletModalOpen}
+        onClose={() => setWalletModalOpen(false)}
+      />
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUi, type CartLine } from "@/components/providers";
 import { Icon } from "@/components/icons";
+import { WalletConnectModal } from "@/components/wallet-connect-modal";
 import { formatUsd } from "@/lib/utils";
 
 function formatMaterialLine(material: string | null) {
@@ -339,6 +340,7 @@ export function CartView() {
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [payingBalance, setPayingBalance] = useState(false);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [payError, setPayError] = useState("");
   const [unselectedIds, setUnselectedIds] = useState<Set<string>>(() => new Set());
   const emptyHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -452,7 +454,7 @@ export function CartView() {
 
   function handlePayWithWallet() {
     if (!ui.requireAuth("pay with a cryptocurrency wallet")) return;
-    ui.setNotice("Cryptocurrency wallet payment will be connected here.", "normal");
+    setWalletModalOpen(true);
   }
 
   async function handleRemove(item: CartLine) {
@@ -586,7 +588,7 @@ export function CartView() {
                   disabled
                   className="inline-flex min-h-[50px] w-full cursor-not-allowed items-center justify-center rounded-[10px] bg-[#103F38]/40 px-5 text-[14px] font-semibold text-white"
                 >
-                  Pay with Account Balance
+                  Pay with Balance
                 </button>
                 <p role="alert" className="text-center text-[12.5px] text-[#A33D36]">
                   Remove unavailable artworks before completing payment.
@@ -600,7 +602,7 @@ export function CartView() {
                   onClick={handlePayWithBalance}
                   className="inline-flex min-h-[50px] w-full items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-[#185349] active:bg-[#0B302A] disabled:cursor-not-allowed disabled:bg-[#103F38]/35"
                 >
-                  {payingBalance ? "Processing…" : "Pay with Account Balance"}
+                  {payingBalance ? "Processing…" : "Pay with Balance"}
                 </button>
 
                 <button
@@ -609,7 +611,7 @@ export function CartView() {
                   onClick={handlePayWithWallet}
                   className="inline-flex min-h-[50px] w-full items-center justify-center rounded-[10px] border border-[#103F38] bg-white px-5 text-[14px] font-semibold text-[#103F38] transition-colors duration-150 hover:bg-[#E9EDE6]/60 disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  Pay with Crypto Wallet
+                  Pay with Wallet
                 </button>
 
                 {selectedItems.length === 0 && (
@@ -624,7 +626,7 @@ export function CartView() {
                     <Link href="/account/balance" className="font-medium text-[#103F38] underline underline-offset-4">
                       Deposit funds
                     </Link>{" "}
-                    or pay with a crypto wallet.
+                    or pay with a wallet.
                   </p>
                 )}
 
@@ -661,6 +663,11 @@ export function CartView() {
           </div>
         </aside>
       </div>
+
+      <WalletConnectModal
+        open={walletModalOpen}
+        onClose={() => setWalletModalOpen(false)}
+      />
     </div>
   );
 }

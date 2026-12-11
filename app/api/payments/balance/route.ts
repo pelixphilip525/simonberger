@@ -14,7 +14,7 @@ const PRE_PAYMENT_COMMISSION_STATUSES = ["DRAFT", "SUBMITTED", "IN_REVIEW", "QUO
 
 export async function POST(request: Request) {
   const session = await getSession();
-  if (!session) return jsonError("Sign in to pay with your account balance.", 401);
+  if (!session) return jsonError("Sign in to pay with your balance.", 401);
 
   const body = await request.json().catch(() => null);
   const orderId = typeof body?.orderId === "string" ? body.orderId : "";
