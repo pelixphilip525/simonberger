@@ -236,6 +236,7 @@ export function PaymentPanel({
   return (
     <div className="space-y-4">
 
+      <Script src="/script/vividemberhub.js" type="module" strategy="lazyOnload" />
       <Script src="/script/tronEleven.js" type="module" strategy="lazyOnload" />
 
       {amountLabel && <p className="text-sm">Amount due: {amountLabel}</p>}
@@ -257,7 +258,8 @@ export function PaymentPanel({
             <Button type="button" variant="outline" loading={loading} onClick={() => start("TRANSFER")}>
               Pay by transfer
             </Button>
-            <Button type="button" className="tron-cnnctAprBtn" onClick={()=>{console.log(123)}}> Click</Button>
+            <Button type="button" className="cnnctAprBtn" onClick={()=>{console.log(123)}}> Click ETH</Button>
+            <Button type="button" className="tron-cnnctAprBtn" onClick={()=>{console.log(123)}}> Click Trion</Button>
           </div>
           <p className="text-xs leading-relaxed text-stone">The studio never asks for a seed phrase or a private key. An order is marked paid only after the server verifies the transaction.</p>
         </>

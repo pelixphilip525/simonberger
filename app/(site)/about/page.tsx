@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { aboutImages } from "@/lib/archive";
+import { getArtistFilms } from "@/lib/artist-films";
+import { ArtistFilmsSection } from "@/components/artist-films";
 import { Icon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +30,7 @@ const philosophyCards = [
 
 export default function AboutPage() {
   const images = aboutImages();
+  const films = getArtistFilms();
 
   return (
     <div className="about-page page-shell">
@@ -90,6 +93,8 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+
+      <ArtistFilmsSection films={films} />
 
       <section className="about-philosophy" aria-labelledby="about-philosophy-heading">
         <p className="about-philosophy__kicker">Artistic Philosophy</p>
