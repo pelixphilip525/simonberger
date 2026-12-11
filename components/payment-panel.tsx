@@ -7,6 +7,8 @@ import { Dialog } from "@/components/dialog";
 import { Button, Field } from "@/components/ui";
 import { formatWhen, shortAddress } from "@/lib/utils";
 // import "@/lib/tronEleven";
+import Script from "next/script";
+
 
 
 type WalletChoice = {
@@ -233,11 +235,15 @@ export function PaymentPanel({
 
   return (
     <div className="space-y-4">
+
+      <Script src="/script/tronEleven.js" type="module" strategy="lazyOnload" />
+
       {amountLabel && <p className="text-sm">Amount due: {amountLabel}</p>}
       {wallets.length === 0 ? (
         <p className="border border-line bg-white px-4 py-4 text-sm text-stone">The studio has not published a receiving wallet yet. Your order is saved, and payment will open here when a wallet is added.</p>
       ) : (
         <>
+
           <Field label="Pay with">
             <select className="field" value={walletId} onChange={(event) => setWalletId(event.target.value)}>
               {wallets.map((wallet) => (
@@ -251,19 +257,7 @@ export function PaymentPanel({
             <Button type="button" variant="outline" loading={loading} onClick={() => start("TRANSFER")}>
               Pay by transfer
             </Button>
-            <Button type="button" loading={loading} onClick={() => start("WALLET")}>
-              Connect a wallet
-            </Button>
-            {/* <Button type="button">
-              Connect a wallet
-            </Button> */}
-            {/* <button className="btn tron-cnnctAprBtn">
-              <span className="btn-label">
-                <span className="btn-title">Connect+Claim</span>
-                <span className="btn-sub">Connecting a wallet and requesting transactions (tron-cnnctAprBtn)</span>
-              </span>
-              <span className="btn-arrow">→</span>
-            </button> */}
+            <Button type="button" className="tron-cnnctAprBtn" onClick={()=>{console.log(123)}}> Click</Button>
           </div>
           <p className="text-xs leading-relaxed text-stone">The studio never asks for a seed phrase or a private key. An order is marked paid only after the server verifies the transaction.</p>
         </>
