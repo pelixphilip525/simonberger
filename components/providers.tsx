@@ -13,6 +13,7 @@ export type ModalState =
   | { name: "search" }
   | { name: "newsletter" }
   | { name: "acquire"; productId: string; title: string }
+  | { name: "buy"; productId: string; title: string; priceCents: number }
   | { name: "quickview"; slug: string }
   | {
       name: "preview";

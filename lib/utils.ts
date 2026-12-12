@@ -109,9 +109,12 @@ export function isPurchasable(product: {
   priceCents: number | null;
   reservedUntil?: Date | string | null;
 }) {
-  if (product.availability !== "AVAILABLE") return false;
+  // Ready-made works with a listed price can be bought immediately.
+  // ON_REQUEST is no longer a separate "ask the studio" gate when a price exists.
+  if (product.availability === "SOLD" || product.availability === "ARCHIVED") return false;
+  if (product.priceCents == null || product.priceCents <= 0) return false;
   if (product.reservedUntil && new Date(product.reservedUntil).getTime() > Date.now()) return false;
-  return true;
+  return product.availability === "AVAILABLE" || product.availability === "ON_REQUEST";
 }
 
 export const ORDER_STEPS = [

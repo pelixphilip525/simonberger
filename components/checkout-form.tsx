@@ -92,7 +92,11 @@ export function CheckoutForm({ methods, user, addresses }: { methods: Method[]; 
               <input className="mr-2" type="radio" name="shipping" checked={methodId === item.id} onChange={() => setMethodId(item.id)} />
               <span className="font-medium">{item.name}</span>
               <span className="mt-1 block text-stone">{item.description}</span>
-              <span className="mt-1 block">{item.priceCents == null ? "Quoted before payment" : formatUsd(item.priceCents)}</span>
+              <span className="mt-1 block">
+                {item.priceCents == null
+                  ? "Calculated from Switzerland to your country"
+                  : formatUsd(item.priceCents)}
+              </span>
             </label>
           ))}
         </fieldset>
@@ -102,12 +106,12 @@ export function CheckoutForm({ methods, user, addresses }: { methods: Method[]; 
         <h2 className="font-serif text-3xl">Before you pay</h2>
         <p className="mt-3 text-sm leading-relaxed text-stone">
           {method?.priceCents == null
-            ? "Freight for this method is confirmed by the studio. The order is placed now, and payment opens after that quote."
+            ? "Shipping is calculated automatically from the studio in Switzerland to the country in your delivery address, then added to the artwork price. You can pay immediately after the order is placed."
             : `Delivery on this method is ${formatUsd(method.priceCents)}. The final total, including any tax for your country, is stored on the order before payment.`}
         </p>
         <p className="mt-3 text-sm text-stone">Import duties are not included unless the studio says so on the invoice.</p>
         {error && <p className="mt-3 text-sm text-red-800">{error}</p>}
-        <Button className="mt-5 w-full" type="submit" loading={loading}>Place order</Button>
+        <Button className="mt-5 w-full" type="submit" loading={loading}>Place order &amp; continue to payment</Button>
       </aside>
     </form>
   );

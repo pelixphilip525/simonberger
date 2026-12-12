@@ -616,6 +616,15 @@
     transition: background-color 180ms ease, border-color 180ms ease;
   }
 
+  .artwork-card__enquire {
+    text-decoration: none;
+  }
+
+  .artwork-card__enquire:hover {
+    border-color: var(--gallery-brand);
+    background: #edefea;
+  }
+
   .artwork-card__wish svg {
     width: 24px;
     height: 24px;

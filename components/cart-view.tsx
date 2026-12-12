@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUi, type CartLine } from "@/components/providers";
 import { Icon } from "@/components/icons";
-import { WalletConnectModal } from "@/components/wallet-connect-modal";
 import { formatUsd } from "@/lib/utils";
 
 function formatMaterialLine(material: string | null) {
@@ -339,8 +338,6 @@ export function CartView() {
   const router = useRouter();
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
-  const [payingBalance, setPayingBalance] = useState(false);
-  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [payError, setPayError] = useState("");
   const [unselectedIds, setUnselectedIds] = useState<Set<string>>(() => new Set());
   const emptyHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -390,9 +387,6 @@ export function CartView() {
   const hasUnpriced = selectedItems.some((item) => item.product.priceCents == null);
   const hasUnavailable = selectedItems.some((item) => !item.product.purchasable);
   const subtotalCents = selectedItems.reduce((sum, item) => sum + (item.product.priceCents || 0) * item.quantity, 0);
-  const canPayWithBalance =
-    selectedItems.length > 0 && !hasUnpriced && !hasUnavailable && subtotalCents > 0 && ui.balanceCents >= subtotalCents;
-  const balanceShortfallCents = Math.max(0, subtotalCents - ui.balanceCents);
 
   function toggleSelectAll() {
     setPayError("");
@@ -411,50 +405,6 @@ export function CartView() {
       else next.add(itemId);
       return next;
     });
-  }
-
-  async function handlePayWithBalance() {
-    if (!ui.requireAuth("pay using your account balance")) return;
-    if (selectedItems.length === 0) {
-      setPayError("Select at least one artwork to purchase.");
-      return;
-    }
-    if (!canPayWithBalance) {
-      setPayError(`Insufficient account balance. You need ${formatUsd(balanceShortfallCents)} more.`);
-      return;
-    }
-    setPayError("");
-    setPayingBalance(true);
-    try {
-      const res = await fetch("/api/payments/balance", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fromCart: true,
-          itemIds: selectedItems.map((item) => item.id),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setPayError(data.error || "Could not complete purchase with account balance.");
-        return;
-      }
-      await Promise.all([ui.refreshCart(), ui.refreshBalance()]);
-      ui.setNotice(
-        `Purchase completed. Remaining balance: ${formatUsd(data.balanceAfterCents)}.`,
-        "normal",
-      );
-      router.push(`/checkout/confirmation/${data.reference}`);
-    } catch {
-      setPayError("Could not complete purchase. Please try again.");
-    } finally {
-      setPayingBalance(false);
-    }
-  }
-
-  function handlePayWithWallet() {
-    if (!ui.requireAuth("pay with a cryptocurrency wallet")) return;
-    setWalletModalOpen(true);
   }
 
   async function handleRemove(item: CartLine) {
@@ -588,45 +538,36 @@ export function CartView() {
                   disabled
                   className="inline-flex min-h-[50px] w-full cursor-not-allowed items-center justify-center rounded-[10px] bg-[#103F38]/40 px-5 text-[14px] font-semibold text-white"
                 >
-                  Pay with Balance
+                  Checkout
                 </button>
                 <p role="alert" className="text-center text-[12.5px] text-[#A33D36]">
-                  Remove unavailable artworks before completing payment.
+                  Remove unavailable artworks before checkout.
                 </p>
               </div>
             ) : (
               <div className="space-y-2.5 pt-1">
-                <button
-                  type="button"
-                  disabled={payingBalance || !canPayWithBalance}
-                  onClick={handlePayWithBalance}
-                  className="inline-flex min-h-[50px] w-full items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-[#185349] active:bg-[#0B302A] disabled:cursor-not-allowed disabled:bg-[#103F38]/35"
+                <Link
+                  href="/checkout"
+                  className={`inline-flex min-h-[50px] w-full items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-[#185349] ${
+                    selectedItems.length === 0 || hasUnpriced ? "pointer-events-none opacity-45" : ""
+                  }`}
+                  onClick={(e) => {
+                    if (!ui.requireAuth("checkout")) {
+                      e.preventDefault();
+                      return;
+                    }
+                    if (selectedItems.length === 0) {
+                      e.preventDefault();
+                      setPayError("Select at least one artwork to purchase.");
+                    }
+                  }}
                 >
-                  {payingBalance ? "Processing…" : "Pay with Balance"}
-                </button>
-
-                <button
-                  type="button"
-                  disabled={selectedItems.length === 0}
-                  onClick={handlePayWithWallet}
-                  className="inline-flex min-h-[50px] w-full items-center justify-center rounded-[10px] border border-[#103F38] bg-white px-5 text-[14px] font-semibold text-[#103F38] transition-colors duration-150 hover:bg-[#E9EDE6]/60 disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  Pay with Wallet
-                </button>
+                  Checkout — address &amp; pay
+                </Link>
 
                 {selectedItems.length === 0 && (
                   <p className="text-center text-[12px] text-[#62645F]">
                     Select at least one artwork in your bag to purchase.
-                  </p>
-                )}
-
-                {selectedItems.length > 0 && !hasUnpriced && !canPayWithBalance && subtotalCents > 0 && (
-                  <p className="text-center text-[12px] leading-relaxed text-[#806331]">
-                    Insufficient account balance ({formatUsd(balanceShortfallCents)} short).{" "}
-                    <Link href="/account/balance" className="font-medium text-[#103F38] underline underline-offset-4">
-                      Deposit funds
-                    </Link>{" "}
-                    or pay with a wallet.
                   </p>
                 )}
 
@@ -640,7 +581,7 @@ export function CartView() {
 
             <p className="mt-1 flex items-center justify-center gap-2 text-center text-[12px] text-[#62645F]">
               <Icon name="lockKeyhole" className="h-[15px] w-[15px] shrink-0" />
-              <span>Review all costs before payment.</span>
+              <span>Enter your address, see shipping from Switzerland, then pay.</span>
             </p>
           </div>
 
@@ -650,7 +591,7 @@ export function CartView() {
               <div className="min-w-0">
                 <h3 className="text-[14px] font-semibold text-[#171917]">Shipping &amp; Delivery</h3>
                 <p className="mt-1 text-[13px] leading-[1.65] text-[#62645F]">
-                  Shipping arrangements and applicable taxes are confirmed before you pay.
+                  Freight is calculated from the studio in Switzerland to your delivery country at checkout, then added to the artwork price before payment.
                 </p>
                 <Link
                   href="/shipping"
@@ -664,10 +605,6 @@ export function CartView() {
         </aside>
       </div>
 
-      <WalletConnectModal
-        open={walletModalOpen}
-        onClose={() => setWalletModalOpen(false)}
-      />
     </div>
   );
 }

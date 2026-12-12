@@ -50,7 +50,9 @@ async function payableFor(input: { orderId?: string; commissionId?: string }): P
         throw new Error("This commission cannot be paid yet.");
       }
     }
-    if (commission.payableCents == null) throw new Error("The studio has not confirmed an amount to pay.");
+    if (commission.payableCents == null) {
+      throw new Error("No payable amount is available yet. Submit your commission brief to calculate the price.");
+    }
     return {
       kind: "commission",
       id: commission.id,

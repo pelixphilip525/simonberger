@@ -38,8 +38,13 @@ export function ProductCard({
     }
   }
 
-  function openAcquire() {
-    ui.open({ name: "acquire", productId: product.id, title: product.title });
+  function openBuy() {
+    if (!ui.requireAuth("purchase this work")) return;
+    if (product.priceCents == null) {
+      ui.setNotice("This work has no listed price. Commission a similar piece instead.", "warning");
+      return;
+    }
+    ui.open({ name: "buy", productId: product.id, title: product.title, priceCents: product.priceCents });
   }
 
   function openPreview(event: MouseEvent) {
@@ -163,28 +168,29 @@ export function ProductCard({
 
         <div className="artwork-card__actions">
           {sold ? (
-            <span className="artwork-card__cta pointer-events-none !bg-transparent !text-[#62645F] !border-[#E5E0DA]">Sold</span>
+            <span className="artwork-card__cta pointer-events-none !bg-transparent !text-[#62645F] !border-[#E5E0DA]">
+              Sold
+            </span>
           ) : product.purchasable ? (
-            inCart ? (
-              <Link
-                href="/cart"
-                className="artwork-card__cta !bg-[#E9EDE6] !text-[#103F38] !border-[#103F38]/30 hover:!bg-[#dde5d8]"
-              >
-                <Icon name="check" className="artwork-card__cta-icon" />
-                <span className="artwork-card__cta-label">In Cart</span>
-              </Link>
-            ) : (
-              <button type="button" className="artwork-card__cta" disabled={pending} onClick={add}>
-                <Icon name="basket" className="artwork-card__cta-icon" />
-                <span className="artwork-card__cta-label">{pending ? "Adding…" : "Add to Cart"}</span>
-              </button>
-            )
-          ) : (
-            <button type="button" className="artwork-card__cta" onClick={openAcquire}>
-              <Icon name="chat" className="artwork-card__cta-icon" />
-              <span className="artwork-card__cta-label">Request to Acquire</span>
+            <button type="button" className="artwork-card__cta" onClick={openBuy}>
+              <Icon name="bag" className="artwork-card__cta-icon" />
+              <span className="artwork-card__cta-label">Purchase</span>
             </button>
+          ) : (
+            <Link href={`/commissions/new?work=${product.slug}`} className="artwork-card__cta">
+              <Icon name="filePen" className="artwork-card__cta-icon" />
+              <span className="artwork-card__cta-label">Commission</span>
+            </Link>
           )}
+
+          <Link
+            href={`/contact?work=${product.slug}`}
+            className="artwork-card__wish artwork-card__enquire"
+            aria-label={`Send your opinion about ${product.title}`}
+            title="Send your opinion to the studio"
+          >
+            <Icon name="mail" />
+          </Link>
 
           {actionMode === "wishlist" ? (
             <button
@@ -230,7 +236,11 @@ export function ProductCard({
                 <button
                   type="button"
                   role="menuitem"
-                  className={cn("artwork-card__menu-item", wished && "is-active", !ui.user && "cursor-not-allowed opacity-45")}
+                  className={cn(
+                    "artwork-card__menu-item",
+                    wished && "is-active",
+                    !ui.user && "cursor-not-allowed opacity-45",
+                  )}
                   disabled={!ui.user}
                   title={!ui.user ? "Sign in to save artworks" : undefined}
                   tabIndex={menuOpen && ui.user ? 0 : -1}
@@ -253,8 +263,11 @@ export function ProductCard({
                   <button
                     type="button"
                     role="menuitem"
-                    className={cn("artwork-card__menu-item", (!ui.user || pending || sold) && "cursor-not-allowed opacity-45")}
-                    disabled={!ui.user || pending || sold}
+                    className={cn(
+                      "artwork-card__menu-item",
+                      (!ui.user || pending || sold || !product.purchasable) && "cursor-not-allowed opacity-45",
+                    )}
+                    disabled={!ui.user || pending || sold || !product.purchasable}
                     title={!ui.user ? "Sign in to add to cart" : undefined}
                     tabIndex={menuOpen && ui.user ? 0 : -1}
                     onClick={add}
@@ -263,6 +276,15 @@ export function ProductCard({
                     <span>{sold ? "Sold" : pending ? "Adding…" : "Add to Cart"}</span>
                   </button>
                 )}
+                <Link
+                  href={`/contact?work=${product.slug}`}
+                  role="menuitem"
+                  className="artwork-card__menu-item"
+                  tabIndex={menuOpen ? 0 : -1}
+                >
+                  <Icon name="mail" className="artwork-card__menu-icon" />
+                  <span>Send your opinion</span>
+                </Link>
               </div>
             </div>
           )}

@@ -962,32 +962,44 @@ export function CommissionWizard({
                   </div>
                   <div>
                     <h3 className="cm-pay-card__title">
-                      {draft?.payableCents ? `Confirmed Amount — ${formatUsd(draft.payableCents)}` : "No payment is due now"}
+                      {draft?.payableCents
+                        ? `Amount due — ${formatUsd(draft.payableCents)}`
+                        : liveEstimate.status === "ESTIMATE_AVAILABLE" && liveEstimate.estimatedMinCents != null
+                          ? "Calculated estimate ready"
+                          : "Custom quotation required"}
                     </h3>
                     <p className="cm-pay-card__desc">
                       {draft?.payableCents
-                        ? "The studio has confirmed the amount for this commission. You may complete payment below or submit and pay later from your account."
-                        : "The studio will review your commission brief and confirm the price and production time. Payment becomes available after an amount has been confirmed."}
+                        ? "Your calculated artwork price and shipping from Switzerland are ready. Pay with account balance or crypto wallet below, or submit and pay from your confirmation page."
+                        : liveEstimate.status === "ESTIMATE_AVAILABLE"
+                          ? "Submit your brief to lock in the system-calculated price (artwork estimate + shipping from Switzerland). You can pay immediately afterwards — no studio price approval is required."
+                          : "This configuration needs a custom studio quotation. Submit your brief and the studio will follow up before payment opens."}
                     </p>
                   </div>
                 </div>
 
                 <dl className="cm-pay-rows">
                   <div className="cm-pay-rows__item">
-                    <dt>Artwork price</dt>
-                    <dd>{draft?.payableCents ? formatUsd(draft.payableCents) : "To be confirmed"}</dd>
+                    <dt>Artwork estimate</dt>
+                    <dd>
+                      {draft?.payableCents
+                        ? formatUsd(draft.payableCents)
+                        : liveEstimate.estimatedMinCents != null && liveEstimate.estimatedMaxCents != null
+                          ? `${formatUsd(liveEstimate.estimatedMinCents)} – ${formatUsd(liveEstimate.estimatedMaxCents)}`
+                          : "Custom quote"}
+                    </dd>
                   </div>
                   <div className="cm-pay-rows__item">
-                    <dt>Delivery quotation</dt>
-                    <dd>To be confirmed</dd>
+                    <dt>Shipping from Switzerland</dt>
+                    <dd>Calculated from your delivery country on submit</dd>
                   </div>
                   <div className="cm-pay-rows__item">
                     <dt>Payment status</dt>
-                    <dd>{draft?.payableCents ? "Available" : "Not requested"}</dd>
+                    <dd>{draft?.payableCents ? "Available now" : "Opens after submit"}</dd>
                   </div>
                   <div className="cm-pay-rows__item cm-pay-rows__item--total">
-                    <dt>Amount due today</dt>
-                    <dd>{draft?.payableCents ? formatUsd(draft.payableCents) : "No payment due"}</dd>
+                    <dt>Amount due</dt>
+                    <dd>{draft?.payableCents ? formatUsd(draft.payableCents) : "Set on submit"}</dd>
                   </div>
                 </dl>
               </section>
@@ -1007,22 +1019,22 @@ export function CommissionWizard({
                     <span className="cm-next-step__icon" aria-hidden>
                       <Icon name="clipboardList" className="h-[18px] w-[18px]" />
                     </span>
-                    <h4 className="cm-next-step__title">Studio review</h4>
-                    <p className="cm-next-step__text">The studio reviews your brief and reference files.</p>
-                  </div>
-                  <div className="cm-next-step">
-                    <span className="cm-next-step__icon" aria-hidden>
-                      <Icon name="fileText" className="h-[18px] w-[18px]" />
-                    </span>
-                    <h4 className="cm-next-step__title">Commission proposal</h4>
-                    <p className="cm-next-step__text">The studio confirms the price and production time.</p>
+                    <h4 className="cm-next-step__title">Submit brief</h4>
+                    <p className="cm-next-step__text">Your requirements lock the system price and shipping.</p>
                   </div>
                   <div className="cm-next-step">
                     <span className="cm-next-step__icon" aria-hidden>
                       <Icon name="wallet" className="h-[18px] w-[18px]" />
                     </span>
-                    <h4 className="cm-next-step__title">Payment</h4>
-                    <p className="cm-next-step__text">Payment becomes available when the amount is confirmed.</p>
+                    <h4 className="cm-next-step__title">Pay immediately</h4>
+                    <p className="cm-next-step__text">Pay with account balance or crypto wallet — no admin price approval.</p>
+                  </div>
+                  <div className="cm-next-step">
+                    <span className="cm-next-step__icon" aria-hidden>
+                      <Icon name="fileText" className="h-[18px] w-[18px]" />
+                    </span>
+                    <h4 className="cm-next-step__title">Studio production</h4>
+                    <p className="cm-next-step__text">After payment, the studio begins design preparation.</p>
                   </div>
                 </div>
               </section>

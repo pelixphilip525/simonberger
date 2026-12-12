@@ -78,7 +78,8 @@ export type CommissionEstimateResult = {
   reviewNotices: string[];
   shippingIncluded: false;
   taxIncluded: false;
-  requiresStudioApproval: true;
+  /** True only when the configuration cannot be auto-priced and still needs a custom quote. */
+  requiresStudioApproval: boolean;
 };
 
 export const DEFAULT_PRICING_RULES: CommissionPricingRules = {
@@ -378,7 +379,8 @@ export function calculateCommissionEstimate(
     reviewNotices,
     shippingIncluded: false,
     taxIncluded: false,
-    requiresStudioApproval: true,
+    // Auto-priced estimates can be paid immediately; custom-quote configs still need studio review.
+    requiresStudioApproval: status !== "ESTIMATE_AVAILABLE",
   };
 }
 

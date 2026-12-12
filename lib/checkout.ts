@@ -86,12 +86,15 @@ export async function quoteOrder(input: {
     if (!product.published || product.availability === "ARCHIVED") {
       throw new Error(`${product.title} is no longer listed.`);
     }
-    const purchasable = product.availability === "AVAILABLE";
+    const purchasable =
+      (product.availability === "AVAILABLE" || product.availability === "ON_REQUEST") &&
+      product.priceCents != null &&
+      product.priceCents > 0;
     const reservedElsewhere =
       product.reservedUntil &&
       product.reservedUntil > new Date() &&
       product.reservedOrderId;
-    if (!purchasable) throw new Error(`${product.title} is not currently for sale. Request it instead of checking out.`);
+    if (!purchasable) throw new Error(`${product.title} is not currently for sale.`);
     if (reservedElsewhere) throw new Error(`${product.title} is reserved on another order.`);
     if (product.isUnique && item.quantity !== 1) throw new Error(`${product.title} is a unique work.`);
     subtotal += (product.priceCents || 0) * item.quantity;
@@ -102,7 +105,22 @@ export async function quoteOrder(input: {
     where: { country: input.country.toUpperCase(), active: true },
   });
   const taxCents = rule ? Math.round((subtotal * rule.rateBps) / 10000) : 0;
-  const shippingCents = method.priceCents;
+  // Prefer an explicit method price; otherwise calculate freight from Switzerland.
+  let shippingCents = method.priceCents;
+  if (shippingCents == null) {
+    const { calculateShippingFromSwitzerland } = await import("@/lib/shipping-calc");
+    const quote = calculateShippingFromSwitzerland(
+      input.country,
+      lines.map((line) => ({
+        weightKg: line.product.weightKg,
+        widthCm: line.product.widthCm,
+        heightCm: line.product.heightCm,
+        depthCm: line.product.depthCm,
+        quantity: line.item.quantity,
+      })),
+    );
+    shippingCents = quote.shippingCents;
+  }
   const hasUnpriced = lines.some((line) => line.product.priceCents == null);
   const totalCents = shippingCents == null || hasUnpriced ? null : subtotal + shippingCents + taxCents;
   return { cart, method, lines, subtotal, taxCents, shippingCents, totalCents, rule };
@@ -136,7 +154,12 @@ export async function placeOrder(input: {
   const order = await prisma.$transaction(async (tx) => {
     for (const line of quote.lines) {
       const fresh = await tx.product.findUnique({ where: { id: line.product.id } });
-      if (!fresh || fresh.availability !== "AVAILABLE") {
+      if (
+        !fresh ||
+        fresh.availability === "SOLD" ||
+        fresh.availability === "ARCHIVED" ||
+        fresh.priceCents == null
+      ) {
         throw new Error(`${line.product.title} is no longer available.`);
       }
       if (fresh.reservedUntil && fresh.reservedUntil > new Date()) {
@@ -194,7 +217,7 @@ export async function placeOrder(input: {
     metadata: { reference: order.reference, totalCents: order.totalCents },
   });
 
-  const totalLine = order.totalCents == null ? "Total: awaiting a freight quote" : `Total: ${formatUsd(order.totalCents)}`;
+  const totalLine = order.totalCents == null ? "Total: to be confirmed" : `Total: ${formatUsd(order.totalCents)}`;
   await sendMail({
     to: order.email,
     subject: `Order ${order.reference}`,
@@ -205,9 +228,7 @@ export async function placeOrder(input: {
       totalLine,
       `Delivery: ${order.shippingMethod}`,
       ``,
-      order.totalCents == null
-        ? "The studio will confirm freight before payment opens."
-        : `You can pay from your order page: ${siteUrl()}/checkout/confirmation/${order.reference}`,
+      `You can pay from your order page: ${siteUrl()}/checkout/confirmation/${order.reference}`,
       ``,
       `Payment is marked received only after the studio's server verifies the transaction.`,
     ].join("\n"),
@@ -279,8 +300,14 @@ export async function addToCart(input: { userId: string | null; guestKey: string
   await releaseExpiredReservations();
   const product = await prisma.product.findFirst({ where: { id: input.productId, published: true } });
   if (!product) throw new Error("That work is not listed.");
-  if (product.availability !== "AVAILABLE") {
-    throw new Error("This work is not currently for sale. Use Request to Acquire.");
+  if (product.availability === "SOLD" || product.availability === "ARCHIVED") {
+    throw new Error("This work is not currently for sale.");
+  }
+  if (product.priceCents == null || product.priceCents <= 0) {
+    throw new Error("This work does not have a listed price. Commission a similar piece instead.");
+  }
+  if (product.availability !== "AVAILABLE" && product.availability !== "ON_REQUEST") {
+    throw new Error("This work is not currently for sale.");
   }
   if (product.reservedUntil && product.reservedUntil > new Date()) {
     throw new Error("This work is reserved on an open order.");

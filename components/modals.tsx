@@ -12,6 +12,28 @@ import { Button, Field } from "@/components/ui";
 import { countries } from "@/lib/countries";
 import { formatUsd } from "@/lib/utils";
 import type { Card } from "@/lib/catalog";
+import { BuyNowModal } from "@/components/buy-now-modal";
+
+function BuyNowModalHost({
+  productId,
+  title,
+  priceCents,
+}: {
+  productId: string;
+  title: string;
+  priceCents: number;
+}) {
+  const ui = useUi();
+  return (
+    <BuyNowModal
+      open
+      onClose={ui.close}
+      productId={productId}
+      title={title}
+      priceCents={priceCents}
+    />
+  );
+}
 
 const PREVIEW_ZOOM = 3;
 const PREVIEW_LENS = 280;
@@ -35,7 +57,13 @@ export function Modals() {
         <NewsletterForm compact />
       </Dialog>
       <SearchOverlay />
-      {modal.name === "acquire" && <AcquireDialog productId={modal.productId} title={modal.title} />}
+      {modal.name === "buy" && (
+        <BuyNowModalHost
+          productId={modal.productId}
+          title={modal.title}
+          priceCents={modal.priceCents}
+        />
+      )}
       {modal.name === "quickview" && <QuickView slug={modal.slug} />}
       {modal.name === "preview" && (
         <Preview
@@ -241,22 +269,23 @@ function QuickView({ slug }: { slug: string }) {
               <Button href={`/works/${product.slug}`} onClick={() => ui.close()}>
                 View the work
               </Button>
-              {product.purchasable ? (
-                ui.inCart(product.id) ? (
-                  <Button variant="outline" href="/cart" onClick={() => ui.close()}>
-                    In Cart · View Bag
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    onClick={() => ui.addToCart(product.id).then(() => ui.close())}
-                  >
-                    Add to Cart
-                  </Button>
-                )
+              {product.purchasable && product.priceCents != null ? (
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    ui.open({
+                      name: "buy",
+                      productId: product.id,
+                      title: product.title,
+                      priceCents: product.priceCents!,
+                    })
+                  }
+                >
+                  Purchase
+                </Button>
               ) : (
-                <Button variant="outline" onClick={() => ui.open({ name: "acquire", productId: product.id, title: product.title })}>
-                  Request to Acquire
+                <Button href={`/commissions/new?work=${product.slug}`} onClick={() => ui.close()} variant="outline">
+                  Commission similar
                 </Button>
               )}
             </div>
