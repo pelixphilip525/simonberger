@@ -10,7 +10,8 @@ import { audit } from "@/lib/audit";
 import { saveSetting, getSettings, type Settings } from "@/lib/settings";
 import { sendMail, siteUrl } from "@/lib/email";
 import { dollarsToCents, cleanText, formatWhen, slugify } from "@/lib/utils";
-import { assertAddress, assertPublicHttps } from "@/lib/chain";
+import { ADDRESS_FORMAT_INFO, findCryptoOption, isValidAddressFormat } from "@/lib/crypto-methods";
+import { isAddress } from "viem";
 import { verifyPayment } from "@/lib/payments";
 import { MAX_UPLOAD_BYTES, sniffFile } from "@/lib/files";
 import { randomBytes } from "crypto";
@@ -373,25 +374,54 @@ export async function updateCommission(formData: FormData) {
 export async function saveWallet(formData: FormData) {
   return runAdminMutation(async () => {
     const admin = await requireAdmin();
-    const rpcUrl = String(formData.get("rpcUrl") || "").trim();
-    const address = assertAddress(String(formData.get("address") || "").trim());
-    assertPublicHttps(rpcUrl);
+    const id = String(formData.get("id") || "");
+
+    // The admin only chooses a deposit option and pastes an address. Network, token,
+    // chain and decimals come from the catalog so they cannot be mistyped.
+    const option = findCryptoOption(String(formData.get("option") || ""));
+    if (!option) throw new Error("Choose the deposit option this wallet receives funds for.");
+
+    const address = String(formData.get("address") || "").trim();
+    const format = ADDRESS_FORMAT_INFO[option.addressFormat];
+    if (!isValidAddressFormat(option.addressFormat, address)) {
+      throw new Error(`Enter a valid ${option.label} address. ${format.hint}.`);
+    }
+    if (option.isEvm && !isAddress(address)) {
+      throw new Error("This address failed the checksum check. Copy it again from your wallet.");
+    }
+
+    const existing = id ? await prisma.walletConfig.findUnique({ where: { id } }) : null;
+    if (id && !existing) throw new Error("This wallet no longer exists. Reload the page and try again.");
+
+    // One receiving address per deposit option, so customers always see one clear destination.
+    const duplicate = await prisma.walletConfig.findFirst({
+      where: {
+        tokenSymbol: option.tokenSymbol,
+        networkName: option.networkName,
+        ...(existing ? { NOT: { id: existing.id } } : {}),
+      },
+      select: { id: true },
+    });
+    if (duplicate) throw new Error(`${option.label} already has a receiving wallet. Edit that wallet instead.`);
+
+    // The stored RPC endpoint is only used by the legacy on-chain verifier. Keep it only when the network is unchanged.
+    const sameNetwork = !!existing && existing.networkName === option.networkName && existing.chainId === option.chainId;
+
     const data = {
-      label: cleanText(String(formData.get("label") || ""), 80),
-      networkName: cleanText(String(formData.get("networkName") || ""), 80),
-      chainId: Number(formData.get("chainId")),
-      rpcUrl,
-      tokenSymbol: cleanText(String(formData.get("tokenSymbol") || ""), 16).toUpperCase(),
-      ratePair: cleanText(String(formData.get("ratePair") || ""), 24).toUpperCase(),
-      tokenContract: cleanText(String(formData.get("tokenContract") || ""), 80) || null,
-      decimals: Number(formData.get("decimals") || 18),
+      label: option.label,
+      networkName: option.networkName,
+      chainId: option.chainId,
+      rpcUrl: existing && sameNetwork ? existing.rpcUrl : "",
+      tokenSymbol: option.tokenSymbol,
+      ratePair: `${option.tokenSymbol}-USD`,
+      tokenContract: option.tokenContract,
+      decimals: option.decimals,
       address,
-      minConfirmations: Number(formData.get("minConfirmations") || 2),
+      minConfirmations: existing?.minConfirmations ?? 2,
       active: formData.get("active") === "on",
     };
-    const id = String(formData.get("id") || "");
-    const row = id
-      ? await prisma.walletConfig.update({ where: { id }, data })
+    const row = existing
+      ? await prisma.walletConfig.update({ where: { id: existing.id }, data })
       : await prisma.walletConfig.create({ data });
     await audit({ actorId: admin.id, action: "wallet.save", entityType: "Wallet", entityId: row.id });
     await finishAdminMutation({ notice: "wallet-saved", paths: ["/admin/wallets"], layout: true });

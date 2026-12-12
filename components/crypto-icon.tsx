@@ -122,5 +122,28 @@ export function CryptoIcon({
           />
         </svg>
       );
+    case "sui":
+      return (
+        <svg viewBox="0 0 32 32" className={className} aria-hidden>
+          <circle cx="16" cy="16" r="16" fill="#4DA2FF" />
+          <path
+            fill="#FFF"
+            d="M16 6.8c-.4 0-.7.2-.9.5l-5.2 7.2a7.5 7.5 0 1 0 12.2 0l-5.2-7.2c-.2-.3-.5-.5-.9-.5zm0 3.2 3.8 5.2a5.2 5.2 0 0 1-.8 7.1c.1-.5.1-1.1 0-1.6-.4-1.7-1.8-2.8-3.6-3.7-1.3-.7-2-1.4-2.2-2.2-.2-.9.1-1.9.8-2.8L16 10z"
+          />
+        </svg>
+      );
+    case "xlm":
+      return (
+        <svg viewBox="0 0 32 32" className={className} aria-hidden>
+          <circle cx="16" cy="16" r="16" fill="#171917" />
+          <circle cx="16" cy="16" r="6" fill="none" stroke="#FFF" strokeWidth="2.1" />
+          <path
+            stroke="#FFF"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            d="M7.5 18.8 24.5 10.2M7.5 21.8 24.5 13.2"
+          />
+        </svg>
+      );
   }
 }

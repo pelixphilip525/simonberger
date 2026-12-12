@@ -11,8 +11,6 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const walletId = cleanText(String(body?.walletId || ""), 80);
   const requestedUsd = Number(body?.requestedUsd);
-  const chosenNetwork = cleanText(String(body?.networkName || ""), 80);
-  const chosenToken = cleanText(String(body?.tokenSymbol || ""), 20);
   const txHash = cleanText(String(body?.txHash || ""), 140) || null;
   const fromAddress = cleanText(String(body?.fromAddress || ""), 140) || null;
   const note = cleanText(String(body?.note || ""), 300) || null;
@@ -22,19 +20,21 @@ export async function POST(request: Request) {
   }
   const requestedCents = Math.round(requestedUsd * 100);
 
-  const wallet = walletId
-    ? await prisma.walletConfig.findFirst({ where: { id: walletId, active: true } })
-    : await prisma.walletConfig.findFirst({ where: { active: true }, orderBy: { createdAt: "asc" } });
+  if (!walletId) {
+    return jsonError("Choose a cryptocurrency and network to deposit with.", 400);
+  }
 
+  // Network and token come from the stored deposit option, never from the browser.
+  const wallet = await prisma.walletConfig.findFirst({ where: { id: walletId, active: true } });
   if (!wallet) {
-    return jsonError("No receiving wallet is currently configured for this network.", 400);
+    return jsonError("This deposit method is not available right now. Please choose another.", 400);
   }
 
   const deposit = await createCryptoDeposit({
     userId: session.id,
     walletId: wallet.id,
-    networkName: chosenNetwork || wallet.networkName,
-    tokenSymbol: chosenToken || wallet.tokenSymbol,
+    networkName: wallet.networkName,
+    tokenSymbol: wallet.tokenSymbol,
     destination: wallet.address,
     requestedCents,
     txHash,

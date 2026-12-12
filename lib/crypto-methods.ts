@@ -10,7 +10,12 @@ export type CryptoIconKey =
   | "arb"
   | "base"
   | "ltc"
-  | "xrp";
+  | "xrp"
+  | "sui"
+  | "xlm";
+
+/** Address family used to validate a receiving address for an option. */
+export type AddressFormat = "evm" | "tron" | "solana" | "bitcoin" | "litecoin" | "xrp" | "sui" | "xlm";
 
 export type StudioWalletInput = {
   id: string;
@@ -32,16 +37,29 @@ export type CryptoDepositMethod = {
   isEvm?: boolean;
 };
 
-const CATALOG: Array<{
+/**
+ * A deposit option customers can top up with. The studio only adds a receiving
+ * address for each option; everything else (network, token, chain, decimals)
+ * comes from this catalog so it can never be mistyped in the admin.
+ *
+ * Client-safe: this module must not import server-only code.
+ */
+export type CryptoOption = {
   key: string;
   label: string;
   tokenSymbol: string;
   networkName: string;
   networkBadge: string;
   icon: CryptoIconKey;
-  isEvm?: boolean;
-  matchTerms: string[];
-}> = [
+  isEvm: boolean;
+  addressFormat: AddressFormat;
+  /** EVM / Tron chain id. Non-EVM networks use 0. */
+  chainId: number;
+  decimals: number;
+  tokenContract: string | null;
+};
+
+export const CRYPTO_OPTIONS: CryptoOption[] = [
   {
     key: "btc",
     label: "Bitcoin",
@@ -49,7 +67,11 @@ const CATALOG: Array<{
     networkName: "Bitcoin Network",
     networkBadge: "BTC",
     icon: "btc",
-    matchTerms: ["btc", "bitcoin"],
+    isEvm: false,
+    addressFormat: "bitcoin",
+    chainId: 0,
+    decimals: 8,
+    tokenContract: null,
   },
   {
     key: "eth",
@@ -59,7 +81,10 @@ const CATALOG: Array<{
     networkBadge: "ERC-20",
     icon: "eth",
     isEvm: true,
-    matchTerms: ["eth", "ethereum"],
+    addressFormat: "evm",
+    chainId: 1,
+    decimals: 18,
+    tokenContract: null,
   },
   {
     key: "usdt-erc20",
@@ -69,7 +94,10 @@ const CATALOG: Array<{
     networkBadge: "ERC-20",
     icon: "usdt",
     isEvm: true,
-    matchTerms: ["usdt", "ethereum"],
+    addressFormat: "evm",
+    chainId: 1,
+    decimals: 6,
+    tokenContract: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
   },
   {
     key: "usdc-erc20",
@@ -79,7 +107,10 @@ const CATALOG: Array<{
     networkBadge: "ERC-20",
     icon: "usdc",
     isEvm: true,
-    matchTerms: ["usdc", "ethereum"],
+    addressFormat: "evm",
+    chainId: 1,
+    decimals: 6,
+    tokenContract: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
   },
   {
     key: "usdt-trc20",
@@ -88,7 +119,11 @@ const CATALOG: Array<{
     networkName: "Tron Mainnet",
     networkBadge: "TRC-20",
     icon: "usdt",
-    matchTerms: ["usdt", "tron"],
+    isEvm: false,
+    addressFormat: "tron",
+    chainId: 728126428,
+    decimals: 6,
+    tokenContract: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
   },
   {
     key: "trx",
@@ -97,7 +132,11 @@ const CATALOG: Array<{
     networkName: "Tron Mainnet",
     networkBadge: "TRC-20",
     icon: "trx",
-    matchTerms: ["trx", "tron"],
+    isEvm: false,
+    addressFormat: "tron",
+    chainId: 728126428,
+    decimals: 6,
+    tokenContract: null,
   },
   {
     key: "sol",
@@ -106,7 +145,11 @@ const CATALOG: Array<{
     networkName: "Solana Mainnet",
     networkBadge: "SPL",
     icon: "sol",
-    matchTerms: ["sol", "solana"],
+    isEvm: false,
+    addressFormat: "solana",
+    chainId: 0,
+    decimals: 9,
+    tokenContract: null,
   },
   {
     key: "usdc-sol",
@@ -115,7 +158,11 @@ const CATALOG: Array<{
     networkName: "Solana Mainnet",
     networkBadge: "SPL",
     icon: "usdc",
-    matchTerms: ["usdc", "solana"],
+    isEvm: false,
+    addressFormat: "solana",
+    chainId: 0,
+    decimals: 6,
+    tokenContract: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
   },
   {
     key: "bnb",
@@ -125,7 +172,10 @@ const CATALOG: Array<{
     networkBadge: "BEP-20",
     icon: "bnb",
     isEvm: true,
-    matchTerms: ["bnb", "bsc", "binance"],
+    addressFormat: "evm",
+    chainId: 56,
+    decimals: 18,
+    tokenContract: null,
   },
   {
     key: "usdt-bep20",
@@ -135,7 +185,10 @@ const CATALOG: Array<{
     networkBadge: "BEP-20",
     icon: "usdt",
     isEvm: true,
-    matchTerms: ["usdt", "bnb", "bsc"],
+    addressFormat: "evm",
+    chainId: 56,
+    decimals: 18,
+    tokenContract: "0x55d398326f99059fF775485246999027B3197955",
   },
   {
     key: "pol",
@@ -145,7 +198,10 @@ const CATALOG: Array<{
     networkBadge: "Polygon",
     icon: "pol",
     isEvm: true,
-    matchTerms: ["pol", "matic", "polygon"],
+    addressFormat: "evm",
+    chainId: 137,
+    decimals: 18,
+    tokenContract: null,
   },
   {
     key: "usdc-polygon",
@@ -155,7 +211,10 @@ const CATALOG: Array<{
     networkBadge: "Polygon",
     icon: "usdc",
     isEvm: true,
-    matchTerms: ["usdc", "polygon"],
+    addressFormat: "evm",
+    chainId: 137,
+    decimals: 6,
+    tokenContract: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
   },
   {
     key: "arb",
@@ -165,7 +224,10 @@ const CATALOG: Array<{
     networkBadge: "Arbitrum",
     icon: "arb",
     isEvm: true,
-    matchTerms: ["arb", "arbitrum"],
+    addressFormat: "evm",
+    chainId: 42161,
+    decimals: 18,
+    tokenContract: null,
   },
   {
     key: "base",
@@ -175,7 +237,10 @@ const CATALOG: Array<{
     networkBadge: "Base",
     icon: "base",
     isEvm: true,
-    matchTerms: ["base"],
+    addressFormat: "evm",
+    chainId: 8453,
+    decimals: 18,
+    tokenContract: null,
   },
   {
     key: "ltc",
@@ -184,7 +249,11 @@ const CATALOG: Array<{
     networkName: "Litecoin Network",
     networkBadge: "LTC",
     icon: "ltc",
-    matchTerms: ["ltc", "litecoin"],
+    isEvm: false,
+    addressFormat: "litecoin",
+    chainId: 0,
+    decimals: 8,
+    tokenContract: null,
   },
   {
     key: "xrp",
@@ -193,9 +262,102 @@ const CATALOG: Array<{
     networkName: "XRP Ledger",
     networkBadge: "XRP",
     icon: "xrp",
-    matchTerms: ["xrp", "ripple"],
+    isEvm: false,
+    addressFormat: "xrp",
+    chainId: 0,
+    decimals: 6,
+    tokenContract: null,
+  },
+  {
+    key: "sui",
+    label: "Sui",
+    tokenSymbol: "SUI",
+    networkName: "Sui Network",
+    networkBadge: "SUI",
+    icon: "sui",
+    isEvm: false,
+    addressFormat: "sui",
+    chainId: 0,
+    decimals: 9,
+    tokenContract: null,
+  },
+  {
+    key: "xlm",
+    label: "Stellar",
+    tokenSymbol: "XLM",
+    networkName: "Stellar Network",
+    networkBadge: "XLM",
+    icon: "xlm",
+    isEvm: false,
+    addressFormat: "xlm",
+    chainId: 0,
+    decimals: 7,
+    tokenContract: null,
   },
 ];
+
+export const ADDRESS_FORMAT_INFO: Record<AddressFormat, { placeholder: string; hint: string; pattern: RegExp }> = {
+  evm: {
+    placeholder: "0x…",
+    hint: "Starts with 0x, followed by 40 hex characters",
+    pattern: /^0x[a-fA-F0-9]{40}$/,
+  },
+  tron: {
+    placeholder: "T…",
+    hint: "Starts with T, 34 characters",
+    pattern: /^T[1-9A-HJ-NP-Za-km-z]{33}$/,
+  },
+  solana: {
+    placeholder: "Base58 address",
+    hint: "32 to 44 base58 characters",
+    pattern: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/,
+  },
+  bitcoin: {
+    placeholder: "bc1… or 1… / 3…",
+    hint: "Starts with bc1, 1 or 3",
+    pattern: /^(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/,
+  },
+  litecoin: {
+    placeholder: "ltc1… or L… / M…",
+    hint: "Starts with ltc1, L, M or 3",
+    pattern: /^(ltc1[02-9ac-hj-np-z]{11,71}|[LM3][1-9A-HJ-NP-Za-km-z]{26,33})$/,
+  },
+  xrp: {
+    placeholder: "r…",
+    hint: "Starts with r, 25 to 35 characters",
+    pattern: /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/,
+  },
+  sui: {
+    placeholder: "0x… (66 characters)",
+    hint: "Starts with 0x, followed by 64 hex characters",
+    pattern: /^0x[a-fA-F0-9]{64}$/,
+  },
+  xlm: {
+    placeholder: "G… (56 characters)",
+    hint: "Starts with G, 56 uppercase letters and digits",
+    pattern: /^G[A-Z2-7]{55}$/,
+  },
+};
+
+export function findCryptoOption(key: string): CryptoOption | null {
+  return CRYPTO_OPTIONS.find((option) => option.key === key) ?? null;
+}
+
+/** The catalog option a stored wallet row belongs to, matched on token + network. */
+export function findCryptoOptionForWallet(wallet: { tokenSymbol: string; networkName: string }): CryptoOption | null {
+  const token = wallet.tokenSymbol.trim().toUpperCase();
+  const network = wallet.networkName.trim().toLowerCase();
+  return (
+    CRYPTO_OPTIONS.find(
+      (option) => option.tokenSymbol === token && option.networkName.toLowerCase() === network,
+    ) ?? null
+  );
+}
+
+/** Format check only. EVM checksum validation is done server-side with viem. */
+export function isValidAddressFormat(format: AddressFormat, address: string): boolean {
+  return ADDRESS_FORMAT_INFO[format].pattern.test(address.trim());
+}
 
 export function guessCryptoIcon(symbol: string, network: string, label: string): CryptoIconKey {
   const hay = `${symbol} ${network} ${label}`.toLowerCase();
@@ -210,52 +372,32 @@ export function guessCryptoIcon(symbol: string, network: string, label: string):
   if (hay.includes("base")) return "base";
   if (hay.includes("ltc") || hay.includes("litecoin")) return "ltc";
   if (hay.includes("xrp") || hay.includes("ripple")) return "xrp";
-  return "eth";
+  if (hay.includes("sui")) return "sui";
+  if (hay.includes("xlm") || hay.includes("stellar")) return "xlm";
+  return "eth"; 
 }
 
+/**
+ * Maps each catalog option to the studio wallet configured for it.
+ * Matching is exact on token symbol + network, so a wallet only ever appears
+ * under the option it was configured for.
+ */
 export function resolveDepositMethods(wallets: StudioWalletInput[]): CryptoDepositMethod[] {
-  const evmFallback = wallets.find((w) => w.address.startsWith("0x")) || null;
-  const tronFallback = wallets.find((w) => w.address.startsWith("T") || w.networkName.toLowerCase().includes("tron")) || null;
-
-  const methods: CryptoDepositMethod[] = CATALOG.map((item) => {
-    // 1. Exact match by token + network
-    const exact = wallets.find((w) => {
-      const hay = `${w.label} ${w.tokenSymbol} ${w.networkName}`.toLowerCase();
-      return (
-        w.tokenSymbol.toLowerCase() === item.tokenSymbol.toLowerCase() &&
-        hay.includes(item.networkName.split(" ")[0].toLowerCase())
-      );
-    });
-
-    // 2. Network match (e.g., Tron wallet covers both USDT TRC-20 and TRX; 0x EVM wallet covers EVM chains)
-    let matched = exact || null;
-    if (!matched && item.networkName.toLowerCase().includes("tron") && tronFallback) {
-      matched = tronFallback;
-    }
-    if (!matched && item.isEvm && evmFallback) {
-      matched = evmFallback;
-    }
-    if (!matched) {
-      matched =
-        wallets.find((w) => {
-          const hay = `${w.label} ${w.tokenSymbol} ${w.networkName}`.toLowerCase();
-          return item.matchTerms.some((t) => hay.includes(t));
-        }) || null;
-    }
-
+  const methods: CryptoDepositMethod[] = CRYPTO_OPTIONS.map((option) => {
+    const wallet = wallets.find((w) => findCryptoOptionForWallet(w)?.key === option.key) ?? null;
     return {
-      id: item.key,
-      walletId: matched?.id ?? null,
-      label: item.label,
-      tokenSymbol: item.tokenSymbol,
-      networkName: item.networkName,
-      networkBadge: item.networkBadge,
-      icon: item.icon,
-      address: matched?.address ?? null,
-      isEvm: item.isEvm,
+      id: option.key,
+      walletId: wallet?.id ?? null,
+      label: option.label,
+      tokenSymbol: option.tokenSymbol,
+      networkName: option.networkName,
+      networkBadge: option.networkBadge,
+      icon: option.icon,
+      address: wallet?.address ?? null,
+      isEvm: option.isEvm,
     };
   });
 
-  // Sort ready (address available) methods first while preserving clean ordering
+  // Options with a published address first; otherwise keep catalog order.
   return methods.sort((a, b) => Number(Boolean(b.address)) - Number(Boolean(a.address)));
 }

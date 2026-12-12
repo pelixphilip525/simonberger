@@ -560,6 +560,7 @@ export function AdminLiveSync() {
 }
 
 export function AdminAlertBar({ counts }: { counts: DeskCounts }) {
+  const pathname = usePathname();
   const [dismissed, setDismissed] = useState(false);
   const signature = [
     counts.latePayments,
@@ -572,6 +573,9 @@ export function AdminAlertBar({ counts }: { counts: DeskCounts }) {
   useEffect(() => {
     setDismissed(false);
   }, [signature]);
+
+  // The Dashboard renders its own dedicated Needs Your Attention banner beneath the heading.
+  if (pathname === "/admin") return null;
 
   const items: { href: string; label: string; urgent?: boolean }[] = [];
   if (counts.latePayments > 0) {
