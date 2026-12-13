@@ -21,13 +21,15 @@ export default async function VisitorsAdmin() {
 
   const registered = rows.filter((r) => r.userId).length;
   const guests = rows.length - registered;
+  const walletConnects = rows.filter((r) => r.path?.includes("wallet-connect")).length;
+  const siteVisits = rows.length - walletConnects;
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Clients"
         title="Locations History"
-        description={`Latest ${rows.length} visits (${registered} registered, ${guests} ${guests === 1 ? "guest" : "guests"}).`}
+        description={`Latest ${rows.length} events · ${siteVisits} site visits · ${walletConnects} wallet connects (${registered} registered, ${guests} ${guests === 1 ? "guest" : "guests"}).`}
       />
 
       <VisitorsTable rows={rows} />

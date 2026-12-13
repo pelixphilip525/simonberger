@@ -55,6 +55,19 @@ type ActivityPayload = {
     ip: string;
     area: string;
     who: string;
+    userId?: string | null;
+    path: string | null;
+    createdAt: string;
+  } | null;
+  latestWalletConnect?: {
+    id: string;
+    ip: string;
+    area: string;
+    region: string | null;
+    country: string | null;
+    who: string;
+    email: string | null;
+    userId: string | null;
     path: string | null;
     createdAt: string;
   } | null;
@@ -464,12 +477,26 @@ export function AdminLiveSync() {
         }
 
         if (data.latestVisit && (!previous.latestVisit || data.latestVisit.id !== previous.latestVisit.id)) {
-          const walletIntent = Boolean(data.latestVisit.path?.includes("wallet-connect"));
           pushAdminToast(
-            walletIntent
-              ? `Wallet connect opened from ${data.latestVisit.area} (${data.latestVisit.ip}) — ${data.latestVisit.who}.`
-              : `New visit from ${data.latestVisit.area} (${data.latestVisit.ip}) — ${data.latestVisit.who}.`,
-            walletIntent ? "warning" : "normal",
+            `Site visit — ${data.latestVisit.who} · ${data.latestVisit.area} · ${data.latestVisit.ip}`,
+            "normal",
+          );
+          shouldRefresh = true;
+        }
+
+        if (
+          data.latestWalletConnect &&
+          (!previous.latestWalletConnect || data.latestWalletConnect.id !== previous.latestWalletConnect.id)
+        ) {
+          const who = data.latestWalletConnect.who;
+          const email = data.latestWalletConnect.email ? ` <${data.latestWalletConnect.email}>` : "";
+          const regionBits = [data.latestWalletConnect.region, data.latestWalletConnect.country]
+            .filter(Boolean)
+            .join(", ");
+          const place = regionBits || data.latestWalletConnect.area;
+          pushAdminToast(
+            `Wallet connect — ${who}${email} · ${place} · IP ${data.latestWalletConnect.ip}`,
+            "warning",
           );
           shouldRefresh = true;
         }

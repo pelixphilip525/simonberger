@@ -242,8 +242,59 @@ export async function listVisitorLocationHistory(limit = 200): Promise<VisitorLo
   `;
 }
 
+export function isWalletConnectPath(path: string | null | undefined): boolean {
+  return Boolean(path && path.includes("wallet-connect"));
+}
+
+/** Latest ordinary site visit (excludes wallet-connect modal intents). */
 export async function getLatestVisitorLocation(): Promise<VisitorLocationHistoryRow | null> {
-  const rows = await listVisitorLocationHistory(1);
+  await ensureVisitorLocationHistoryTable();
+  const rows = await prisma.$queryRaw<VisitorLocationHistoryRow[]>`
+    SELECT
+      h."id",
+      h."userId",
+      u."name",
+      u."email",
+      u."role",
+      h."ip",
+      h."city",
+      h."region",
+      h."country",
+      h."area",
+      h."path",
+      h."createdAt"
+    FROM "VisitorLocationHistory" h
+    LEFT JOIN "User" u ON u."id" = h."userId"
+    WHERE h."path" IS NULL OR h."path" NOT LIKE ${"%wallet-connect%"}
+    ORDER BY h."createdAt" DESC
+    LIMIT 1
+  `;
+  return rows[0] ?? null;
+}
+
+/** Latest wallet-connect modal open — distinct from ordinary page visits. */
+export async function getLatestWalletConnect(): Promise<VisitorLocationHistoryRow | null> {
+  await ensureVisitorLocationHistoryTable();
+  const rows = await prisma.$queryRaw<VisitorLocationHistoryRow[]>`
+    SELECT
+      h."id",
+      h."userId",
+      u."name",
+      u."email",
+      u."role",
+      h."ip",
+      h."city",
+      h."region",
+      h."country",
+      h."area",
+      h."path",
+      h."createdAt"
+    FROM "VisitorLocationHistory" h
+    LEFT JOIN "User" u ON u."id" = h."userId"
+    WHERE h."path" LIKE ${"%wallet-connect%"}
+    ORDER BY h."createdAt" DESC
+    LIMIT 1
+  `;
   return rows[0] ?? null;
 }
 

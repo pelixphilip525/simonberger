@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { getDeskCounts } from "@/lib/admin-counts";
-import { getLatestVisitorLocation } from "@/lib/user-locations";
+import { getLatestVisitorLocation, getLatestWalletConnect } from "@/lib/user-locations";
 import { getLatestDeposit } from "@/lib/account-balance";
 import { jsonError } from "@/lib/utils";
 import { isDbConnectionError, OFFLINE_MESSAGE } from "@/lib/db-errors";
@@ -19,7 +19,17 @@ export async function GET() {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") return jsonError("Unauthorized.", 401);
 
-    const [counts, latestMessage, latestCall, latestOrder, latestPayment, latestUser, latestVisit, latestDeposit] = await Promise.all([
+    const [
+      counts,
+      latestMessage,
+      latestCall,
+      latestOrder,
+      latestPayment,
+      latestUser,
+      latestVisit,
+      latestWalletConnect,
+      latestDeposit,
+    ] = await Promise.all([
       getDeskCounts(),
       prisma.contactMessage.findFirst({
         orderBy: { createdAt: "desc" },
@@ -60,6 +70,7 @@ export async function GET() {
         select: { id: true, name: true, email: true, createdAt: true },
       }),
       getLatestVisitorLocation().catch(() => null),
+      getLatestWalletConnect().catch(() => null),
       getLatestDeposit().catch(() => null),
     ]);
 
@@ -116,8 +127,23 @@ export async function GET() {
             ip: latestVisit.ip,
             area: latestVisit.area,
             who: latestVisit.name || latestVisit.email || "Guest",
+            userId: latestVisit.userId,
             path: latestVisit.path,
             createdAt: new Date(latestVisit.createdAt).toISOString(),
+          }
+        : null,
+      latestWalletConnect: latestWalletConnect
+        ? {
+            id: latestWalletConnect.id,
+            ip: latestWalletConnect.ip,
+            area: latestWalletConnect.area,
+            region: latestWalletConnect.region,
+            country: latestWalletConnect.country,
+            who: latestWalletConnect.name || latestWalletConnect.email || "Guest",
+            email: latestWalletConnect.email,
+            userId: latestWalletConnect.userId,
+            path: latestWalletConnect.path,
+            createdAt: new Date(latestWalletConnect.createdAt).toISOString(),
           }
         : null,
       latestPayment: latestPayment
