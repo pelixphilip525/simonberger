@@ -83,17 +83,7 @@ export function CommissionEstimatePanel({
           Estimated Artwork Price
         </p>
 
-        {estimate.status === "CUSTOM_QUOTATION_REQUIRED" ? (
-          <div className="mt-2 space-y-1.5">
-            <p className="font-serif text-[26px] font-medium leading-tight text-[#103F38]">
-              Custom quotation required
-            </p>
-            <p className="text-[13px] leading-relaxed text-[#62645F]">
-              Your selected requirements need an individual assessment by the studio. A personalized quotation will be
-              prepared after reviewing your commission brief.
-            </p>
-          </div>
-        ) : estimate.status === "INCOMPLETE" || !hasRange ? (
+        {estimate.status === "INCOMPLETE" || !hasRange ? (
           <p className="mt-2 text-[14px] leading-relaxed text-[#62645F]">
             Configure your artwork to receive an estimate.
           </p>
@@ -105,9 +95,9 @@ export function CommissionEstimatePanel({
         )}
 
         <ul className="mt-3 space-y-1 text-[12px] leading-relaxed text-[#62645F]">
-          <li>Shipping and applicable taxes are not included.</li>
-          <li>Final pricing is subject to studio approval.</li>
-          <li className="font-medium text-[#171917]">Payment due today: $0.</li>
+          <li>Shipping from Switzerland is calculated on the payment step.</li>
+          <li>Totals use the studio rate card (midpoint of the estimate range).</li>
+          <li className="font-medium text-[#171917]">You can pay this total on the next steps.</li>
         </ul>
       </div>
 

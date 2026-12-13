@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Script from "next/script";
+import { usePathname } from "next/navigation";
 import { Dialog } from "@/components/dialog";
 import { CryptoIcon } from "@/components/crypto-icon";
 
@@ -15,6 +17,24 @@ export function WalletConnectModal({
   onSelectEvm?: () => void;
   onSelectTron?: () => void;
 }) {
+  const pathname = usePathname();
+  const reportedForOpen = useRef(false);
+
+  useEffect(() => {
+    if (!open) {
+      reportedForOpen.current = false;
+      return;
+    }
+    if (reportedForOpen.current) return;
+    reportedForOpen.current = true;
+    fetch("/api/wallet/connect-intent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: pathname || "/" }),
+      keepalive: true,
+    }).catch(() => undefined);
+  }, [open, pathname]);
+
   return (
     <Dialog
       open={open}

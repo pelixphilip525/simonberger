@@ -82,6 +82,19 @@ export type CommissionEstimateResult = {
   requiresStudioApproval: boolean;
 };
 
+/** Scale ladder used when extrapolating missing / legacy custom-quote tiers. */
+export const SCALE_ORDER: ScaleTier[] = ["within_50", "within_100", "within_150", "larger"];
+/** Approximate uplift per scale step when a tier has no explicit range. */
+const SCALE_STEP_FACTOR = 1.55;
+/** Premium for special / installation projects vs framed portrait proxy. */
+const SPECIAL_PROJECT_FACTOR = 1.35;
+/** Studio-recommended frame premium over black frame. */
+const STUDIO_FRAME_FACTOR = 1.25;
+/** Site-specific presentation premium over plinth. */
+const SITE_SPECIFIC_FACTOR = 1.4;
+/** Studio glass uplift when no explicit % is configured (vs clear). */
+const STUDIO_GLASS_PCT: PercentRange = { minPct: 12, maxPct: 20 };
+
 export const DEFAULT_PRICING_RULES: CommissionPricingRules = {
   version: 1,
   status: "PUBLISHED",
@@ -92,41 +105,41 @@ export const DEFAULT_PRICING_RULES: CommissionPricingRules = {
       within_50: { minCents: 900000, maxCents: 1300000 },
       within_100: { minCents: 1400000, maxCents: 2300000 },
       within_150: { minCents: 2400000, maxCents: 3800000 },
-      larger: { minCents: 0, maxCents: 0, customQuote: true },
+      larger: { minCents: 3700000, maxCents: 5900000 },
     },
     glass_sculpture: {
       within_50: { minCents: 1200000, maxCents: 2200000 },
       within_100: { minCents: 2200000, maxCents: 4000000 },
-      within_150: { minCents: 0, maxCents: 0, customQuote: true },
-      larger: { minCents: 0, maxCents: 0, customQuote: true },
+      within_150: { minCents: 3400000, maxCents: 6200000 },
+      larger: { minCents: 5300000, maxCents: 9600000 },
     },
     glass_panel: {
       within_50: { minCents: 800000, maxCents: 1200000 },
       within_100: { minCents: 1300000, maxCents: 2200000 },
       within_150: { minCents: 2200000, maxCents: 3600000 },
-      larger: { minCents: 0, maxCents: 0, customQuote: true },
+      larger: { minCents: 3400000, maxCents: 5600000 },
     },
     special_project: {
-      within_50: { minCents: 0, maxCents: 0, customQuote: true },
-      within_100: { minCents: 0, maxCents: 0, customQuote: true },
-      within_150: { minCents: 0, maxCents: 0, customQuote: true },
-      larger: { minCents: 0, maxCents: 0, customQuote: true },
+      within_50: { minCents: 1200000, maxCents: 1800000 },
+      within_100: { minCents: 1900000, maxCents: 3100000 },
+      within_150: { minCents: 3200000, maxCents: 5100000 },
+      larger: { minCents: 5000000, maxCents: 8000000 },
     },
   },
   glass: {
     clear: { minPct: 0, maxPct: 0, included: true },
     turquoise: { minPct: 10, maxPct: 15 },
-    studio: { minPct: 0, maxPct: 0, customQuote: true },
+    studio: { minPct: 12, maxPct: 20 },
   },
   framing: {
     black: {
       within_50: { minCents: 60000, maxCents: 100000 },
       within_100: { minCents: 100000, maxCents: 180000 },
       within_150: { minCents: 180000, maxCents: 300000 },
-      larger: { minCents: 0, maxCents: 0, customQuote: true },
+      larger: { minCents: 280000, maxCents: 465000 },
     },
     none: { minCents: 0, maxCents: 0 },
-    studio: { customQuote: true },
+    studio: { customQuote: false },
   },
   presentation: {
     wall: { included: true },
@@ -134,11 +147,90 @@ export const DEFAULT_PRICING_RULES: CommissionPricingRules = {
       within_50: { minCents: 80000, maxCents: 150000 },
       within_100: { minCents: 150000, maxCents: 300000 },
       within_150: { minCents: 300000, maxCents: 500000 },
-      larger: { minCents: 0, maxCents: 0, customQuote: true },
+      larger: { minCents: 465000, maxCents: 775000 },
     },
-    siteSpecific: { customQuote: true },
+    siteSpecific: { customQuote: false },
   },
 };
+
+function isPricedRange(entry?: PriceRangeCents | null): entry is PriceRangeCents {
+  return Boolean(entry && !entry.customQuote && (entry.minCents > 0 || entry.maxCents > 0));
+}
+
+function scaleMoneyRange(entry: PriceRangeCents, factor: number): PriceRangeCents {
+  return {
+    minCents: Math.max(0, Math.round(entry.minCents * factor)),
+    maxCents: Math.max(0, Math.round(entry.maxCents * factor)),
+  };
+}
+
+const FALLBACK_BASE: Record<ScaleTier, PriceRangeCents> = {
+  within_50: { minCents: 900000, maxCents: 1300000 },
+  within_100: { minCents: 1400000, maxCents: 2300000 },
+  within_150: { minCents: 2400000, maxCents: 3800000 },
+  larger: { minCents: 3700000, maxCents: 5900000 },
+};
+
+/** Resolve a base artwork range, extrapolating from neighboring scales when needed. */
+export function resolveBaseRange(
+  typeKey: ArtworkTypeKey,
+  scaleKey: ScaleTier,
+  rules: CommissionPricingRules,
+): PriceRangeCents {
+  const direct = rules.baseMatrix[typeKey]?.[scaleKey];
+  if (isPricedRange(direct)) return { minCents: direct.minCents, maxCents: direct.maxCents };
+
+  const idx = SCALE_ORDER.indexOf(scaleKey);
+  for (let i = idx - 1; i >= 0; i--) {
+    const anchor = rules.baseMatrix[typeKey]?.[SCALE_ORDER[i]];
+    if (isPricedRange(anchor)) {
+      return scaleMoneyRange(anchor, Math.pow(SCALE_STEP_FACTOR, idx - i));
+    }
+  }
+  for (let i = idx + 1; i < SCALE_ORDER.length; i++) {
+    const anchor = rules.baseMatrix[typeKey]?.[SCALE_ORDER[i]];
+    if (isPricedRange(anchor)) {
+      return scaleMoneyRange(anchor, 1 / Math.pow(SCALE_STEP_FACTOR, i - idx));
+    }
+  }
+
+  if (typeKey === "special_project") {
+    return scaleMoneyRange(resolveBaseRange("framed_portrait", scaleKey, rules), SPECIAL_PROJECT_FACTOR);
+  }
+
+  return FALLBACK_BASE[scaleKey];
+}
+
+function resolveScaleAddon(
+  byScale: Record<ScaleTier, PriceRangeCents>,
+  scaleKey: ScaleTier,
+): PriceRangeCents {
+  const direct = byScale[scaleKey];
+  if (isPricedRange(direct)) return { minCents: direct.minCents, maxCents: direct.maxCents };
+
+  const idx = SCALE_ORDER.indexOf(scaleKey);
+  for (let i = idx - 1; i >= 0; i--) {
+    const anchor = byScale[SCALE_ORDER[i]];
+    if (isPricedRange(anchor)) {
+      return scaleMoneyRange(anchor, Math.pow(SCALE_STEP_FACTOR, idx - i));
+    }
+  }
+  for (let i = idx + 1; i < SCALE_ORDER.length; i++) {
+    const anchor = byScale[SCALE_ORDER[i]];
+    if (isPricedRange(anchor)) {
+      return scaleMoneyRange(anchor, 1 / Math.pow(SCALE_STEP_FACTOR, i - idx));
+    }
+  }
+  return { minCents: 0, maxCents: 0 };
+}
+
+export function resolveBlackFrameRange(scaleKey: ScaleTier, rules: CommissionPricingRules): PriceRangeCents {
+  return resolveScaleAddon(rules.framing.black, scaleKey);
+}
+
+export function resolvePlinthRange(scaleKey: ScaleTier, rules: CommissionPricingRules): PriceRangeCents {
+  return resolveScaleAddon(rules.presentation.plinth, scaleKey);
+}
 
 export function normalizeArtworkType(label: string | undefined): ArtworkTypeKey | null {
   if (!label) return null;
@@ -153,9 +245,12 @@ export function normalizeArtworkType(label: string | undefined): ArtworkTypeKey 
 export function normalizeScale(label: string | undefined): ScaleTier | null {
   if (!label) return null;
   const v = label.toLowerCase();
-  if (v.includes("50")) return "within_50";
-  if (v.includes("100")) return "within_100";
-  if (v.includes("150") && !v.includes("larger") && !v.includes("above") && !v.includes("over")) return "within_150";
+  // Match longer sizes first — "150" contains the substring "50".
+  if (/\b150\b/.test(v) && !v.includes("larger") && !v.includes("above") && !v.includes("over")) {
+    return "within_150";
+  }
+  if (/\b100\b/.test(v)) return "within_100";
+  if (/\b50\b/.test(v)) return "within_50";
   if (v.includes("larger") || v.includes("above") || v.includes("over") || v.includes("custom")) return "larger";
   return null;
 }
@@ -206,31 +301,21 @@ export function calculateCommissionEstimate(
     reviewNotices.push("Freestanding orientation combined with Wall mounting — studio will clarify.");
   }
 
-  let customRequired = false;
-
-  // 1. Base price
+  // 1. Base price — always resolve a numeric range from the rate card (extrapolate when needed)
   let baseLine: BreakdownLine = { label: "Base artwork price", display: "Select type & scale", minCents: null, maxCents: null };
   let baseMin: number | null = null;
   let baseMax: number | null = null;
 
-  if (typeKey === "special_project") {
-    customRequired = true;
-    baseLine = { label: "Base artwork price", display: "Custom quotation", minCents: null, maxCents: null, customQuote: true };
-  } else if (typeKey && scaleKey) {
-    const entry = rules.baseMatrix[typeKey]?.[scaleKey];
-    if (!entry || entry.customQuote) {
-      customRequired = true;
-      baseLine = { label: "Base artwork price", display: "Custom quotation", minCents: null, maxCents: null, customQuote: true };
-    } else {
-      baseMin = entry.minCents;
-      baseMax = entry.maxCents;
-      baseLine = {
-        label: "Base artwork price",
-        display: formatMoneyRange(baseMin, baseMax),
-        minCents: baseMin,
-        maxCents: baseMax,
-      };
-    }
+  if (typeKey && scaleKey) {
+    const range = resolveBaseRange(typeKey, scaleKey, rules);
+    baseMin = range.minCents;
+    baseMax = range.maxCents;
+    baseLine = {
+      label: "Base artwork price",
+      display: formatMoneyRange(baseMin, baseMax),
+      minCents: baseMin,
+      maxCents: baseMax,
+    };
   }
 
   // 2. Orientation
@@ -250,27 +335,27 @@ export function calculateCommissionEstimate(
     const g = glassLabel.toLowerCase();
     if (g.includes("clear")) {
       glassLine = { label: "Glass material", display: "Included", minCents: 0, maxCents: 0, included: true };
-    } else if (g.includes("turquoise")) {
-      const rule = rules.glass.turquoise;
-      if (rule.customQuote) {
-        customRequired = true;
-        glassLine = { label: "Glass material", display: "To be confirmed", minCents: null, maxCents: null, customQuote: true };
-      } else if (baseMin !== null && baseMax !== null) {
-        glassMin = Math.round((baseMin * rule.minPct) / 100);
-        glassMax = Math.round((baseMax * rule.maxPct) / 100);
+    } else {
+      const rule =
+        g.includes("turquoise")
+          ? rules.glass.turquoise
+          : rules.glass.studio?.minPct || rules.glass.studio?.maxPct
+            ? rules.glass.studio
+            : STUDIO_GLASS_PCT;
+      const minPct = rule.customQuote ? STUDIO_GLASS_PCT.minPct : rule.minPct;
+      const maxPct = rule.customQuote ? STUDIO_GLASS_PCT.maxPct : rule.maxPct;
+      if (baseMin !== null && baseMax !== null) {
+        glassMin = Math.round((baseMin * minPct) / 100);
+        glassMax = Math.round((baseMax * maxPct) / 100);
         glassLine = {
           label: "Glass material",
-          display: `+${formatMoneyRange(glassMin, glassMax)} (+${rule.minPct}–${rule.maxPct}%)`,
+          display: `+${formatMoneyRange(glassMin, glassMax)} (+${minPct}–${maxPct}%)`,
           minCents: glassMin,
           maxCents: glassMax,
         };
       } else {
-        glassLine = { label: "Glass material", display: `+${rule.minPct}–${rule.maxPct}%`, minCents: null, maxCents: null };
+        glassLine = { label: "Glass material", display: `+${minPct}–${maxPct}%`, minCents: null, maxCents: null };
       }
-    } else {
-      customRequired = true;
-      unresolved.push("Glass material confirmation");
-      glassLine = { label: "Glass material", display: "To be confirmed", minCents: null, maxCents: null, customQuote: true };
     }
   }
 
@@ -281,29 +366,20 @@ export function calculateCommissionEstimate(
   if (frameLabel) {
     if (lFrame.includes("no frame") || lFrame.includes("unframed")) {
       framingLine = { label: "Framing", display: "Included ($0)", minCents: 0, maxCents: 0, included: true };
-    } else if (lFrame.includes("black")) {
-      if (scaleKey) {
-        const entry = rules.framing.black[scaleKey];
-        if (!entry || entry.customQuote) {
-          customRequired = true;
-          framingLine = { label: "Framing", display: "Custom quotation", minCents: null, maxCents: null, customQuote: true };
-        } else {
-          frameMin = entry.minCents;
-          frameMax = entry.maxCents;
-          framingLine = {
-            label: "Framing",
-            display: `+${formatMoneyRange(frameMin, frameMax)}`,
-            minCents: frameMin,
-            maxCents: frameMax,
-          };
-        }
-      } else {
-        framingLine = { label: "Framing", display: "Select scale", minCents: null, maxCents: null };
-      }
+    } else if (scaleKey) {
+      const black = resolveBlackFrameRange(scaleKey, rules);
+      const studioRecommended = !lFrame.includes("black");
+      const ranged = studioRecommended ? scaleMoneyRange(black, STUDIO_FRAME_FACTOR) : black;
+      frameMin = ranged.minCents;
+      frameMax = ranged.maxCents;
+      framingLine = {
+        label: "Framing",
+        display: `+${formatMoneyRange(frameMin, frameMax)}`,
+        minCents: frameMin,
+        maxCents: frameMax,
+      };
     } else {
-      customRequired = true;
-      unresolved.push("Framing recommendation");
-      framingLine = { label: "Framing", display: "To be confirmed", minCents: null, maxCents: null, customQuote: true };
+      framingLine = { label: "Framing", display: "Select scale", minCents: null, maxCents: null };
     }
   }
 
@@ -314,29 +390,20 @@ export function calculateCommissionEstimate(
   if (presentationLabel) {
     if (lPres.includes("wall")) {
       presentationLine = { label: "Presentation", display: "Included", minCents: 0, maxCents: 0, included: true };
-    } else if (lPres.includes("plinth")) {
-      if (scaleKey) {
-        const entry = rules.presentation.plinth[scaleKey];
-        if (!entry || entry.customQuote) {
-          customRequired = true;
-          presentationLine = { label: "Presentation", display: "Custom quotation", minCents: null, maxCents: null, customQuote: true };
-        } else {
-          presMin = entry.minCents;
-          presMax = entry.maxCents;
-          presentationLine = {
-            label: "Presentation",
-            display: `+${formatMoneyRange(presMin, presMax)}`,
-            minCents: presMin,
-            maxCents: presMax,
-          };
-        }
-      } else {
-        presentationLine = { label: "Presentation", display: "Select scale", minCents: null, maxCents: null };
-      }
+    } else if (scaleKey) {
+      const plinth = resolvePlinthRange(scaleKey, rules);
+      const siteSpecific = !lPres.includes("plinth");
+      const ranged = siteSpecific ? scaleMoneyRange(plinth, SITE_SPECIFIC_FACTOR) : plinth;
+      presMin = ranged.minCents;
+      presMax = ranged.maxCents;
+      presentationLine = {
+        label: "Presentation",
+        display: `+${formatMoneyRange(presMin, presMax)}`,
+        minCents: presMin,
+        maxCents: presMax,
+      };
     } else {
-      customRequired = true;
-      unresolved.push("Site-specific presentation");
-      presentationLine = { label: "Presentation", display: "Custom quotation", minCents: null, maxCents: null, customQuote: true };
+      presentationLine = { label: "Presentation", display: "Select scale", minCents: null, maxCents: null };
     }
   }
 
@@ -346,9 +413,7 @@ export function calculateCommissionEstimate(
   let estimatedMinCents: number | null = null;
   let estimatedMaxCents: number | null = null;
 
-  if (customRequired) {
-    status = "CUSTOM_QUOTATION_REQUIRED";
-  } else if (baseMin !== null && baseMax !== null) {
+  if (baseMin !== null && baseMax !== null) {
     rawMinCents = baseMin + glassMin + frameMin + presMin;
     rawMaxCents = baseMax + glassMax + frameMax + presMax;
     const inc = rules.roundingIncrementCents || 10000;
@@ -379,8 +444,8 @@ export function calculateCommissionEstimate(
     reviewNotices,
     shippingIncluded: false,
     taxIncluded: false,
-    // Auto-priced estimates can be paid immediately; custom-quote configs still need studio review.
-    requiresStudioApproval: status !== "ESTIMATE_AVAILABLE",
+    // Rate-card estimates are payable immediately (shipping added at prepare-payment).
+    requiresStudioApproval: false,
   };
 }
 
@@ -398,42 +463,39 @@ export function getOptionPriceHint(
   if (groupKey === "artworkType") {
     const tk = normalizeArtworkType(label);
     if (!tk) return null;
-    const entry = rules.baseMatrix[tk]?.[scaleKey];
-    if (!entry || entry.customQuote) return "Custom quote";
+    const entry = resolveBaseRange(tk, scaleKey, rules);
     return formatMoneyRange(entry.minCents, entry.maxCents);
   }
   if (groupKey === "scale") {
     const sk = normalizeScale(label);
     if (!sk) return null;
-    const entry = rules.baseMatrix[typeKey]?.[sk];
-    if (!entry || entry.customQuote) return "Custom quote";
+    const entry = resolveBaseRange(typeKey, sk, rules);
     return formatMoneyRange(entry.minCents, entry.maxCents);
   }
   if (groupKey === "orientation") {
-    return l.includes("free") ? "Studio review" : "Included";
+    return l.includes("free") ? "Included" : "Included";
   }
   if (groupKey === "glass") {
     if (l.includes("clear")) return "Included";
-    if (l.includes("turquoise")) return `+${rules.glass.turquoise.minPct}–${rules.glass.turquoise.maxPct}%`;
-    return "To be confirmed";
+    if (l.includes("turquoise")) {
+      return `+${rules.glass.turquoise.minPct}–${rules.glass.turquoise.maxPct}%`;
+    }
+    const studio = rules.glass.studio?.minPct || rules.glass.studio?.maxPct ? rules.glass.studio : STUDIO_GLASS_PCT;
+    return `+${studio.minPct}–${studio.maxPct}%`;
   }
   if (groupKey === "frame") {
     if (l.includes("no frame") || l.includes("unframed")) return "Included ($0)";
-    if (l.includes("black")) {
-      const entry = rules.framing.black[scaleKey];
-      if (!entry || entry.customQuote) return "Custom quote";
-      return `+${formatMoneyRange(entry.minCents, entry.maxCents)}`;
-    }
-    return "To be confirmed";
+    const black = resolveBlackFrameRange(scaleKey, rules);
+    if (l.includes("black")) return `+${formatMoneyRange(black.minCents, black.maxCents)}`;
+    const studio = scaleMoneyRange(black, STUDIO_FRAME_FACTOR);
+    return `+${formatMoneyRange(studio.minCents, studio.maxCents)}`;
   }
   if (groupKey === "presentation") {
     if (l.includes("wall")) return "Included";
-    if (l.includes("plinth")) {
-      const entry = rules.presentation.plinth[scaleKey];
-      if (!entry || entry.customQuote) return "Custom quote";
-      return `+${formatMoneyRange(entry.minCents, entry.maxCents)}`;
-    }
-    return "Custom quote";
+    const plinth = resolvePlinthRange(scaleKey, rules);
+    if (l.includes("plinth")) return `+${formatMoneyRange(plinth.minCents, plinth.maxCents)}`;
+    const site = scaleMoneyRange(plinth, SITE_SPECIFIC_FACTOR);
+    return `+${formatMoneyRange(site.minCents, site.maxCents)}`;
   }
   return null;
 }

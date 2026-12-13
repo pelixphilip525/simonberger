@@ -30,7 +30,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const payableCents =
     access.row.payableCents && access.row.payableCents > 0 ? access.row.payableCents : quote.payableCents;
 
-  const nextStatus = access.row.paymentStatus === "PAID" ? "PAYMENT_CONFIRMED" : "SUBMITTED";
+  if (payableCents > 0 && access.row.paymentStatus !== "PAID") {
+    return jsonError("Complete payment before finishing your commission brief.", 400);
+  }
+
+  const nextStatus = "PAYMENT_CONFIRMED";
   const timelineParts = [
     access.row.timelineNote || "",
     `System payable $${(payableCents / 100).toFixed(0)} USD (artwork $${(quote.artworkCents / 100).toFixed(0)} + freight $${(quote.shippingCents / 100).toFixed(0)} · ${quote.zoneLabel}).`,
@@ -44,12 +48,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       userId: session?.id || access.row.userId,
       payableCents,
       timelineNote: timelineParts.join(" "),
-      paymentStatus:
-        payableCents > 0
-          ? access.row.paymentStatus === "PAID"
-            ? "PAID"
-            : "UNPAID"
-          : access.row.paymentStatus,
+      paymentStatus: "PAID",
     },
     include: { uploads: true },
   });

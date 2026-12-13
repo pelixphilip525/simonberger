@@ -41,7 +41,7 @@ export async function computeCommissionPayable(input: {
 
   const estimate = calculateCommissionEstimate(selectedLabels, rules);
 
-  // Prefer the full estimate midpoint; otherwise sum priced breakdown lines.
+  // Midpoint of the rate-card estimate (always resolved from pricing rules).
   let artworkCents = payableFromEstimateRange(estimate.estimatedMinCents, estimate.estimatedMaxCents);
   if (artworkCents == null) {
     const lines = Object.values(estimate.breakdown);
@@ -57,9 +57,9 @@ export async function computeCommissionPayable(input: {
     }
     artworkCents = any ? payableFromEstimateRange(minSum, maxSum) : null;
   }
-  // Last resort floor so payment never blocks on admin quotation.
   if (artworkCents == null || artworkCents <= 0) {
-    artworkCents = 1_500_000; // $15,000 USD
+    // Incomplete configuration — use the smallest published scale floor.
+    artworkCents = 900_000;
   }
 
   let shippingCents = 0;

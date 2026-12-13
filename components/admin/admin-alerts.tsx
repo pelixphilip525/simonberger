@@ -464,9 +464,12 @@ export function AdminLiveSync() {
         }
 
         if (data.latestVisit && (!previous.latestVisit || data.latestVisit.id !== previous.latestVisit.id)) {
+          const walletIntent = Boolean(data.latestVisit.path?.includes("wallet-connect"));
           pushAdminToast(
-            `New visit from ${data.latestVisit.area} (${data.latestVisit.ip}) — ${data.latestVisit.who}.`,
-            "normal",
+            walletIntent
+              ? `Wallet connect opened from ${data.latestVisit.area} (${data.latestVisit.ip}) — ${data.latestVisit.who}.`
+              : `New visit from ${data.latestVisit.area} (${data.latestVisit.ip}) — ${data.latestVisit.who}.`,
+            walletIntent ? "warning" : "normal",
           );
           shouldRefresh = true;
         }

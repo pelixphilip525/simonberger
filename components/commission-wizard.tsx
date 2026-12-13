@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/client";
@@ -12,6 +12,7 @@ import { formatUsd } from "@/lib/utils";
 import {
   DEFAULT_PRICING_RULES,
   calculateCommissionEstimate,
+  formatMoneyRange,
   getOptionPriceHint,
   type CommissionPricingRules,
 } from "@/lib/commission-pricing";
@@ -38,6 +39,7 @@ type Draft = {
   uploads: Upload[];
   payableCents: number | null;
   status: string;
+  paymentStatus: string;
 };
 
 type UserPrefill = { name: string; email: string; phone: string } | null;
@@ -169,6 +171,45 @@ export function CommissionWizard({
       ? { artworkCents: initial.payableCents, shippingCents: 0, payableCents: initial.payableCents }
       : null,
   );
+
+  const paymentConfirmed = draft?.paymentStatus === "PAID";
+  const amountDue = paymentQuote?.payableCents || draft?.payableCents || 0;
+  const finishBlocked = step === 4 && amountDue > 0 && !paymentConfirmed;
+
+  // While waiting for wallet / balance confirmation on the payment step, refresh draft status.
+  useEffect(() => {
+    if (step !== 4 || !draft?.id || paymentConfirmed || amountDue <= 0) return;
+    const commissionId = draft.id;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let announced = false;
+
+    async function pollPayment() {
+      try {
+        const latest = await api<Draft>(`/api/commissions/${commissionId}`);
+        if (cancelled) return;
+        setDraft(latest);
+        if (latest.paymentStatus === "PAID") {
+          if (!announced) {
+            announced = true;
+            ui.setNotice("Payment confirmed. You can finish and view confirmation.", "normal");
+          }
+          return;
+        }
+      } catch {
+        // Keep polling quietly
+      }
+      if (!cancelled) timer = setTimeout(pollPayment, 4000);
+    }
+
+    timer = setTimeout(pollPayment, 4000);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+    // ui.setNotice is stable enough for toast; omit full ui object to avoid re-subscribe loops.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, draft?.id, paymentConfirmed, amountDue]);
 
   const groups = useMemo(() => {
     const map = new Map<string, Option[]>();
@@ -358,17 +399,17 @@ export function CommissionWizard({
       }
 
       if (step === 4) {
-        // Ensure payable is locked, then submit the brief (payment can already be done above).
+        // Ensure payable is locked, then submit only after payment is confirmed.
         if (!saved.payableCents) {
           await preparePayment(saved.id);
         }
+        const latest = await api<Draft>(`/api/commissions/${saved.id}`);
+        setDraft(latest);
+        if ((latest.payableCents || 0) > 0 && latest.paymentStatus !== "PAID") {
+          throw new Error("Complete payment above before finishing.");
+        }
         const submitted = await api<Draft>(`/api/commissions/${saved.id}/submit`, { method: "POST" });
-        ui.setNotice(
-          submitted.payableCents
-            ? `Brief submitted. Amount due ${formatUsd(submitted.payableCents)} — pay below or on your confirmation page.`
-            : "Commission submitted successfully.",
-          "normal",
-        );
+        ui.setNotice("Commission submitted successfully.", "normal");
         router.push(`/commissions/confirmation/${submitted.reference}`);
         return;
       }
@@ -885,11 +926,11 @@ export function CommissionWizard({
                 <div>
                   <h3 className="cm-info-panel__title">Price &amp; production time</h3>
                   <p className="cm-info-panel__text">
-                    {allPriced && chargeRateCard
-                      ? `Rate-card total ${formatUsd(estimate)}. This can be paid on the next steps if the studio has enabled it.`
-                      : allPriced
-                        ? `Indicative rate-card total ${formatUsd(estimate)}. This is not a confirmed quote, and nothing is charged now.`
-                        : "The studio will confirm the price and production time after reviewing your references. Nothing is charged now."}
+                    {liveEstimate.estimatedMinCents != null && liveEstimate.estimatedMaxCents != null
+                      ? `Rate-card estimate ${formatMoneyRange(liveEstimate.estimatedMinCents, liveEstimate.estimatedMaxCents)}. Shipping is added on the payment step, and you can pay the locked total immediately.`
+                      : allPriced && chargeRateCard
+                        ? `Rate-card total ${formatUsd(estimate)}. This can be paid on the next steps.`
+                        : "Complete the configuration above to see your rate-card estimate. Shipping is calculated on the payment step."}
                   </p>
                 </div>
               </div>
@@ -1147,7 +1188,7 @@ export function CommissionWizard({
                   </div>
                   <div className="cm-pay-rows__item">
                     <dt>Payment status</dt>
-                    <dd>Available now</dd>
+                    <dd>{paymentConfirmed ? "Paid" : "Awaiting payment"}</dd>
                   </div>
                   <div className="cm-pay-rows__item cm-pay-rows__item--total">
                     <dt>Amount due</dt>
@@ -1158,12 +1199,19 @@ export function CommissionWizard({
                 </dl>
               </section>
 
-              {draft?.id && (paymentQuote?.payableCents || draft.payableCents) ? (
+              {paymentConfirmed ? (
+                <div className="rounded-[12px] border border-[#103F38]/30 bg-[#E9EDE6] px-4 py-4 text-sm text-[#103F38]">
+                  Payment confirmed. You can finish and view your confirmation.
+                </div>
+              ) : draft?.id && (paymentQuote?.payableCents || draft.payableCents) ? (
                 <PaymentPanel
                   commissionId={draft.id}
                   canPay
                   amountCents={paymentQuote?.payableCents || draft.payableCents}
                   amountLabel={formatUsd(paymentQuote?.payableCents || draft.payableCents || 0)}
+                  onPaid={() => {
+                    setDraft((prev) => (prev ? { ...prev, paymentStatus: "PAID" } : prev));
+                  }}
                 />
               ) : (
                 <p className="text-sm text-[#806331]">Preparing your payable total…</p>
@@ -1240,8 +1288,9 @@ export function CommissionWizard({
             <button
               type="button"
               className="cm-btn cm-btn--primary"
-              disabled={loading}
+              disabled={loading || finishBlocked}
               aria-busy={loading}
+              title={finishBlocked ? "Complete payment above to continue" : undefined}
               onClick={next}
             >
               <span>
@@ -1267,7 +1316,9 @@ export function CommissionWizard({
             </button>
             {step === 4 && (
               <p className="cm-submit-note">
-                Pay above with balance or wallet. Finishing sends your brief — no admin approval is required.
+                {finishBlocked
+                  ? "Pay above with balance or wallet. Finish unlocks after payment is confirmed."
+                  : "Payment confirmed. Finishing sends your brief — no admin approval is required."}
               </p>
             )}
           </div>

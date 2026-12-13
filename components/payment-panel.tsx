@@ -14,6 +14,7 @@ export function PaymentPanel({
   reason,
   amountCents,
   amountLabel,
+  onPaid,
 }: {
   orderId?: string;
   commissionId?: string;
@@ -21,6 +22,8 @@ export function PaymentPanel({
   reason?: string;
   amountCents?: number | null;
   amountLabel?: string | null;
+  /** Fired after a successful balance payment (wallet confirmations update via polling). */
+  onPaid?: () => void;
 }) {
   const ui = useUi();
   const router = useRouter();
@@ -71,6 +74,7 @@ export function PaymentPanel({
         `Payment completed. Remaining balance: ${formatUsd(data.balanceAfterCents)}.`,
         "normal",
       );
+      onPaid?.();
       router.refresh();
     } catch {
       setError("Could not complete payment. Please try again.");
