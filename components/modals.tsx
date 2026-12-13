@@ -8,8 +8,7 @@ import { NewsletterForm } from "@/components/newsletter-form";
 import { Icon } from "@/components/icons";
 import { useUi } from "@/components/providers";
 import { api } from "@/lib/client";
-import { Button, Field } from "@/components/ui";
-import { countries } from "@/lib/countries";
+import { Button } from "@/components/ui";
 import { formatUsd } from "@/lib/utils";
 import type { Card } from "@/lib/catalog";
 import { BuyNowModal } from "@/components/buy-now-modal";
@@ -166,7 +165,11 @@ function SearchOverlay() {
               {product.image && <img src={product.image} alt="" className="h-16 w-16 bg-sand object-contain" />}
               <span>
                 <span className="block font-serif text-2xl">{product.title}</span>
-                <span className="text-sm text-stone">{product.purchasable ? formatUsd(product.priceCents) : "Price on request"}</span>
+                <span className="text-sm text-stone">
+                  {product.priceCents != null && product.availability !== "SOLD"
+                    ? formatUsd(product.priceCents)
+                    : "Price on request"}
+                </span>
               </span>
             </a>
           ))}
@@ -178,71 +181,6 @@ function SearchOverlay() {
         </div>
       </div>
     </div>
-  );
-}
-
-function AcquireDialog({ productId, title }: { productId: string; title: string }) {
-  const ui = useUi();
-  const router = useRouter();
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setLoading(true);
-    setError("");
-    const form = new FormData(event.currentTarget);
-    try {
-      const data = await api<{ reference: string }>("/api/acquire", {
-        method: "POST",
-        body: JSON.stringify({ productId, ...Object.fromEntries(form.entries()) }),
-      });
-      ui.close();
-      ui.setNotice("Acquisition request sent.", "normal");
-      router.push(`/checkout/confirmation/${data.reference}`);
-    } catch (reason) {
-      const msg = reason instanceof Error ? reason.message : "Could not send the request.";
-      setError(msg);
-      ui.setNotice(msg, "error");
-      setLoading(false);
-    }
-  }
-
-  return (
-    <Dialog open title={`Request ${title}`} onClose={ui.close}>
-      <p className="mb-4 text-sm leading-relaxed text-stone">This sends an enquiry. It does not reserve the work and it does not take payment.</p>
-      <form onSubmit={onSubmit} className="space-y-3">
-        <Field label="Name">
-          <input className="field" name="name" required defaultValue={ui.user?.name || ""} />
-        </Field>
-        <Field label="Email">
-          <input className="field" type="email" name="email" required defaultValue={ui.user?.email || ""} />
-        </Field>
-        <Field label="Country">
-          <select className="field" name="country" defaultValue="">
-            <option value="">Select</option>
-            {countries.map(([code, name]) => (
-              <option key={code} value={code}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Note">
-          <textarea className="field min-h-28" name="note" />
-        </Field>
-        {error && <p className="text-sm text-red-800">{error}</p>}
-        {ui.user ? (
-          <Button type="submit" loading={loading}>
-            Send request
-          </Button>
-        ) : (
-          <Button type="button" onClick={() => ui.open({ name: "register" })}>
-            Login
-          </Button>
-        )}
-      </form>
-    </Dialog>
   );
 }
 
@@ -264,7 +202,11 @@ function QuickView({ slug }: { slug: string }) {
           <div>
             <p className="text-sm text-stone">{[product.category, product.material, product.dimensions].filter(Boolean).join(" · ")}</p>
             <p className="mt-3 text-sm leading-relaxed">{product.description}</p>
-            <p className="mt-4">{product.purchasable ? formatUsd(product.priceCents) : "Price on request"}</p>
+            <p className="mt-4">
+              {product.priceCents != null && product.availability !== "SOLD"
+                ? formatUsd(product.priceCents)
+                : "Price on request"}
+            </p>
             <div className="mt-5 flex gap-3">
               <Button href={`/works/${product.slug}`} onClick={() => ui.close()}>
                 View the work
@@ -284,8 +226,8 @@ function QuickView({ slug }: { slug: string }) {
                   Purchase
                 </Button>
               ) : (
-                <Button href={`/commissions/new?work=${product.slug}`} onClick={() => ui.close()} variant="outline">
-                  Commission similar
+                <Button href={`/works/${product.slug}/customize`} onClick={() => ui.close()} variant="outline">
+                  Customize this work
                 </Button>
               )}
             </div>
@@ -318,7 +260,9 @@ function Preview({
   const ui = useUi();
   const { medium, frame } = splitMaterial(material ?? null);
   const priceLabel =
-    purchasable && priceCents != null ? formatUsd(priceCents) : availabilityLine(availability || "ON_REQUEST");
+    priceCents != null && availability !== "SOLD"
+      ? formatUsd(priceCents)
+      : availabilityLine(availability || "ON_REQUEST");
 
   return (
     <Dialog

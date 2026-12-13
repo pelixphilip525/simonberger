@@ -439,18 +439,6 @@ export function AdminLiveSync() {
         }
 
         if (
-          data.latestOrder &&
-          (!previous.latestOrder || data.latestOrder.id !== previous.latestOrder.id)
-        ) {
-          const kindLabel = data.latestOrder.kind === "ACQUISITION" ? "acquisition request" : "order";
-          pushAdminToast(
-            `New ${kindLabel} ${data.latestOrder.reference} from ${data.latestOrder.customerName}.`,
-            "warning",
-          );
-          shouldRefresh = true;
-        }
-
-        if (
           data.latestPayment &&
           (!previous.latestPayment ||
             data.latestPayment.id !== previous.latestPayment.id ||
@@ -509,7 +497,6 @@ export function AdminLiveSync() {
         }
 
         if (
-          data.counts.ordersAwaitingPayment > previous.counts.ordersAwaitingPayment ||
           data.counts.latePayments > previous.counts.latePayments ||
           (data.counts.pendingDeposits ?? 0) > (previous.counts.pendingDeposits ?? 0)
         ) {
@@ -567,7 +554,6 @@ export function AdminAlertBar({ counts }: { counts: DeskCounts }) {
     counts.unreadMessages,
     counts.callRequests,
     counts.newCommissions,
-    counts.ordersAwaitingPayment,
   ].join(":");
 
   useEffect(() => {
@@ -601,12 +587,6 @@ export function AdminAlertBar({ counts }: { counts: DeskCounts }) {
     items.push({
       href: "/admin/commissions",
       label: `${counts.newCommissions} new ${counts.newCommissions === 1 ? "commission" : "commissions"}`,
-    });
-  }
-  if (counts.ordersAwaitingPayment > 0) {
-    items.push({
-      href: "/admin/orders",
-      label: `${counts.ordersAwaitingPayment} ${counts.ordersAwaitingPayment === 1 ? "order" : "orders"} awaiting payment`,
     });
   }
 

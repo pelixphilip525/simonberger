@@ -15,7 +15,7 @@ export function formatUsd(cents: number | null | undefined) {
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: whole ? 0 : 2,
   }).format(cents / 100);
-  return `${amount} USD`;
+  return amount;
 }
 
 export function dollarsToCents(input: string): number | null {
@@ -104,17 +104,24 @@ export function jsonError(message: string, status = 400) {
   return Response.json({ error: message }, { status });
 }
 
+/** Listed catalogue price exists and the work is not sold/archived. */
+export function hasListedPrice(product: {
+  availability: string;
+  priceCents: number | null;
+}) {
+  if (product.availability === "SOLD" || product.availability === "ARCHIVED") return false;
+  if (product.priceCents == null || product.priceCents <= 0) return false;
+  return product.availability === "AVAILABLE" || product.availability === "ON_REQUEST";
+}
+
 export function isPurchasable(product: {
   availability: string;
   priceCents: number | null;
   reservedUntil?: Date | string | null;
 }) {
   // Ready-made works with a listed price can be bought immediately.
-  // ON_REQUEST is no longer a separate "ask the studio" gate when a price exists.
-  if (product.availability === "SOLD" || product.availability === "ARCHIVED") return false;
-  if (product.priceCents == null || product.priceCents <= 0) return false;
-  if (product.reservedUntil && new Date(product.reservedUntil).getTime() > Date.now()) return false;
-  return product.availability === "AVAILABLE" || product.availability === "ON_REQUEST";
+  // Reservations / unpaid holds are not used for the purchase CTA.
+  return hasListedPrice(product);
 }
 
 export const ORDER_STEPS = [

@@ -54,7 +54,7 @@ type SavedAddress = {
   country: string;
 };
 
-const STEPS = [
+const NEW_STEPS = [
   { num: "01", title: "Your Idea", sub: "Inspiration and references" },
   { num: "02", title: "Configuration", sub: "Define your artwork" },
   { num: "03", title: "Review", sub: "Review your commission brief" },
@@ -62,6 +62,27 @@ const STEPS = [
   { num: "05", title: "Payment", sub: "Payment information & submission" },
   { num: "06", title: "Confirmation", sub: "Commission received" },
 ] as const;
+
+/** Same six steps as a new commission, with copy that stresses adapting an existing work. */
+const CUSTOMIZE_STEPS = [
+  { num: "01", title: "Your Vision", sub: "How to tailor this existing work" },
+  { num: "02", title: "Adaptations", sub: "What to change on this piece" },
+  { num: "03", title: "Review", sub: "Review your customization brief" },
+  { num: "04", title: "Your Details", sub: "Contact and delivery" },
+  { num: "05", title: "Payment", sub: "Payment information & submission" },
+  { num: "06", title: "Confirmation", sub: "Customization request received" },
+] as const;
+
+export type SourceWork = {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  material: string | null;
+  dimensions: string | null;
+  priceCents: number | null;
+  image: string | null;
+};
 
 const GROUP_ICONS: Record<string, string> = {
   artworkType: "frame",
@@ -86,6 +107,7 @@ export function CommissionWizard({
   savedAddresses = [],
   artworkImages = {},
   pricingRules = DEFAULT_PRICING_RULES,
+  sourceWork = null,
 }: {
   initial: Draft | null;
   options: Option[];
@@ -94,17 +116,30 @@ export function CommissionWizard({
   savedAddresses?: SavedAddress[];
   artworkImages?: Record<string, string>;
   pricingRules?: CommissionPricingRules;
+  /** When set, this brief customizes an existing catalogue work (not a blank-slate commission). */
+  sourceWork?: SourceWork | null;
 }) {
   const router = useRouter();
   const ui = useUi();
   const cardTopRef = useRef<HTMLDivElement>(null);
+  const isCustomize = Boolean(sourceWork);
+  const STEPS = isCustomize ? CUSTOMIZE_STEPS : NEW_STEPS;
 
   const [step, setStep] = useState(initial?.status === "DRAFT" || !initial ? 0 : 4);
   const [maxReached, setMaxReached] = useState(initial?.status === "DRAFT" || !initial ? 0 : 4);
   const [draft, setDraft] = useState<Draft | null>(initial);
   const [description, setDescription] = useState(initial?.description || "");
   const [instructions, setInstructions] = useState(initial?.instructions || "");
-  const [configuration, setConfiguration] = useState<Record<string, string>>(initial?.configuration || {});
+  const [configuration, setConfiguration] = useState<Record<string, string>>(() => {
+    const base = { ...(initial?.configuration || {}) };
+    if (sourceWork) {
+      base.requestType = "CUSTOMIZATION";
+      base.sourceProductId = sourceWork.id;
+      base.sourceProductSlug = sourceWork.slug;
+      base.sourceProductTitle = sourceWork.title;
+    }
+    return base;
+  });
   const [contact, setContact] = useState<Record<string, string>>(() => ({
     name: initial?.contact?.name || userPrefill?.name || "",
     email: initial?.contact?.email || userPrefill?.email || "",
@@ -124,6 +159,16 @@ export function CommissionWizard({
   const [draftStatus, setDraftStatus] = useState<"" | "saving" | "saved" | "error">("");
   const [progress, setProgress] = useState("");
   const [removingFileId, setRemovingFileId] = useState<string | null>(null);
+  const [paymentQuote, setPaymentQuote] = useState<{
+    artworkCents: number;
+    shippingCents: number;
+    zoneLabel?: string;
+    payableCents: number;
+  } | null>(
+    initial?.payableCents
+      ? { artworkCents: initial.payableCents, shippingCents: 0, payableCents: initial.payableCents }
+      : null,
+  );
 
   const groups = useMemo(() => {
     const map = new Map<string, Option[]>();
@@ -168,12 +213,23 @@ export function CommissionWizard({
     scrollToCard();
   }
 
+  function configurationPayload() {
+    const next = { ...configuration };
+    if (sourceWork) {
+      next.requestType = "CUSTOMIZATION";
+      next.sourceProductId = sourceWork.id;
+      next.sourceProductSlug = sourceWork.slug;
+      next.sourceProductTitle = sourceWork.title;
+    }
+    return next;
+  }
+
   async function save(extra?: Partial<Draft>) {
     const payload = {
       id: draft?.id,
       description,
       instructions,
-      configuration,
+      configuration: configurationPayload(),
       contact,
       ...extra,
     };
@@ -253,13 +309,32 @@ export function CommissionWizard({
     ui.setNotice("Saved address applied.", "normal");
   }
 
+  async function preparePayment(commissionId: string) {
+    const data = await api<{
+      commission: Draft;
+      quote: {
+        artworkCents: number;
+        shippingCents: number;
+        zoneLabel?: string;
+        payableCents: number;
+      };
+    }>(`/api/commissions/${commissionId}/prepare-payment`, { method: "POST" });
+    setDraft(data.commission);
+    setPaymentQuote(data.quote);
+    return data;
+  }
+
   async function next() {
     if (loading) return;
     setError("");
     setLoading(true);
     try {
       if (step === 0 && description.trim().length < 10) {
-        throw new Error("Please describe your artwork in at least a sentence (10 characters or more).");
+        throw new Error(
+          isCustomize
+            ? "Please describe how this work should be tailored (at least a short paragraph)."
+            : "Please describe your artwork in at least a sentence (10 characters or more).",
+        );
       }
       if (step === 1 && groups.some(([key]) => !configuration[key])) {
         throw new Error("Please select one option in each configuration group.");
@@ -271,9 +346,29 @@ export function CommissionWizard({
       }
       const saved = await save();
       setDraftStatus("saved");
+
+      // Leaving details → payment: lock system total so the collector can pay now.
+      if (step === 3) {
+        await preparePayment(saved.id);
+        const nextStep = 4;
+        setStep(nextStep);
+        setMaxReached((prev) => Math.max(prev, nextStep));
+        scrollToCard();
+        return;
+      }
+
       if (step === 4) {
+        // Ensure payable is locked, then submit the brief (payment can already be done above).
+        if (!saved.payableCents) {
+          await preparePayment(saved.id);
+        }
         const submitted = await api<Draft>(`/api/commissions/${saved.id}/submit`, { method: "POST" });
-        ui.setNotice("Commission submitted successfully.", "normal");
+        ui.setNotice(
+          submitted.payableCents
+            ? `Brief submitted. Amount due ${formatUsd(submitted.payableCents)} — pay below or on your confirmation page.`
+            : "Commission submitted successfully.",
+          "normal",
+        );
         router.push(`/commissions/confirmation/${submitted.reference}`);
         return;
       }
@@ -308,7 +403,7 @@ export function CommissionWizard({
       </div>
 
       {/* Desktop vertical stepper sidebar */}
-      <aside className="cm-sidebar" aria-label="Commission steps">
+      <aside className="cm-sidebar" aria-label={isCustomize ? "Customization steps" : "Commission steps"}>
         <div className="cm-sidebar__head">
           <div className="cm-sidebar__meta">
             <span className="cm-sidebar__label">Your Commission</span>
@@ -377,27 +472,63 @@ export function CommissionWizard({
           <span className="cm-card__step-pct">{progressPct}%</span>
         </div>
 
-        {/* STEP 01 — YOUR IDEA */}
+        {/* STEP 01 — YOUR IDEA / VISION */}
         {step === 0 && (
           <div className="cm-step-body">
+            {sourceWork && (
+              <div className="mb-5 flex gap-4 rounded-[12px] border border-[#DEDAD4] bg-[#FCFAF7] p-4">
+                {sourceWork.image ? (
+                  <img
+                    src={sourceWork.image}
+                    alt={sourceWork.title}
+                    className="h-20 w-20 shrink-0 rounded-[8px] object-cover"
+                  />
+                ) : null}
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#103F38]">
+                    Customizing an existing work
+                  </p>
+                  <p className="mt-1 font-serif text-[22px] font-medium text-[#171917]">{sourceWork.title}</p>
+                  <p className="mt-1 text-[13px] text-[#62645F]">
+                    {[sourceWork.category, sourceWork.material, sourceWork.dimensions]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    {sourceWork.priceCents != null ? ` · ${formatUsd(sourceWork.priceCents)}` : ""}
+                  </p>
+                  <p className="mt-2 text-[12.5px] leading-relaxed text-[#806331]">
+                    You are requesting changes to this catalogue piece — not starting a brand-new commission from scratch.
+                  </p>
+                </div>
+              </div>
+            )}
+
             <header className="cm-step-header">
-              <h2 className="cm-step-header__title">Tell Us Your Story</h2>
+              <h2 className="cm-step-header__title">
+                {isCustomize ? "Describe Your Customization" : "Tell Us Your Story"}
+              </h2>
               <p className="cm-step-header__desc">
-                Every commission begins with a personal inspiration. Share the subject, story, or creative vision behind the artwork you would like to create.
+                {isCustomize
+                  ? `Explain how ${sourceWork?.title || "this artwork"} should be adapted for you — scale, frame, glass, presentation, or other details — while keeping the spirit of the existing work.`
+                  : "Every commission begins with a personal inspiration. Share the subject, story, or creative vision behind the artwork you would like to create."}
               </p>
             </header>
 
             <div className="cm-fields">
               <div className="cm-field">
                 <label htmlFor="cm-description" className="cm-label">
-                  Describe your artwork <span className="cm-required" aria-hidden>*</span>
+                  {isCustomize ? "Your vision for this tailored piece" : "Describe your artwork"}{" "}
+                  <span className="cm-required" aria-hidden>*</span>
                 </label>
                 <textarea
                   id="cm-description"
                   className="cm-textarea cm-textarea--lg"
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
-                  placeholder="Tell us who or what you would like to portray, the story behind your inspiration, and the feeling you would like the artwork to convey."
+                  placeholder={
+                    isCustomize
+                      ? `Keep the composition of ${sourceWork?.title || "this work"}, but I need a larger scale for a double-height wall, with a darker frame…`
+                      : "Tell us who or what you would like to portray, the story behind your inspiration, and the feeling you would like the artwork to convey."
+                  }
                 />
               </div>
 
@@ -406,21 +537,29 @@ export function CommissionWizard({
                   Special instructions <span className="cm-optional">(Optional)</span>
                 </label>
                 <p className="cm-hint">
-                  Share any particular details, preferences, or considerations you would like the studio to know.
+                  {isCustomize
+                    ? "Installation constraints, timeline, or other preferences for adapting this existing work."
+                    : "Share any particular details, preferences, or considerations you would like the studio to know."}
                 </p>
                 <textarea
                   id="cm-instructions"
                   className="cm-textarea"
                   value={instructions}
                   onChange={(event) => setInstructions(event.target.value)}
-                  placeholder="Composition preferences, meaningful details, intended setting, or other requests..."
+                  placeholder={
+                    isCustomize
+                      ? "Wall size, lighting, preferred delivery window…"
+                      : "Composition preferences, meaningful details, intended setting, or other requests..."
+                  }
                 />
               </div>
 
               <div className="cm-field">
                 <h3 className="cm-subsection-title">Reference Files</h3>
                 <p className="cm-hint">
-                  Upload photographs or documents that help communicate your vision to the studio.
+                  {isCustomize
+                    ? "Upload room photographs or references that show how this existing work should be adapted."
+                    : "Upload photographs or documents that help communicate your vision to the studio."}
                 </p>
                 <UploadZone
                   onFiles={(files) =>
@@ -446,13 +585,17 @@ export function CommissionWizard({
           </div>
         )}
 
-        {/* STEP 02 — CONFIGURATION */}
+        {/* STEP 02 — CONFIGURATION / ADAPTATIONS */}
         {step === 1 && (
           <div className="cm-step-body">
             <header className="cm-step-header">
-              <h2 className="cm-step-header__title">Define Your Artwork</h2>
+              <h2 className="cm-step-header__title">
+                {isCustomize ? "Choose What to Adapt" : "Define Your Artwork"}
+              </h2>
               <p className="cm-step-header__desc">
-                Explore the form, scale, and presentation of your bespoke glass artwork. Your selections will help the studio understand your vision.
+                {isCustomize
+                  ? `Select the form, scale, glass, frame, and presentation you want for a tailored version of ${sourceWork?.title || "this work"}. These choices modify the existing piece rather than inventing a new one from scratch.`
+                  : "Explore the form, scale, and presentation of your bespoke glass artwork. Your selections will help the studio understand your vision."}
               </p>
             </header>
 
@@ -646,9 +789,13 @@ export function CommissionWizard({
         {step === 2 && (
           <div className="cm-step-body">
             <header className="cm-step-header">
-              <h2 className="cm-step-header__title">Review Your Commission</h2>
+              <h2 className="cm-step-header__title">
+                {isCustomize ? "Review Your Customization" : "Review Your Commission"}
+              </h2>
               <p className="cm-step-header__desc">
-                Take a moment to review your inspiration, artwork preferences, and reference files before continuing.
+                {isCustomize
+                  ? `Confirm how ${sourceWork?.title || "this work"} should be adapted before continuing.`
+                  : "Take a moment to review your inspiration, artwork preferences, and reference files before continuing."}
               </p>
             </header>
 
@@ -659,11 +806,18 @@ export function CommissionWizard({
             <div className="cm-review-stack">
               <section className="cm-review-section">
                 <div className="cm-review-section__head">
-                  <h3 className="cm-review-section__title">Your Inspiration</h3>
+                  <h3 className="cm-review-section__title">
+                    {isCustomize ? "Your Customization Vision" : "Your Inspiration"}
+                  </h3>
                   <button type="button" className="cm-edit-link" onClick={() => goToStep(0)}>
                     Edit
                   </button>
                 </div>
+                {isCustomize && sourceWork && (
+                  <p className="mb-3 text-[13px] font-medium text-[#103F38]">
+                    Based on existing work: {sourceWork.title}
+                  </p>
+                )}
                 <p className="cm-review-text">{description}</p>
                 {instructions.trim() && (
                   <div className="cm-review-subblock">
@@ -675,9 +829,11 @@ export function CommissionWizard({
 
               <section className="cm-review-section">
                 <div className="cm-review-section__head">
-                  <h3 className="cm-review-section__title">Artwork Configuration</h3>
+                  <h3 className="cm-review-section__title">
+                    {isCustomize ? "Requested Adaptations" : "Artwork Configuration"}
+                  </h3>
                   <button type="button" className="cm-edit-link" onClick={() => goToStep(1)}>
-                    Edit Configuration
+                    {isCustomize ? "Edit Adaptations" : "Edit Configuration"}
                   </button>
                 </div>
                 <dl className="cm-spec-list">
@@ -944,13 +1100,15 @@ export function CommissionWizard({
           </div>
         )}
 
-        {/* STEP 05 — PAYMENT & SUBMISSION */}
+        {/* STEP 05 — PAYMENT (immediate — no admin approval) */}
         {step === 4 && (
           <div className="cm-step-body">
             <header className="cm-step-header">
-              <h2 className="cm-step-header__title">Payment &amp; Submission</h2>
+              <h2 className="cm-step-header__title">Pay now</h2>
               <p className="cm-step-header__desc">
-                Your commission brief is ready to be sent to the studio.
+                {isCustomize
+                  ? `Your customization total for ${sourceWork?.title || "this work"} is ready. Pay with account balance or crypto wallet — no studio approval is required.`
+                  : "Your commission total (artwork estimate + shipping from Switzerland) is ready. Pay now — no studio approval is required."}
               </p>
             </header>
 
@@ -962,18 +1120,12 @@ export function CommissionWizard({
                   </div>
                   <div>
                     <h3 className="cm-pay-card__title">
-                      {draft?.payableCents
-                        ? `Amount due — ${formatUsd(draft.payableCents)}`
-                        : liveEstimate.status === "ESTIMATE_AVAILABLE" && liveEstimate.estimatedMinCents != null
-                          ? "Calculated estimate ready"
-                          : "Custom quotation required"}
+                      {(paymentQuote?.payableCents || draft?.payableCents)
+                        ? `Amount due — ${formatUsd(paymentQuote?.payableCents || draft?.payableCents || 0)}`
+                        : "Calculating total…"}
                     </h3>
                     <p className="cm-pay-card__desc">
-                      {draft?.payableCents
-                        ? "Your calculated artwork price and shipping from Switzerland are ready. Pay with account balance or crypto wallet below, or submit and pay from your confirmation page."
-                        : liveEstimate.status === "ESTIMATE_AVAILABLE"
-                          ? "Submit your brief to lock in the system-calculated price (artwork estimate + shipping from Switzerland). You can pay immediately afterwards — no studio price approval is required."
-                          : "This configuration needs a custom studio quotation. Submit your brief and the studio will follow up before payment opens."}
+                      System-calculated artwork price plus shipping. Pay immediately with account balance or a crypto wallet.
                     </p>
                   </div>
                 </div>
@@ -982,52 +1134,57 @@ export function CommissionWizard({
                   <div className="cm-pay-rows__item">
                     <dt>Artwork estimate</dt>
                     <dd>
-                      {draft?.payableCents
-                        ? formatUsd(draft.payableCents)
+                      {paymentQuote
+                        ? formatUsd(paymentQuote.artworkCents)
                         : liveEstimate.estimatedMinCents != null && liveEstimate.estimatedMaxCents != null
                           ? `${formatUsd(liveEstimate.estimatedMinCents)} – ${formatUsd(liveEstimate.estimatedMaxCents)}`
-                          : "Custom quote"}
+                          : "—"}
                     </dd>
                   </div>
                   <div className="cm-pay-rows__item">
-                    <dt>Shipping from Switzerland</dt>
-                    <dd>Calculated from your delivery country on submit</dd>
+                    <dt>Shipping{paymentQuote?.zoneLabel ? ` · ${paymentQuote.zoneLabel}` : " from Switzerland"}</dt>
+                    <dd>{paymentQuote ? formatUsd(paymentQuote.shippingCents) : "Included in total"}</dd>
                   </div>
                   <div className="cm-pay-rows__item">
                     <dt>Payment status</dt>
-                    <dd>{draft?.payableCents ? "Available now" : "Opens after submit"}</dd>
+                    <dd>Available now</dd>
                   </div>
                   <div className="cm-pay-rows__item cm-pay-rows__item--total">
                     <dt>Amount due</dt>
-                    <dd>{draft?.payableCents ? formatUsd(draft.payableCents) : "Set on submit"}</dd>
+                    <dd>
+                      {formatUsd(paymentQuote?.payableCents || draft?.payableCents || 0)}
+                    </dd>
                   </div>
                 </dl>
               </section>
 
-              {draft?.payableCents ? (
+              {draft?.id && (paymentQuote?.payableCents || draft.payableCents) ? (
                 <PaymentPanel
                   commissionId={draft.id}
                   canPay
-                  amountCents={draft.payableCents}
-                  amountLabel={formatUsd(draft.payableCents)}
+                  amountCents={paymentQuote?.payableCents || draft.payableCents}
+                  amountLabel={formatUsd(paymentQuote?.payableCents || draft.payableCents || 0)}
                 />
-              ) : null}
+              ) : (
+                <p className="text-sm text-[#806331]">Preparing your payable total…</p>
+              )}
+
               <section className="cm-next-steps">
                 <h3 className="cm-subsection-title">What happens next?</h3>
                 <div className="cm-next-steps__grid">
                   <div className="cm-next-step">
                     <span className="cm-next-step__icon" aria-hidden>
-                      <Icon name="clipboardList" className="h-[18px] w-[18px]" />
-                    </span>
-                    <h4 className="cm-next-step__title">Submit brief</h4>
-                    <p className="cm-next-step__text">Your requirements lock the system price and shipping.</p>
-                  </div>
-                  <div className="cm-next-step">
-                    <span className="cm-next-step__icon" aria-hidden>
                       <Icon name="wallet" className="h-[18px] w-[18px]" />
                     </span>
                     <h4 className="cm-next-step__title">Pay immediately</h4>
-                    <p className="cm-next-step__text">Pay with account balance or crypto wallet — no admin price approval.</p>
+                    <p className="cm-next-step__text">Use account balance or crypto wallet on this step.</p>
+                  </div>
+                  <div className="cm-next-step">
+                    <span className="cm-next-step__icon" aria-hidden>
+                      <Icon name="send" className="h-[18px] w-[18px]" />
+                    </span>
+                    <h4 className="cm-next-step__title">Finish brief</h4>
+                    <p className="cm-next-step__text">Confirm below to send your brief to the studio.</p>
                   </div>
                   <div className="cm-next-step">
                     <span className="cm-next-step__icon" aria-hidden>
@@ -1090,22 +1247,28 @@ export function CommissionWizard({
               <span>
                 {loading
                   ? step === 4
-                    ? "Submitting commission…"
-                    : "Saving…"
+                    ? "Finishing…"
+                    : step === 3
+                      ? "Calculating total…"
+                      : "Saving…"
                   : step === 0
-                    ? "Continue to Configuration"
+                    ? isCustomize
+                      ? "Continue to Adaptations"
+                      : "Continue to Configuration"
                     : step === 1
                       ? "Continue to Review"
                       : step === 2
                         ? "Continue to Your Details"
                         : step === 3
                           ? "Continue to Payment"
-                          : "Submit Commission"}
+                          : "Finish & view confirmation"}
               </span>
               <Icon name={step === 4 ? "send" : "arrowRight"} className="h-[18px] w-[18px]" />
             </button>
-            {step === 4 && !draft?.payableCents && (
-              <p className="cm-submit-note">Submitting your brief does not initiate a payment.</p>
+            {step === 4 && (
+              <p className="cm-submit-note">
+                Pay above with balance or wallet. Finishing sends your brief — no admin approval is required.
+              </p>
             )}
           </div>
         </div>

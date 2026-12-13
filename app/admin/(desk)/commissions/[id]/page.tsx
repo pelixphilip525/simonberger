@@ -25,8 +25,15 @@ const SPEC_LABELS: Record<string, string> = {
 
 const SPEC_ORDER = ["type", "artworkType", "scale", "size", "orientation", "glass", "glassColor", "framing", "frame", "presentation"];
 
+const META_KEYS = new Set([
+  "requestType",
+  "sourceProductId",
+  "sourceProductSlug",
+  "sourceProductTitle",
+]);
+
 function buildSpecs(config: Record<string, string>, options: { id: string; label: string }[]) {
-  const entries = Object.entries(config).filter(([, v]) => Boolean(v));
+  const entries = Object.entries(config).filter(([key, v]) => Boolean(v) && !META_KEYS.has(key));
   entries.sort(([a], [b]) => {
     const ia = SPEC_ORDER.indexOf(a);
     const ib = SPEC_ORDER.indexOf(b);
@@ -50,19 +57,44 @@ export default async function CommissionAdmin({ params }: { params: Promise<{ id
   const config = (row.configuration || {}) as Record<string, string>;
   const options = await prisma.commissionOption.findMany();
   const specs = buildSpecs(config, options);
+  const isCustomization = config.requestType === "CUSTOMIZATION";
+  const sourceTitle = config.sourceProductTitle;
+  const sourceSlug = config.sourceProductSlug;
 
   return (
     <div className="max-w-4xl space-y-6">
       <PageHeader
-        eyebrow="Commissions"
+        eyebrow={isCustomization ? "Customization" : "Commissions"}
         title={row.reference}
-        description={statusLabel(row.status)}
+        description={
+          isCustomization && sourceTitle
+            ? `${statusLabel(row.status)} · Tailoring “${sourceTitle}”`
+            : statusLabel(row.status)
+        }
         actions={
           <Link href="/admin/commissions" className="text-sm text-stone transition hover:text-ink">
             All commissions
           </Link>
         }
       />
+
+      {isCustomization && sourceTitle && (
+        <Panel>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-teal">Existing catalogue work</p>
+          <p className="mt-2 font-serif text-2xl tracking-tight text-ink">{sourceTitle}</p>
+          <p className="mt-2 text-sm text-stone">
+            This brief customizes an existing piece — it is not a blank-slate commission.
+            {sourceSlug ? (
+              <>
+                {" "}
+                <Link href={`/works/${sourceSlug}`} className="font-medium text-teal underline-offset-2 hover:underline">
+                  View work →
+                </Link>
+              </>
+            ) : null}
+          </p>
+        </Panel>
+      )}
 
       <CommissionBriefCard
         commissionId={row.id}

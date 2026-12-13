@@ -83,16 +83,6 @@ function IconLayers({ className = "h-7 w-7" }: { className?: string }) {
   );
 }
 
-function IconShoppingBag({ className = "h-7 w-7" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-      <path d="M3 6h18" />
-      <path d="M16 10a4 4 0 0 1-8 0" />
-    </svg>
-  );
-}
-
 function IconNotebook({ className = "h-7 w-7" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
@@ -358,14 +348,6 @@ export default async function AdminHome() {
           href="/admin/commissions"
           icon={<IconLayers className="h-6 w-6 sm:h-7 sm:w-7" />}
           highlighted={counts.newCommissions > 0}
-        />
-        <DashboardMetricCard
-          label="Orders to pay"
-          value={counts.ordersAwaitingPayment}
-          description={counts.ordersAwaitingPayment > 0 ? "Awaiting payment" : "No outstanding payments"}
-          href="/admin/orders"
-          icon={<IconShoppingBag className="h-6 w-6 sm:h-7 sm:w-7" />}
-          highlighted={counts.ordersAwaitingPayment > 0}
         />
       </section>
 

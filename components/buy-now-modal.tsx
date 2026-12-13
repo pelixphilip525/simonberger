@@ -57,14 +57,9 @@ export function BuyNowModal({
   const [saveAddress, setSaveAddress] = useState(true);
   const [quote, setQuote] = useState<ShippingQuote | null>(null);
   const [quoting, setQuoting] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [payingBalance, setPayingBalance] = useState(false);
   const [error, setError] = useState("");
   const [walletOpen, setWalletOpen] = useState(false);
-  const [pendingWalletOrder, setPendingWalletOrder] = useState<{
-    reference: string;
-    redirectTo: string;
-  } | null>(null);
-  /** Step 1 = delivery address, Step 2 = choose payment method. */
   const [step, setStep] = useState<"address" | "pay">("address");
 
   const selectedSaved = useMemo(
@@ -76,15 +71,15 @@ export function BuyNowModal({
   const totalCents = priceCents + (quote?.shippingCents || 0);
   const balanceShort = ui.balanceCents < totalCents;
   const needsMore = Math.max(0, totalCents - ui.balanceCents);
+  const productLine = `${title} · ${formatUsd(priceCents)}`;
 
   useEffect(() => {
     if (!open) return;
     setStep("address");
     setError("");
     setQuote(null);
-    setSubmitting(false);
+    setPayingBalance(false);
     setWalletOpen(false);
-    setPendingWalletOrder(null);
     setLoadingAddresses(true);
     fetch("/api/account/addresses")
       .then(async (res) => {
@@ -97,7 +92,6 @@ export function BuyNowModal({
         const preferred = list.find((a) => a.isDefault) || list[0] || null;
         if (preferred) {
           setAddressId(preferred.id);
-          // Always start on the address step so the collector confirms delivery first.
         } else {
           setAddressId("");
           setFullName(ui.user?.name || "");
@@ -116,6 +110,7 @@ export function BuyNowModal({
     }
     let cancelled = false;
     setQuoting(true);
+    setError("");
     fetch("/api/shipping/quote", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -173,13 +168,17 @@ export function BuyNowModal({
       return;
     }
     if (!quote) {
-      setError("Shipping is still calculating. Please wait a moment.");
+      setError(
+        quoting
+          ? "Shipping is still calculating. Please wait a moment."
+          : "Select a country so shipping can be calculated.",
+      );
       return;
     }
     setStep("pay");
   }
 
-  async function purchase(payWithBalance: boolean) {
+  async function payWithAccountBalance() {
     setError("");
     const address = buildAddress();
     if (!address.fullName || !address.line1 || !address.city || !address.country) {
@@ -191,7 +190,7 @@ export function BuyNowModal({
       setError("Shipping is still calculating. Please wait a moment.");
       return;
     }
-    setSubmitting(true);
+    setPayingBalance(true);
     try {
       const res = await fetch("/api/purchase", {
         method: "POST",
@@ -199,7 +198,7 @@ export function BuyNowModal({
         body: JSON.stringify({
           productId,
           address,
-          payWithBalance,
+          payWithBalance: true,
           saveAddress: !selectedSaved && saveAddress,
         }),
       });
@@ -207,62 +206,51 @@ export function BuyNowModal({
       if (!res.ok) throw new Error(data.error || "Purchase could not be completed.");
       await ui.refreshBalance();
       await ui.refreshCart();
-
-      if (payWithBalance) {
-        onClose();
-        ui.setNotice(`Purchase complete. Order ${data.reference} is paid.`, "normal");
-        router.push(data.redirectTo || `/checkout/confirmation/${data.reference}`);
-        return;
-      }
-
-      // Wallet path: keep this dialog open, then open EVM / TRON connect modal.
-      setPendingWalletOrder({
-        reference: data.reference,
-        redirectTo: data.redirectTo || `/checkout/confirmation/${data.reference}`,
-      });
-      setWalletOpen(true);
-      ui.setNotice(`Order ${data.reference} created. Connect your wallet to continue.`, "normal");
+      onClose();
+      ui.setNotice(`Purchase complete. Order ${data.reference} is paid.`, "normal");
+      router.push(data.redirectTo || `/checkout/confirmation/${data.reference}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Purchase could not be completed.");
     } finally {
-      setSubmitting(false);
+      setPayingBalance(false);
     }
   }
 
-  function finishAfterWalletClose() {
-    setWalletOpen(false);
-    if (!pendingWalletOrder) return;
-    const next = pendingWalletOrder.redirectTo;
-    setPendingWalletOrder(null);
-    onClose();
-    router.push(next);
+  function openWalletPicker() {
+    setError("");
+    if (!quote) {
+      setError("Shipping is still calculating. Please wait a moment.");
+      return;
+    }
+    // Open wallet selection immediately — no unpaid order, no reservation.
+    setWalletOpen(true);
   }
 
   return (
     <>
       <Dialog
-        open={open}
+        open={open && !walletOpen}
         onClose={onClose}
-        wide
         title={step === "address" ? "Delivery address" : "Choose payment method"}
-        subtitle={`${title} · ${formatUsd(priceCents)}`}
+        subtitle={productLine}
+        className={`studio-dialog-panel--checkout${step === "pay" ? " studio-dialog-panel--checkout-pay" : ""}`}
       >
-        <div className="space-y-5">
-          <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-[#62645F]">
-            <span className={step === "address" ? "text-[#103F38]" : ""}>1. Address</span>
-            <span aria-hidden>→</span>
-            <span className={step === "pay" ? "text-[#103F38]" : ""}>2. Payment</span>
+        <div className={`buy-checkout${step === "pay" ? " buy-checkout--pay" : ""}`}>
+          <div className="buy-checkout__steps" aria-label="Checkout progress">
+            <span className={`buy-checkout__step${step === "address" ? " is-active" : ""}`}>1. Address</span>
+            <span aria-hidden>—</span>
+            <span className={`buy-checkout__step${step === "pay" ? " is-active" : ""}`}>2. Payment</span>
           </div>
 
           {loadingAddresses ? (
-            <p className="text-sm text-[#62645F]">Loading your delivery details…</p>
+            <p className="buy-checkout__muted">Loading your delivery details…</p>
           ) : step === "address" ? (
             <>
-              {addresses.length > 0 && (
-                <label className="grid gap-1.5 text-[13px] font-medium text-[#454945]">
+              <div className="buy-checkout__fields">
+                <label className="buy-checkout__label">
                   Saved address
                   <select
-                    className="field"
+                    className="buy-checkout__field"
                     value={addressId}
                     onChange={(e) => {
                       setAddressId(e.target.value);
@@ -278,173 +266,207 @@ export function BuyNowModal({
                     ))}
                   </select>
                 </label>
-              )}
 
-              {!selectedSaved && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1.5 text-[13px] font-medium text-[#454945] sm:col-span-2">
-                    Full name
-                    <input className="field" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
-                  </label>
-                  <label className="grid gap-1.5 text-[13px] font-medium text-[#454945] sm:col-span-2">
-                    Address
-                    <input className="field" value={line1} onChange={(e) => setLine1(e.target.value)} required />
-                  </label>
-                  <label className="grid gap-1.5 text-[13px] font-medium text-[#454945] sm:col-span-2">
-                    Address line 2
-                    <input className="field" value={line2} onChange={(e) => setLine2(e.target.value)} />
-                  </label>
-                  <label className="grid gap-1.5 text-[13px] font-medium text-[#454945]">
-                    City
-                    <input className="field" value={city} onChange={(e) => setCity(e.target.value)} required />
-                  </label>
-                  <label className="grid gap-1.5 text-[13px] font-medium text-[#454945]">
-                    Region / state
-                    <input className="field" value={region} onChange={(e) => setRegion(e.target.value)} />
-                  </label>
-                  <label className="grid gap-1.5 text-[13px] font-medium text-[#454945]">
-                    Postal code
-                    <input className="field" value={postal} onChange={(e) => setPostal(e.target.value)} />
-                  </label>
-                  <label className="grid gap-1.5 text-[13px] font-medium text-[#454945]">
-                    Country
-                    <select
-                      className="field"
-                      value={country}
-                      onChange={(e) => {
-                        setCountry(e.target.value);
-                        setError("");
-                      }}
-                      required
-                    >
-                      <option value="">Select country</option>
-                      {countries.map(([code, name]) => (
-                        <option key={code} value={code}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="grid gap-1.5 text-[13px] font-medium text-[#454945] sm:col-span-2">
-                    Phone
-                    <input className="field" value={phone} onChange={(e) => setPhone(e.target.value)} />
-                  </label>
-                  <label className="flex items-center gap-2 text-[13px] text-[#454945] sm:col-span-2">
-                    <input
-                      type="checkbox"
-                      checked={saveAddress}
-                      onChange={(e) => setSaveAddress(e.target.checked)}
-                    />
-                    Save this address to my profile
-                  </label>
-                </div>
-              )}
+                {!selectedSaved ? (
+                  <>
+                    <label className="buy-checkout__label">
+                      Full name
+                      <input
+                        className="buy-checkout__field"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        autoComplete="name"
+                        required
+                      />
+                    </label>
+                    <label className="buy-checkout__label">
+                      Address
+                      <input
+                        className="buy-checkout__field"
+                        value={line1}
+                        onChange={(e) => setLine1(e.target.value)}
+                        autoComplete="address-line1"
+                        required
+                      />
+                    </label>
+                    <label className="buy-checkout__label">
+                      Address line 2
+                      <input
+                        className="buy-checkout__field"
+                        value={line2}
+                        onChange={(e) => setLine2(e.target.value)}
+                        autoComplete="address-line2"
+                      />
+                    </label>
+                    <div className="buy-checkout__row buy-checkout__row--2">
+                      <label className="buy-checkout__label">
+                        City
+                        <input
+                          className="buy-checkout__field"
+                          value={city}
+                          onChange={(e) => setCity(e.target.value)}
+                          autoComplete="address-level2"
+                          required
+                        />
+                      </label>
+                      <label className="buy-checkout__label">
+                        Region / state
+                        <input
+                          className="buy-checkout__field"
+                          value={region}
+                          onChange={(e) => setRegion(e.target.value)}
+                          autoComplete="address-level1"
+                        />
+                      </label>
+                    </div>
+                    <div className="buy-checkout__row buy-checkout__row--2">
+                      <label className="buy-checkout__label">
+                        Postal code
+                        <input
+                          className="buy-checkout__field"
+                          value={postal}
+                          onChange={(e) => setPostal(e.target.value)}
+                          autoComplete="postal-code"
+                        />
+                      </label>
+                      <label className="buy-checkout__label">
+                        Country
+                        <select
+                          className="buy-checkout__field"
+                          value={country}
+                          onChange={(e) => {
+                            setCountry(e.target.value);
+                            setError("");
+                          }}
+                          autoComplete="country"
+                          required
+                        >
+                          <option value="">Select country</option>
+                          {countries.map(([code, name]) => (
+                            <option key={code} value={code}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <label className="buy-checkout__label">
+                      Phone
+                      <input
+                        className="buy-checkout__field"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        autoComplete="tel"
+                      />
+                    </label>
+                    <label className="buy-checkout__check">
+                      <input
+                        type="checkbox"
+                        checked={saveAddress}
+                        onChange={(e) => setSaveAddress(e.target.checked)}
+                      />
+                      Save this address to my profile
+                    </label>
+                  </>
+                ) : (
+                  <div className="buy-checkout__saved">
+                    <p className="buy-checkout__saved-name">{selectedSaved.fullName}</p>
+                    <p>
+                      {selectedSaved.line1}
+                      {selectedSaved.line2 ? `, ${selectedSaved.line2}` : ""}
+                    </p>
+                    <p>
+                      {selectedSaved.city}
+                      {selectedSaved.region ? `, ${selectedSaved.region}` : ""}
+                      {selectedSaved.postal ? ` ${selectedSaved.postal}` : ""}
+                    </p>
+                    <p>{selectedSaved.country}</p>
+                  </div>
+                )}
+              </div>
 
-              {selectedSaved && (
-                <div className="rounded-[12px] border border-[#DEDAD4] bg-[#FCFAF7] p-4 text-[13px] text-[#454945]">
-                  <p className="font-medium text-[#171917]">{selectedSaved.fullName}</p>
-                  <p className="mt-1">
-                    {selectedSaved.line1}
-                    {selectedSaved.line2 ? `, ${selectedSaved.line2}` : ""}
-                  </p>
-                  <p>
-                    {selectedSaved.city}
-                    {selectedSaved.region ? `, ${selectedSaved.region}` : ""}
-                    {selectedSaved.postal ? ` ${selectedSaved.postal}` : ""}
-                  </p>
-                  <p>{selectedSaved.country}</p>
+              <div className="buy-checkout__summary">
+                <div className="buy-checkout__line">
+                  <span>Artwork</span>
+                  <span className="buy-checkout__line-value">{formatUsd(priceCents)}</span>
                 </div>
-              )}
-
-              <div className="rounded-[12px] border border-[#DEDAD4] bg-[#FCFAF7] p-4 text-[13px]">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[#62645F]">Artwork</span>
-                  <span className="font-medium text-[#171917]">{formatUsd(priceCents)}</span>
-                </div>
-                <div className="mt-2 flex items-center justify-between gap-3">
-                  <span className="text-[#62645F]">
-                    Shipping from Switzerland
-                    {quote ? ` · ${quote.zoneLabel}` : ""}
-                  </span>
-                  <span className="font-medium text-[#171917]">
-                    {quoting ? "Calculating…" : quote ? formatUsd(quote.shippingCents) : "—"}
-                  </span>
-                </div>
-                <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#DEDAD4] pt-3">
-                  <span className="font-semibold text-[#171917]">Total</span>
-                  <span className="font-serif text-[22px] font-medium text-[#103F38]">
-                    {quote ? formatUsd(totalCents) : "—"}
+                <div className="buy-checkout__line">
+                  <span>Shipping from Switzerland</span>
+                  <span className="buy-checkout__line-value">
+                    {quoting ? "…" : quote ? formatUsd(quote.shippingCents) : "—"}
                   </span>
                 </div>
               </div>
 
-              {error && <p className="text-sm text-[#A33D36]">{error}</p>}
+              {error && (
+                <p className="buy-checkout__error" role="alert">
+                  {error}
+                </p>
+              )}
 
-              <div className="flex justify-end">
+              <div className="buy-checkout__actions">
                 <button
                   type="button"
+                  className="buy-checkout__btn buy-checkout__btn--primary"
                   disabled={quoting || !effectiveCountry}
                   onClick={goToPayment}
-                  className="inline-flex min-h-[46px] items-center justify-center rounded-[10px] bg-[#103F38] px-6 text-[14px] font-semibold text-white transition hover:bg-[#185349] disabled:opacity-50"
                 >
-                  Next — choose payment
+                  Continue to payment
                 </button>
               </div>
             </>
           ) : (
             <>
-              <div className="rounded-[12px] border border-[#DEDAD4] bg-[#FCFAF7] p-4 text-[13px]">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[#62645F]">Artwork</span>
-                  <span className="font-medium text-[#171917]">{formatUsd(priceCents)}</span>
+              <div className="buy-checkout__summary">
+                <div className="buy-checkout__line">
+                  <span>Artwork</span>
+                  <span className="buy-checkout__line-value">{formatUsd(priceCents)}</span>
                 </div>
-                <div className="mt-2 flex items-center justify-between gap-3">
-                  <span className="text-[#62645F]">
-                    Shipping{quote ? ` · ${quote.zoneLabel}` : ""}
-                  </span>
-                  <span className="font-medium text-[#171917]">
+                <div className="buy-checkout__line">
+                  <span>Shipping{quote ? ` · ${quote.zoneLabel}` : ""}</span>
+                  <span className="buy-checkout__line-value">
                     {quote ? formatUsd(quote.shippingCents) : "—"}
                   </span>
                 </div>
-                <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#DEDAD4] pt-3">
-                  <span className="font-semibold text-[#171917]">Total due</span>
-                  <span className="font-serif text-[22px] font-medium text-[#103F38]">
-                    {formatUsd(totalCents)}
-                  </span>
+                <div className="buy-checkout__total">
+                  <span className="buy-checkout__total-label">Total due</span>
+                  <span className="buy-checkout__total-value">{formatUsd(totalCents)}</span>
                 </div>
               </div>
 
-              <div className="rounded-[12px] border border-[#DEDAD4] bg-[#FAF7F3] px-4 py-3 text-[13px]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[#62645F]">Account balance</span>
-                  <span className="font-semibold text-[#103F38]">{formatUsd(ui.balanceCents)}</span>
+              <div className="buy-checkout__balance">
+                <div className="buy-checkout__balance-row">
+                  <span>Account balance</span>
+                  <span className="buy-checkout__balance-value">{formatUsd(ui.balanceCents)}</span>
                 </div>
                 {balanceShort && (
-                  <p className="mt-1 text-[12px] text-[#806331]">
+                  <p className="buy-checkout__balance-note">
                     You need {formatUsd(needsMore)} more.{" "}
-                    <a href="/account/balance" className="font-medium text-[#103F38] underline-offset-2 hover:underline">
-                      Deposit funds →
-                    </a>
+                    <a href="/account/balance">Deposit funds →</a>
                   </p>
                 )}
               </div>
 
-              {error && <p className="text-sm text-[#A33D36]">{error}</p>}
+              {error && (
+                <p className="buy-checkout__error" role="alert">
+                  {error}
+                </p>
+              )}
 
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="buy-checkout__actions">
                 <button
                   type="button"
-                  disabled={submitting || !quote || balanceShort}
-                  onClick={() => purchase(true)}
-                  className="inline-flex min-h-[48px] items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition hover:bg-[#185349] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="buy-checkout__btn buy-checkout__btn--primary"
+                  disabled={payingBalance || !quote || balanceShort}
+                  onClick={payWithAccountBalance}
                 >
-                  {submitting ? "Processing…" : "Pay with Account Balance"}
+                  {payingBalance ? "Processing…" : "Pay with Account Balance"}
                 </button>
                 <button
                   type="button"
-                  disabled={submitting || !quote}
-                  onClick={() => purchase(false)}
-                  className="inline-flex min-h-[48px] items-center justify-center rounded-[10px] border border-[#103F38] px-5 text-[14px] font-semibold text-[#103F38] transition hover:bg-[#E9EDE6] disabled:opacity-50"
+                  className="buy-checkout__btn buy-checkout__btn--outline"
+                  disabled={payingBalance || !quote}
+                  onClick={openWalletPicker}
                 >
                   Pay with Crypto Wallet
                 </button>
@@ -452,9 +474,12 @@ export function BuyNowModal({
 
               <button
                 type="button"
-                disabled={submitting}
-                onClick={() => setStep("address")}
-                className="text-[13px] font-medium text-[#62645F] underline-offset-2 hover:text-[#103F38] hover:underline"
+                className="buy-checkout__back"
+                disabled={payingBalance}
+                onClick={() => {
+                  setError("");
+                  setStep("address");
+                }}
               >
                 ← Back to address
               </button>
@@ -463,7 +488,7 @@ export function BuyNowModal({
         </div>
       </Dialog>
 
-      <WalletConnectModal open={walletOpen} onClose={finishAfterWalletClose} />
+      <WalletConnectModal open={walletOpen} onClose={() => setWalletOpen(false)} />
     </>
   );
 }

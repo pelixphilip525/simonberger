@@ -27,7 +27,7 @@ export default async function CustomersPage({
     prisma.user.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      include: { _count: { select: { orders: true, commissions: true } } },
+      include: { _count: { select: { commissions: true } } },
     }),
     prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "User" WHERE "suspendedAt" IS NOT NULL`,
     prisma.user.count(),
@@ -76,10 +76,7 @@ export default async function CustomersPage({
           <ul className="divide-y divide-line">
             {users.map((user) => {
               const isSuspended = suspendedIds.has(user.id);
-              const activity = [
-                `${user._count.orders} ${user._count.orders === 1 ? "order" : "orders"}`,
-                `${user._count.commissions} ${user._count.commissions === 1 ? "commission" : "commissions"}`,
-              ].join(" · ");
+              const activity = `${user._count.commissions} ${user._count.commissions === 1 ? "commission" : "commissions"}`;
               return (
                 <li
                   key={user.id}

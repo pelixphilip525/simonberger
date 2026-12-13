@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { cardInclude, toCard } from "@/lib/catalog";
 import { mediaUrl } from "@/lib/files";
-import { formatDimensions, formatUsd, isPurchasable } from "@/lib/utils";
+import { formatDimensions, formatUsd, hasListedPrice, isPurchasable } from "@/lib/utils";
+import { releaseExpiredReservations } from "@/lib/checkout";
 import { Gallery } from "@/components/gallery";
 import { Icon } from "@/components/icons";
 import { ProductGrid } from "@/components/product-card";
@@ -51,6 +52,7 @@ function formatAvailability(availability: string) {
 
 export default async function WorkPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  await releaseExpiredReservations();
   const product = await prisma.product.findFirst({
     where: { slug, published: true },
     include: { ...cardInclude, category: true },
@@ -65,15 +67,16 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
 
   const card = toCard(product);
   const purchasable = isPurchasable(product);
+  const listed = hasListedPrice(product);
   const { medium, frame } = splitMaterial(product.material);
   const priceText =
-    purchasable && product.priceCents != null
+    listed && product.priceCents != null
       ? formatUsd(product.priceCents)
       : product.availability === "SOLD"
         ? "Sold"
         : "Price on request";
   const shippingText =
-    product.shippingNotes?.trim() || "Shipping is quoted for your destination. Collection by appointment can be arranged.";
+    product.shippingNotes?.trim() || "Shipping is calculated at checkout for your destination. Collection by appointment can be arranged.";
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -84,13 +87,13 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
     image: product.images.map((image) => mediaUrl(image.storageKey)),
     ...(product.widthCm ? { width: `${product.widthCm} cm` } : {}),
     ...(product.heightCm ? { height: `${product.heightCm} cm` } : {}),
-    ...(purchasable && product.priceCents != null
+    ...(listed && product.priceCents != null
       ? {
           offers: {
             "@type": "Offer",
             priceCurrency: "USD",
             price: (product.priceCents || 0) / 100,
-            availability: "https://schema.org/InStock",
+            availability: purchasable ? "https://schema.org/InStock" : "https://schema.org/LimitedAvailability",
           },
         }
       : {}),

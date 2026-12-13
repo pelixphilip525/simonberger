@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { sendMail, siteUrl } from "@/lib/email";
-import { formatDimensions, formatUsd, referenceCode } from "@/lib/utils";
+import { formatUsd, referenceCode } from "@/lib/utils";
 import type { Prisma } from "@prisma/client";
 
 const include = {
@@ -14,9 +14,40 @@ const include = {
 
 export async function releaseExpiredReservations() {
   await prisma.product.updateMany({
-    where: { reservedUntil: { lt: new Date() }, availability: "AVAILABLE" },
+    where: {
+      reservedUntil: { lt: new Date() },
+      availability: { in: ["AVAILABLE", "ON_REQUEST"] },
+    },
     data: { reservedUntil: null, reservedOrderId: null },
   });
+
+  // Drop holds tied to cancelled or already-settled orders so priced works stay buyable.
+  const held = await prisma.product.findMany({
+    where: {
+      reservedOrderId: { not: null },
+      availability: { in: ["AVAILABLE", "ON_REQUEST"] },
+    },
+    select: { id: true, reservedOrderId: true },
+  });
+  for (const product of held) {
+    if (!product.reservedOrderId) continue;
+    const order = await prisma.order.findUnique({
+      where: { id: product.reservedOrderId },
+      select: { status: true, paymentStatus: true },
+    });
+    const stale =
+      !order ||
+      order.status === "CANCELLED" ||
+      order.paymentStatus === "PAID" ||
+      order.paymentStatus === "REFUNDED" ||
+      order.paymentStatus === "NOT_REQUIRED";
+    if (stale) {
+      await prisma.product.update({
+        where: { id: product.id },
+        data: { reservedUntil: null, reservedOrderId: null },
+      });
+    }
+  }
 }
 
 export async function getOrCreateCart(userId: string | null, guestKey: string | null) {
@@ -90,12 +121,7 @@ export async function quoteOrder(input: {
       (product.availability === "AVAILABLE" || product.availability === "ON_REQUEST") &&
       product.priceCents != null &&
       product.priceCents > 0;
-    const reservedElsewhere =
-      product.reservedUntil &&
-      product.reservedUntil > new Date() &&
-      product.reservedOrderId;
     if (!purchasable) throw new Error(`${product.title} is not currently for sale.`);
-    if (reservedElsewhere) throw new Error(`${product.title} is reserved on another order.`);
     if (product.isUnique && item.quantity !== 1) throw new Error(`${product.title} is a unique work.`);
     subtotal += (product.priceCents || 0) * item.quantity;
     lines.push({ item, product });
@@ -147,9 +173,12 @@ export async function placeOrder(input: {
     country: input.address.country,
   });
 
+  if (quote.totalCents == null) {
+    throw new Error("Could not calculate a payable total. Check that every work has a listed price and a delivery country is set.");
+  }
+
   const reference = await uniqueReference("SB");
-  const reserveUntil = new Date(Date.now() + 60 * 60 * 1000);
-  const paymentStatus = quote.totalCents == null ? "AWAITING_QUOTE" : "UNPAID";
+  const paymentStatus = "UNPAID";
 
   const order = await prisma.$transaction(async (tx) => {
     for (const line of quote.lines) {
@@ -161,9 +190,6 @@ export async function placeOrder(input: {
         fresh.priceCents == null
       ) {
         throw new Error(`${line.product.title} is no longer available.`);
-      }
-      if (fresh.reservedUntil && fresh.reservedUntil > new Date()) {
-        throw new Error(`${line.product.title} was just reserved.`);
       }
     }
 
@@ -199,12 +225,7 @@ export async function placeOrder(input: {
       },
     });
 
-    for (const line of quote.lines) {
-      await tx.product.update({
-        where: { id: line.product.id },
-        data: { reservedOrderId: created.id, reservedUntil: reserveUntil },
-      });
-    }
+    // No product reservation — works stay purchasable until payment confirms the sale.
     await tx.cartItem.deleteMany({ where: { cartId: quote.cart.id } });
     return created;
   });
@@ -237,7 +258,8 @@ export async function placeOrder(input: {
   return order;
 }
 
-export async function requestAcquisition(input: {
+/** @deprecated Acquisition / quote requests are retired — collectors pay listed price + shipping directly. */
+export async function requestAcquisition(_input: {
   productId: string;
   userId: string | null;
   name: string;
@@ -245,46 +267,10 @@ export async function requestAcquisition(input: {
   phone?: string;
   note?: string;
   country?: string;
-}) {
-  const product = await prisma.product.findFirst({
-    where: { id: input.productId, published: true },
-    include: { images: { orderBy: { sortOrder: "asc" }, take: 1 } },
-  });
-  if (!product) throw new Error("That work is not listed.");
-  const reference = await uniqueReference("SB");
-  const order = await prisma.order.create({
-    data: {
-      reference,
-      userId: input.userId,
-      kind: "ACQUISITION",
-      status: "RECEIVED",
-      paymentStatus: "NOT_REQUIRED",
-      email: input.email,
-      customerName: input.name,
-      phone: input.phone || null,
-      subtotalCents: 0,
-      totalCents: null,
-      customerNote: input.note || "",
-      address: input.country ? { country: input.country } : undefined,
-      items: {
-        create: {
-          productId: product.id,
-          title: product.title,
-          slug: product.slug,
-          imageKey: product.images[0]?.storageKey || null,
-          unitPriceCents: null,
-          quantity: 1,
-        },
-      },
-      events: { create: { toStatus: "RECEIVED", note: "Acquisition request." } },
-    },
-  });
-  await sendMail({
-    to: input.email,
-    subject: `Request ${order.reference}`,
-    text: `We have your request for ${product.title}.\nReference: ${order.reference}\n\nThe studio will reply with availability. No payment has been taken.\n\n${formatDimensions(product) || ""}`,
-  }).catch(() => undefined);
-  return order;
+}): Promise<never> {
+  throw new Error(
+    "Acquisition requests are no longer used. Purchase priced works with calculated shipping, or submit a customization request.",
+  );
 }
 
 async function uniqueReference(prefix: string) {
@@ -308,9 +294,6 @@ export async function addToCart(input: { userId: string | null; guestKey: string
   }
   if (product.availability !== "AVAILABLE" && product.availability !== "ON_REQUEST") {
     throw new Error("This work is not currently for sale.");
-  }
-  if (product.reservedUntil && product.reservedUntil > new Date()) {
-    throw new Error("This work is reserved on an open order.");
   }
   const quantity = product.isUnique ? 1 : Math.max(1, Math.min(5, input.quantity));
   const cart = await getOrCreateCart(input.userId, input.guestKey);

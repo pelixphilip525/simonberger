@@ -24,8 +24,11 @@ export function ProductCard({
   const inCart = ui.inCart(product.id);
   const { medium, frame } = splitMaterial(product.material);
   const priceLabel =
-    product.purchasable && product.priceCents != null ? formatUsd(product.priceCents) : availabilityLine(product.availability);
+    product.priceCents != null && product.availability !== "SOLD"
+      ? formatUsd(product.priceCents)
+      : availabilityLine(product.availability);
   const sold = product.availability === "SOLD";
+  const canBuy = product.priceCents != null && product.availability !== "SOLD" && product.availability !== "ARCHIVED";
 
   async function add() {
     setPending(true);
@@ -171,25 +174,25 @@ export function ProductCard({
             <span className="artwork-card__cta pointer-events-none !bg-transparent !text-[#62645F] !border-[#E5E0DA]">
               Sold
             </span>
-          ) : product.purchasable ? (
+          ) : canBuy ? (
             <button type="button" className="artwork-card__cta" onClick={openBuy}>
-              <Icon name="bag" className="artwork-card__cta-icon" />
+              <Icon name="wallet" className="artwork-card__cta-icon" />
               <span className="artwork-card__cta-label">Purchase</span>
             </button>
           ) : (
-            <Link href={`/commissions/new?work=${product.slug}`} className="artwork-card__cta">
-              <Icon name="filePen" className="artwork-card__cta-icon" />
-              <span className="artwork-card__cta-label">Commission</span>
+            <Link href={`/works/${product.slug}/customize`} className="artwork-card__cta">
+              <Icon name="sliders" className="artwork-card__cta-icon" />
+              <span className="artwork-card__cta-label">Customize</span>
             </Link>
           )}
 
           <Link
-            href={`/contact?work=${product.slug}`}
+            href={`/works/${product.slug}/customize`}
             className="artwork-card__wish artwork-card__enquire"
-            aria-label={`Send your opinion about ${product.title}`}
-            title="Send your opinion to the studio"
+            aria-label={`Customize ${product.title} to your requirements`}
+            title="Request a customization of this existing work"
           >
-            <Icon name="mail" />
+            <Icon name="sliders" />
           </Link>
 
           {actionMode === "wishlist" ? (
@@ -226,10 +229,32 @@ export function ProductCard({
                 className="artwork-card__wish artwork-card__menu-trigger focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]"
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
-                aria-label="More actions"
+                aria-label={
+                  wished && inCart
+                    ? "More actions — saved in favorites and in basket"
+                    : wished
+                      ? "More actions — saved in favorites"
+                      : inCart
+                        ? "More actions — in basket"
+                        : "More actions"
+                }
                 onClick={() => setMenuOpen((open) => !open)}
               >
                 <Icon name="more" />
+                {(wished || inCart) && (
+                  <span className="artwork-card__menu-badges" aria-hidden>
+                    {wished ? (
+                      <span className="artwork-card__menu-badge" title="Saved in favorites">
+                        <Icon name="heart" className="fill-current" />
+                      </span>
+                    ) : null}
+                    {inCart ? (
+                      <span className="artwork-card__menu-badge" title="In basket">
+                        <Icon name="basket" />
+                      </span>
+                    ) : null}
+                  </span>
+                )}
               </button>
 
               <div className="artwork-card__menu" role="menu" aria-hidden={!menuOpen}>
@@ -265,9 +290,9 @@ export function ProductCard({
                     role="menuitem"
                     className={cn(
                       "artwork-card__menu-item",
-                      (!ui.user || pending || sold || !product.purchasable) && "cursor-not-allowed opacity-45",
+                      (!ui.user || pending || sold || !canBuy) && "cursor-not-allowed opacity-45",
                     )}
-                    disabled={!ui.user || pending || sold || !product.purchasable}
+                    disabled={!ui.user || pending || sold || !canBuy}
                     title={!ui.user ? "Sign in to add to cart" : undefined}
                     tabIndex={menuOpen && ui.user ? 0 : -1}
                     onClick={add}
@@ -277,13 +302,13 @@ export function ProductCard({
                   </button>
                 )}
                 <Link
-                  href={`/contact?work=${product.slug}`}
+                  href={`/works/${product.slug}/customize`}
                   role="menuitem"
                   className="artwork-card__menu-item"
                   tabIndex={menuOpen ? 0 : -1}
                 >
-                  <Icon name="mail" className="artwork-card__menu-icon" />
-                  <span>Send your opinion</span>
+                  <Icon name="sliders" className="artwork-card__menu-icon" />
+                  <span>Customize this work</span>
                 </Link>
               </div>
             </div>

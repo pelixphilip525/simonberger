@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { formatUsd, formatWhen, statusLabel } from "@/lib/utils";
+import { formatWhen, statusLabel } from "@/lib/utils";
 import {
   AdminField,
   EmptyState,
@@ -15,7 +15,6 @@ import {
   btnSecondary,
   callChannelLabel,
   humanize,
-  paymentTone,
 } from "@/components/admin/ui";
 import {
   sendCustomerPasswordReset,
@@ -47,7 +46,6 @@ export default async function CustomerPage({
   const user = await prisma.user.findUnique({
     where: { id },
     include: {
-      orders: { orderBy: { createdAt: "desc" }, take: 25 },
       commissions: { orderBy: { createdAt: "desc" }, take: 25 },
       addresses: { orderBy: { createdAt: "desc" } },
     },
@@ -163,32 +161,6 @@ export default async function CustomerPage({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Orders" description={`${user.orders.length} shown, most recent first.`} padded={false}>
-          {user.orders.length === 0 ? (
-            <EmptyState title="No orders" text="Purchases made by this customer will appear here." />
-          ) : (
-            <ul className="divide-y divide-line">
-              {user.orders.map((order) => (
-                <li key={order.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
-                  <div className="min-w-0">
-                    <Link href={`/admin/orders/${order.id}`} className="font-medium underline decoration-line underline-offset-4 hover:text-teal">
-                      {order.reference}
-                    </Link>
-                    <p className="text-xs text-stone">{formatWhen(order.createdAt)}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Pill tone={paymentTone(order.paymentStatus)}>{humanize(order.paymentStatus)}</Pill>
-                    <span className="tabular-nums">{formatUsd(order.totalCents ?? order.subtotalCents)}</span>
-                    <Link href={`/admin/orders/${order.id}`} className={btnRow}>
-                      View →
-                    </Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
         <Panel title="Commissions" description={`${user.commissions.length} shown, most recent first.`} padded={false}>
           {user.commissions.length === 0 ? (
             <EmptyState title="No commissions" text="Commission requests from this customer will appear here." />

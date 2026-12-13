@@ -103,15 +103,17 @@ export function CheckoutForm({ methods, user, addresses }: { methods: Method[]; 
         <Field label="Note"><textarea className="field min-h-24" name="note" /></Field>
       </div>
       <aside className="h-fit border border-line bg-white p-5">
-        <h2 className="font-serif text-3xl">Before you pay</h2>
+        <h2 className="font-serif text-3xl">Pay artwork + shipping</h2>
         <p className="mt-3 text-sm leading-relaxed text-stone">
           {method?.priceCents == null
-            ? "Shipping is calculated automatically from the studio in Switzerland to the country in your delivery address, then added to the artwork price. You can pay immediately after the order is placed."
-            : `Delivery on this method is ${formatUsd(method.priceCents)}. The final total, including any tax for your country, is stored on the order before payment.`}
+            ? "Shipping is calculated from Switzerland to your delivery country and added to the artwork price. No studio quote or approval is required — you can pay as soon as the total is ready."
+            : `Delivery on this method is ${formatUsd(method.priceCents)}. The payable total is artwork + shipping (and any tax). No studio approval is required.`}
         </p>
-        <p className="mt-3 text-sm text-stone">Import duties are not included unless the studio says so on the invoice.</p>
+        <p className="mt-3 text-sm text-stone">Import duties are not included unless noted on the invoice.</p>
         {error && <p className="mt-3 text-sm text-red-800">{error}</p>}
-        <Button className="mt-5 w-full" type="submit" loading={loading}>Place order &amp; continue to payment</Button>
+        <Button className="mt-5 w-full" type="submit" loading={loading}>
+          Continue to payment
+        </Button>
       </aside>
     </form>
   );

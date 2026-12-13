@@ -27,24 +27,18 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ r
   if (order.userId && session?.id !== order.userId && session?.role !== "ADMIN") notFound();
 
   const address = (order.address || {}) as Record<string, string>;
-  const isAcquisition = order.kind === "ACQUISITION";
   const isCancelled = order.status === "CANCELLED";
   const latestPayment = order.payments[0];
   const paymentVerified = order.paymentStatus === "PAID" || latestPayment?.status === "CONFIRMED";
   // "Payment Confirmed" is only shown once a payment has been verified.
   const trackerStatus = order.status === "PAYMENT_CONFIRMED" && !paymentVerified ? "RECEIVED" : order.status;
-  // Purchases and quoted enquiries can be paid once a total exists (same rule as the payment API).
+  // Payable as soon as artwork + shipping total exists — no admin approval.
   const canPay = order.totalCents != null && order.paymentStatus !== "PAID" && !isCancelled;
   const canCancel = !isCancelled && order.paymentStatus !== "PAID" && order.status === "RECEIVED";
 
-  const kicker = isCancelled
-    ? "Order cancelled"
-    : isAcquisition
-      ? "Request received"
-      : "Order received";
+  const kicker = isCancelled ? "Order cancelled" : "Order received";
 
   const notice = buildNotice({
-    isAcquisition,
     isCancelled,
     canPay,
     paymentStatus: order.paymentStatus,
@@ -118,18 +112,12 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ r
 
           {/* Financial summary */}
           <dl className="mt-6 flex w-full flex-col sm:mt-6">
-            <SummaryRow
-              label="Subtotal"
-              value={isAcquisition && order.subtotalCents === 0 ? "To be quoted" : formatUsd(order.subtotalCents)}
-            />
-            <SummaryRow
-              label="Shipping"
-              value={shippingValue(order)}
-            />
+            <SummaryRow label="Subtotal" value={formatUsd(order.subtotalCents)} />
+            <SummaryRow label="Shipping" value={shippingValue(order)} />
             <SummaryRow label="Tax" value={order.taxCents ? formatUsd(order.taxCents) : "No studio tax added"} />
             <SummaryRow
               label="Total"
-              value={order.totalCents == null ? "Pending" : formatUsd(order.totalCents)}
+              value={order.totalCents == null ? "—" : formatUsd(order.totalCents)}
               emphasize
             />
             {address.line1 && (
@@ -213,9 +201,8 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ r
 }
 
 function shippingValue(order: { shippingMethod: string | null; shippingCents: number | null }) {
-  // Never show an unquoted shipping cost as free: unknown means "to be quoted".
   if (order.shippingCents == null) {
-    return order.shippingMethod ? `${order.shippingMethod} · to be quoted` : "To be quoted";
+    return order.shippingMethod || "Calculated at checkout";
   }
   const amount = formatUsd(order.shippingCents);
   return order.shippingMethod ? `${order.shippingMethod} · ${amount}` : amount;
@@ -261,14 +248,12 @@ function SummaryRow({
 }
 
 function buildNotice({
-  isAcquisition,
   isCancelled,
   canPay,
   paymentStatus,
   totalCents,
   latestPaymentStatus,
 }: {
-  isAcquisition: boolean;
   isCancelled: boolean;
   canPay: boolean;
   paymentStatus: string;
@@ -279,19 +264,16 @@ function buildNotice({
     return "This order has been cancelled. No further payment or fulfilment will take place.";
   }
   if (paymentStatus === "PAID" || latestPaymentStatus === "CONFIRMED") {
-    return "Payment has been verified by the studio. Fulfilment will continue according to the stages above.";
+    return "Payment received. Fulfilment will continue according to the stages above.";
   }
   if (latestPaymentStatus === "SUBMITTED" || latestPaymentStatus === "PENDING") {
-    return "Payment confirmation is pending. The order is marked paid only after the studio verifies the transaction.";
+    return "Payment confirmation is pending. The order is marked paid once the transaction is verified.";
   }
   if (canPay) {
-    return "A quotation is ready. You can pay securely from this page when you are ready.";
-  }
-  if (isAcquisition) {
-    return "This is an enquiry. The studio will reply with availability. No payment has been taken.";
+    return "Your total (artwork + shipping) is ready. Pay with account balance or crypto wallet below — no studio approval is required.";
   }
   if (totalCents == null) {
-    return "Payment opens when the freight quote is confirmed. No payment has been taken yet.";
+    return "This order has no payable total. Return to the artwork page to purchase with calculated shipping.";
   }
   return null;
 }

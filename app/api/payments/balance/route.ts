@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       if (!order || order.userId !== session.id) return jsonError("Order not found.", 404);
       if (order.paymentStatus === "PAID") return jsonError("This order has already been paid.", 400);
       if (order.totalCents == null || order.totalCents <= 0) {
-        return jsonError("This order does not have a confirmed payable amount yet.", 400);
+        return jsonError("This order has no payable total. Purchase again with calculated shipping.", 400);
       }
       const soldItem = order.items.find((item) => item.product.availability === "SOLD");
       if (soldItem) {
@@ -71,7 +71,6 @@ export async function POST(request: Request) {
       revalidatePath("/collections");
       revalidatePath(`/checkout/confirmation/${order.reference}`);
       revalidatePath("/account/orders");
-      revalidatePath("/admin/orders");
       return NextResponse.json({
         ok: true,
         reference: order.reference,
@@ -84,7 +83,7 @@ export async function POST(request: Request) {
       if (!commission || commission.userId !== session.id) return jsonError("Commission not found.", 404);
       if (commission.paymentStatus === "PAID") return jsonError("This commission has already been paid.", 400);
       if (commission.payableCents == null || commission.payableCents <= 0) {
-        return jsonError("The studio has not confirmed a payable amount for this commission yet.", 400);
+        return jsonError("Complete the commission brief so the payable total can be calculated.", 400);
       }
 
       const { balanceAfterCents } = await deductBalanceForPurchase({
@@ -256,7 +255,6 @@ export async function POST(request: Request) {
       revalidatePath("/collections");
       revalidatePath("/cart");
       revalidatePath("/account/orders");
-      revalidatePath("/admin/orders");
       return NextResponse.json({
         ok: true,
         reference: order.reference,

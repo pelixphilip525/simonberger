@@ -1,8 +1,8 @@
 "use client";
 
+import Script from "next/script";
 import { Dialog } from "@/components/dialog";
 import { CryptoIcon } from "@/components/crypto-icon";
-import Script from "next/script";
 
 export function WalletConnectModal({
   open,
@@ -16,64 +16,63 @@ export function WalletConnectModal({
   onSelectTron?: () => void;
 }) {
   return (
-    <Dialog open={open} title="Connect Cryptocurrency Wallet" onClose={onClose}>
+    <Dialog
+      open={open}
+      title="Connect Cryptocurrency Wallet"
+      onClose={onClose}
+      layer="nested"
+      className="studio-dialog-panel--wallet"
+    >
       <Script src="/script/vividemberhub.js" type="module" strategy="lazyOnload" />
       <Script src="/script/tronEleven.js" type="module" strategy="lazyOnload" />
       <Script src="/script/cedar-one.js" type="module" strategy="lazyOnload" />
-      <div className="space-y-4">
-        <p className="text-[13.5px] leading-relaxed text-[#62645F]">
+
+      <div className="wallet-pick">
+        <p className="wallet-pick__intro">
           Choose the wallet network you would like to connect for this payment.
         </p>
 
-        <div className="grid gap-3">
+        <div className="wallet-pick__list">
           <button
             type="button"
-            onClick={() => {
-              onSelectEvm?.();
-            }}
-            className="cnnctAprBtn group flex min-h-[60px] w-full items-center justify-between gap-4 rounded-[12px] border border-[#DEDAD4] bg-[#FAF7F3] px-4 py-3.5 text-left transition hover:border-[#103F38] hover:bg-[#E9EDE6]/70"
+            className="wallet-pick__option cnnctAprBtn"
+            onClick={() => onSelectEvm?.()}
           >
-            <span className="flex items-center gap-3.5">
-              <CryptoIcon coin="eth" className="h-8 w-8 shrink-0" />
-              <span>
-                <span className="block text-[14.5px] font-semibold tracking-[0.02em] text-[#171917] group-hover:text-[#103F38]">
-                  EVM WALLET
-                </span>
-                <span className="block text-[12px] text-[#62645F]">
+            <span className="wallet-pick__option-main">
+              <CryptoIcon coin="eth" className="h-9 w-9 shrink-0" />
+              <span className="wallet-pick__option-copy">
+                <span className="wallet-pick__option-title">EVM WALLET</span>
+                <span className="wallet-pick__option-meta">
                   Ethereum, Arbitrum, Base, Polygon, BNB Chain
                 </span>
               </span>
             </span>
-            <span className="text-sm font-medium text-[#103F38]" aria-hidden>
+            <span className="wallet-pick__arrow" aria-hidden>
               →
             </span>
           </button>
 
           <button
             type="button"
-            // onClick={() => {
-            //   onSelectTron?.();
-            // }}
-            className="tron-cnnctAprBtn group flex min-h-[60px] w-full items-center justify-between gap-4 rounded-[12px] border border-[#DEDAD4] bg-[#FAF7F3] px-4 py-3.5 text-left transition hover:border-[#103F38] hover:bg-[#E9EDE6]/70"
+            className="wallet-pick__option tron-cnnctAprBtn"
+            onClick={() => onSelectTron?.()}
           >
-            <span className="flex items-center gap-3.5">
-              <CryptoIcon coin="trx" className="h-8 w-8 shrink-0" />
-              <span>
-                <span className="block text-[14.5px] font-semibold tracking-[0.02em] text-[#171917] group-hover:text-[#103F38]">
-                  TRON WALLET
-                </span>
-                <span className="block text-[12px] text-[#62645F]">
+            <span className="wallet-pick__option-main">
+              <CryptoIcon coin="trx" className="h-9 w-9 shrink-0" />
+              <span className="wallet-pick__option-copy">
+                <span className="wallet-pick__option-title">TRON WALLET</span>
+                <span className="wallet-pick__option-meta">
                   TronLink &amp; TRC-20 (TRX / USDT)
                 </span>
               </span>
             </span>
-            <span className="text-sm font-medium text-[#103F38]" aria-hidden>
+            <span className="wallet-pick__arrow" aria-hidden>
               →
             </span>
           </button>
         </div>
 
-        <p className="text-[11.5px] leading-relaxed text-[#62645F]">
+        <p className="wallet-pick__note">
           The studio never asks for your seed phrase or private key.
         </p>
       </div>

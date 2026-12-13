@@ -28,7 +28,9 @@ async function payableFor(input: { orderId?: string; commissionId?: string }): P
     if (!order) throw new Error("Order not found.");
     if (order.paymentStatus === "PAID") throw new Error("This order is already paid.");
     if (order.status === "CANCELLED") throw new Error("This order was cancelled.");
-    if (order.totalCents == null) throw new Error("Shipping has not been confirmed, so payment is not open yet.");
+    if (order.totalCents == null) {
+      throw new Error("This order has no payable total. Purchase again with calculated shipping.");
+    }
     return {
       kind: "order",
       id: order.id,
@@ -51,7 +53,7 @@ async function payableFor(input: { orderId?: string; commissionId?: string }): P
       }
     }
     if (commission.payableCents == null) {
-      throw new Error("No payable amount is available yet. Submit your commission brief to calculate the price.");
+      throw new Error("Complete your delivery details so the payable total can be calculated.");
     }
     return {
       kind: "commission",

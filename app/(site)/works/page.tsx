@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { cached } from "@/lib/cache";
 import { prisma } from "@/lib/db";
+import { releaseExpiredReservations } from "@/lib/checkout";
 import { cardInclude, toCard } from "@/lib/catalog";
 import { buildWorksOrder, buildWorksWhere, oneParam } from "@/lib/works-query";
 import { ProductGrid } from "@/components/product-card";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Works" };
 
 const defaultIntro =
-  "Original glass portraits, sculptures, and panels from the studio archive. A price appears only when the studio has published one.";
+  "Original glass portraits, sculptures, and panels from the studio archive. Listed works can be purchased directly; use Customize to tailor an existing piece.";
 
 function getWorksCatalog(params: Record<string, string | string[] | undefined>, page: number) {
   const key = `catalog:works:${page}:${JSON.stringify(params)}`;
@@ -30,6 +31,7 @@ function getWorksCatalog(params: Record<string, string | string[] | undefined>, 
 }
 
 export default async function WorksPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await releaseExpiredReservations();
   const params = await searchParams;
   const page = Math.max(1, Number(oneParam(params.page) || 1));
   const { total, rows, categories } = await getWorksCatalog(params, page);

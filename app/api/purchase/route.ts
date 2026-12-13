@@ -6,7 +6,6 @@ import { prisma } from "@/lib/db";
 import { deductBalanceForPurchase } from "@/lib/account-balance";
 import { calculateShippingFromSwitzerland } from "@/lib/shipping-calc";
 import { cleanText, jsonError, sameOrigin } from "@/lib/utils";
-import { releaseExpiredReservations } from "@/lib/checkout";
 
 function makeOrderRef() {
   return `SB-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
@@ -45,8 +44,9 @@ function parseAddress(raw: unknown): AddressBody {
 }
 
 /**
- * Immediate purchase of a ready-made artwork:
- * address → calculated shipping from Switzerland → optional balance payment.
+ * Immediate purchase via account balance only.
+ * Crypto wallet payment opens the wallet modal on the client — no unpaid order
+ * and no product reservation is created beforehand.
  */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return jsonError("The request was rejected.", 403);
@@ -59,6 +59,12 @@ export async function POST(request: Request) {
   const saveAddress = Boolean(body?.saveAddress);
 
   if (!productId) return jsonError("Choose an artwork to purchase.", 400);
+  if (!payWithBalance) {
+    return jsonError(
+      "Use Pay with Crypto Wallet to connect a wallet. Unpaid order reservations are no longer created.",
+      400,
+    );
+  }
 
   let address: AddressBody;
   try {
@@ -68,7 +74,15 @@ export async function POST(request: Request) {
   }
 
   try {
-    await releaseExpiredReservations();
+    // Clear any leftover holds so balance purchase is never blocked by stale reservations.
+    await prisma.product.updateMany({
+      where: {
+        id: productId,
+        availability: { in: ["AVAILABLE", "ON_REQUEST"] },
+        reservedUntil: { not: null },
+      },
+      data: { reservedUntil: null, reservedOrderId: null },
+    });
 
     const product = await prisma.product.findFirst({
       where: { id: productId, published: true },
@@ -78,10 +92,7 @@ export async function POST(request: Request) {
     if (product.availability === "SOLD") return jsonError("This work has already been sold.", 400);
     if (product.availability === "ARCHIVED") return jsonError("This work is no longer available.", 400);
     if (product.priceCents == null || product.priceCents <= 0) {
-      return jsonError("This work does not have a listed price yet. Commission a similar piece instead.", 400);
-    }
-    if (product.reservedUntil && product.reservedUntil > new Date() && product.reservedOrderId) {
-      return jsonError("This work is reserved on another open order.", 400);
+      return jsonError("This work does not have a listed price yet.", 400);
     }
 
     const shipping = calculateShippingFromSwitzerland(address.country, [
@@ -100,67 +111,67 @@ export async function POST(request: Request) {
     const totalCents = subtotalCents + shippingCents + taxCents;
     const orderRef = makeOrderRef();
 
-    if (payWithBalance) {
-      const { balanceAfterCents } = await deductBalanceForPurchase({
-        userId: session.id,
-        amountCents: totalCents,
-        reference: orderRef,
-        description: `Purchase ${product.title} (${orderRef}) via account balance`,
-      });
+    const { balanceAfterCents } = await deductBalanceForPurchase({
+      userId: session.id,
+      amountCents: totalCents,
+      reference: orderRef,
+      description: `Purchase ${product.title} (${orderRef}) via account balance`,
+    });
 
-      const order = await prisma.$transaction(async (tx) => {
-        const fresh = await tx.product.findUnique({ where: { id: product.id } });
-        if (!fresh || fresh.availability === "SOLD" || (fresh.reservedUntil && fresh.reservedUntil > new Date())) {
-          throw new Error("This work was just reserved or sold. Please try another piece.");
-        }
+    const order = await prisma.$transaction(async (tx) => {
+      const fresh = await tx.product.findUnique({ where: { id: product.id } });
+      if (!fresh || fresh.availability === "SOLD") {
+        throw new Error("This work was just sold. Please try another piece.");
+      }
 
-        const created = await tx.order.create({
-          data: {
-            reference: orderRef,
-            userId: session.id,
-            kind: "PURCHASE",
-            status: "DESIGN_PREPARATION",
-            paymentStatus: "PAID",
-            email: session.email,
-            customerName: address.fullName,
-            phone: address.phone || session.phone || null,
-            currency: "USD",
-            subtotalCents,
-            shippingCents,
-            taxCents,
-            totalCents,
-            shippingMethod: shipping.label,
-            address,
-            customerNote: `Paid via account balance. Freight zone: ${shipping.zoneLabel}.`,
-            items: {
-              create: {
-                productId: product.id,
-                title: product.title,
-                slug: product.slug,
-                imageKey: product.images[0]?.storageKey || null,
-                unitPriceCents: product.priceCents,
-                quantity: 1,
-              },
-            },
-            events: {
-              create: {
-                toStatus: "DESIGN_PREPARATION",
-                note: "Payment confirmed from account balance — moved to Design Preparation.",
-              },
+      const created = await tx.order.create({
+        data: {
+          reference: orderRef,
+          userId: session.id,
+          kind: "PURCHASE",
+          status: "DESIGN_PREPARATION",
+          paymentStatus: "PAID",
+          email: session.email,
+          customerName: address.fullName,
+          phone: address.phone || session.phone || null,
+          currency: "USD",
+          subtotalCents,
+          shippingCents,
+          taxCents,
+          totalCents,
+          shippingMethod: shipping.label,
+          address,
+          customerNote: `Paid via account balance. Freight zone: ${shipping.zoneLabel}.`,
+          items: {
+            create: {
+              productId: product.id,
+              title: product.title,
+              slug: product.slug,
+              imageKey: product.images[0]?.storageKey || null,
+              unitPriceCents: product.priceCents,
+              quantity: 1,
             },
           },
-        });
-
-        await tx.product.update({
-          where: { id: product.id },
-          data: { availability: "SOLD", reservedOrderId: null, reservedUntil: null },
-        });
-
-        return created;
+          events: {
+            create: {
+              toStatus: "DESIGN_PREPARATION",
+              note: "Payment confirmed from account balance — moved to Design Preparation.",
+            },
+          },
+        },
       });
 
-      if (saveAddress) {
-        await prisma.address.create({
+      await tx.product.update({
+        where: { id: product.id },
+        data: { availability: "SOLD", reservedOrderId: null, reservedUntil: null },
+      });
+
+      return created;
+    });
+
+    if (saveAddress) {
+      await prisma.address
+        .create({
           data: {
             userId: session.id,
             fullName: address.fullName,
@@ -173,104 +184,22 @@ export async function POST(request: Request) {
             phone: address.phone || null,
             isDefault: false,
           },
-        }).catch(() => undefined);
-      }
-
-      revalidatePath("/");
-      revalidatePath("/works");
-      revalidatePath(`/works/${product.slug}`);
-      revalidatePath("/account/orders");
-      revalidatePath("/admin/orders");
-
-      return NextResponse.json({
-        ok: true,
-        paid: true,
-        reference: order.reference,
-        totalCents,
-        shippingCents,
-        balanceAfterCents,
-        redirectTo: `/checkout/confirmation/${order.reference}`,
-      });
+        })
+        .catch(() => undefined);
     }
 
-    // Create unpaid order so the collector can pay with wallet or balance next.
-    const order = await prisma.$transaction(async (tx) => {
-      const fresh = await tx.product.findUnique({ where: { id: product.id } });
-      if (!fresh || fresh.availability === "SOLD") {
-        throw new Error("This work is no longer available.");
-      }
-      if (fresh.reservedUntil && fresh.reservedUntil > new Date()) {
-        throw new Error("This work is reserved on another open order.");
-      }
-
-      const reserveUntil = new Date(Date.now() + 60 * 60 * 1000);
-      const created = await tx.order.create({
-        data: {
-          reference: orderRef,
-          userId: session.id,
-          kind: "PURCHASE",
-          status: "RECEIVED",
-          paymentStatus: "UNPAID",
-          email: session.email,
-          customerName: address.fullName,
-          phone: address.phone || session.phone || null,
-          currency: "USD",
-          subtotalCents,
-          shippingCents,
-          taxCents,
-          totalCents,
-          shippingMethod: shipping.label,
-          address,
-          customerNote: `Freight zone: ${shipping.zoneLabel}.`,
-          items: {
-            create: {
-              productId: product.id,
-              title: product.title,
-              slug: product.slug,
-              imageKey: product.images[0]?.storageKey || null,
-              unitPriceCents: product.priceCents,
-              quantity: 1,
-            },
-          },
-          events: { create: { toStatus: "RECEIVED", note: "Order placed with calculated shipping." } },
-        },
-      });
-
-      await tx.product.update({
-        where: { id: product.id },
-        data: { reservedOrderId: created.id, reservedUntil: reserveUntil },
-      });
-
-      return created;
-    });
-
-    if (saveAddress) {
-      await prisma.address.create({
-        data: {
-          userId: session.id,
-          fullName: address.fullName,
-          line1: address.line1,
-          line2: address.line2 || null,
-          city: address.city,
-          region: address.region || null,
-          postal: address.postal || null,
-          country: address.country,
-          phone: address.phone || null,
-          isDefault: false,
-        },
-      }).catch(() => undefined);
-    }
-
+    revalidatePath("/");
+    revalidatePath("/works");
+    revalidatePath(`/works/${product.slug}`);
     revalidatePath("/account/orders");
-    revalidatePath("/admin/orders");
 
     return NextResponse.json({
       ok: true,
-      paid: false,
+      paid: true,
       reference: order.reference,
-      orderId: order.id,
       totalCents,
       shippingCents,
+      balanceAfterCents,
       redirectTo: `/checkout/confirmation/${order.reference}`,
     });
   } catch (error) {

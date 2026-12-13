@@ -47,7 +47,6 @@ export function DashboardAttentionBanner({ counts }: { counts: DeskCounts }) {
     counts.unreadMessages,
     counts.callRequests,
     counts.newCommissions,
-    counts.ordersAwaitingPayment,
   ].join(":");
 
   // Re-show whenever new operational alerts arrive.
@@ -84,12 +83,6 @@ export function DashboardAttentionBanner({ counts }: { counts: DeskCounts }) {
     actions.push({
       href: "/admin/commissions",
       label: `${counts.newCommissions} new ${counts.newCommissions === 1 ? "commission" : "commissions"}`,
-    });
-  }
-  if (counts.ordersAwaitingPayment > 0) {
-    actions.push({
-      href: "/admin/orders",
-      label: `${counts.ordersAwaitingPayment} ${counts.ordersAwaitingPayment === 1 ? "order" : "orders"} awaiting payment`,
     });
   }
 
