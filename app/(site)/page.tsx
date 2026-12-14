@@ -219,25 +219,39 @@ export default async function HomePage() {
               texture and fractured glass.
             </p>
 
-            <div className="commission-cards">
-              {commissionCards.map((card) => (
-                <article key={card.label} className="commission-card">
-                  <div className="commission-card__media">
-                    <img
-                      src={card.src}
-                      alt={card.alt}
-                      loading="lazy"
-                      decoding="async"
-                      sizes="(min-width: 900px) 28vw, (min-width: 640px) 45vw, 90vw"
-                    />
-                  </div>
-                  <div className="commission-card__body">
-                    <p className="commission-card__label">{card.label}</p>
-                    <h3 className="commission-card__title">{card.title}</h3>
-                    <p className="commission-card__text">{card.text}</p>
-                  </div>
-                </article>
-              ))}
+            <div className="commission-journey">
+              <div className="commission-journey__head">
+                <h3 className="commission-journey__title">Commission Journey</h3>
+              </div>
+              <ol className="commission-journey__list">
+                {commissionCards.map((card, index) => (
+                  <li key={card.label} className="commission-journey__item">
+                    <div className="commission-journey__rail" aria-hidden>
+                      <span className="commission-journey__badge">{card.label.slice(0, 2)}</span>
+                      {index < commissionCards.length - 1 ? (
+                        <span className="commission-journey__connector">
+                          <Icon name="arrow" className="commission-journey__arrow" />
+                        </span>
+                      ) : null}
+                    </div>
+                    <article className="commission-journey__card">
+                      <div className="commission-journey__media">
+                        <img
+                          src={card.src}
+                          alt={card.alt}
+                          loading="lazy"
+                          decoding="async"
+                          sizes="(min-width: 900px) 12vw, 140px"
+                        />
+                      </div>
+                      <div className="commission-journey__body">
+                        <h4 className="commission-journey__card-title">{card.title}</h4>
+                        <p className="commission-journey__card-text">{card.text}</p>
+                      </div>
+                    </article>
+                  </li>
+                ))}
+              </ol>
             </div>
 
             <div className="commission-feature__cta">
@@ -245,7 +259,6 @@ export default async function HomePage() {
                 Start a Commission
                 <Icon name="arrow" className="commission-feature__button-icon" />
               </Link>
-              <p className="commission-feature__note">Every commission begins with a conversation.</p>
             </div>
           </div>
 

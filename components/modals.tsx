@@ -36,7 +36,7 @@ function BuyNowModalHost({
 
 const PREVIEW_ZOOM = 3;
 const PREVIEW_LENS = 280;
-const PREVIEW_HOVER_MS = 1000;
+const PREVIEW_HOVER_MS = 120;
 
 export function Modals() {
   const ui = useUi();
@@ -274,7 +274,6 @@ function Preview({
   category,
   material,
   priceCents,
-  purchasable,
   availability,
 }: {
   src: string;
@@ -301,8 +300,8 @@ function Preview({
       titleClassName="artwork-preview-title"
       onClose={ui.close}
       wide
+      className="artwork-preview-dialog"
     >
-      <PreviewZoom src={src} alt={alt} />
       <div className="artwork-preview-details">
         <div className="artwork-card__specs">
           <div className="artwork-card__spec">
@@ -328,6 +327,8 @@ function Preview({
           </div>
         </div>
       </div>
+      <PreviewZoom src={src} alt={alt} />
+      <p className="artwork-preview-hint">Move over the artwork to magnify</p>
     </Dialog>
   );
 }
@@ -339,11 +340,18 @@ function PreviewZoom({ src, alt }: { src: string; alt: string }) {
   const pointer = useRef({ x: 0, y: 0, inside: false });
   const armed = useRef(false);
   const [active, setActive] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [lens, setLens] = useState({ left: 0, top: 0, bgX: 0, bgY: 0, width: 0, height: 0, size: PREVIEW_LENS });
 
   useEffect(() => {
+    setFailed(false);
+    setActive(false);
+    armed.current = false;
+  }, [src]);
+
+  useEffect(() => {
     const stage = stageRef.current;
-    if (!stage) return;
+    if (!stage || failed) return;
 
     const clearHoverTimer = () => {
       if (hoverTimer.current) {
@@ -359,7 +367,6 @@ function PreviewZoom({ src, alt }: { src: string; alt: string }) {
       const rect = img.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
 
-      // Clamp to the visible image box inside the stage (not overflowing bounds).
       const visibleLeft = Math.max(rect.left, stageRect.left);
       const visibleTop = Math.max(rect.top, stageRect.top);
       const visibleRight = Math.min(rect.right, stageRect.right);
@@ -374,8 +381,6 @@ function PreviewZoom({ src, alt }: { src: string; alt: string }) {
       const half = size / 2;
       const lensLeft = Math.max(0, Math.min(x - half, Math.max(0, visibleWidth - size)));
       const lensTop = Math.max(0, Math.min(y - half, Math.max(0, visibleHeight - size)));
-
-      // Map lens against the full displayed image rect for accurate 3× sampling.
       const sampleX = Math.max(0, Math.min(clientX - rect.left, rect.width));
       const sampleY = Math.max(0, Math.min(clientY - rect.top, rect.height));
 
@@ -433,14 +438,23 @@ function PreviewZoom({ src, alt }: { src: string; alt: string }) {
       stage.removeEventListener("pointermove", onMove);
       stage.removeEventListener("pointerleave", onLeave);
     };
-  }, [src]);
+  }, [src, failed]);
 
   return (
-    <div ref={stageRef} className="artwork-preview-zoom">
-      <div className="artwork-preview-zoom__frame">
-        <img ref={imgRef} src={src} alt={alt} className="artwork-preview-zoom__image" draggable={false} />
-      </div>
-      {active && lens.width > 0 && (
+    <div ref={stageRef} className="artwork-preview-zoom" role="img" aria-label={alt}>
+      {failed ? (
+        <p className="artwork-preview-zoom__fallback">Artwork image could not be loaded.</p>
+      ) : (
+        <img
+          ref={imgRef}
+          src={src}
+          alt={alt}
+          className="artwork-preview-zoom__image"
+          draggable={false}
+          onError={() => setFailed(true)}
+        />
+      )}
+      {active && !failed && lens.width > 0 && (
         <div
           className="artwork-preview-zoom__lens"
           style={{

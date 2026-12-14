@@ -179,7 +179,7 @@ export function ArtworkConsultation({
   }
 
   function handleCallWalletPay() {
-    if (!ui.requireAuth("pay with a cryptocurrency wallet")) return;
+    // Wallet payment does not require a site account.
     setPayDialogOpen(false);
     setWalletModalOpen(true);
   }

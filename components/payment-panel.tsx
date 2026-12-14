@@ -84,7 +84,8 @@ export function PaymentPanel({
   }
 
   function handleWalletPay() {
-    if (!ui.requireAuth("pay with a cryptocurrency wallet")) return;
+    // Wallet payment is available to guests — no site registration required.
+    setError("");
     setWalletModalOpen(true);
   }
 
@@ -97,13 +98,21 @@ export function PaymentPanel({
     );
   }
 
+  const signedIn = Boolean(ui.user);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#DEDAD4] bg-[#FCFAF7] px-4 py-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="text-[#62645F]">
-            Account balance: <strong className="text-[#171917]">{formatUsd(ui.balanceCents)}</strong>
-          </span>
+          {signedIn ? (
+            <span className="text-[#62645F]">
+              Account balance: <strong className="text-[#171917]">{formatUsd(ui.balanceCents)}</strong>
+            </span>
+          ) : (
+            <span className="text-[#62645F]">
+              Guest checkout — pay with your crypto wallet, no account required.
+            </span>
+          )}
           {(amountLabel || requiredCents != null) && (
             <span className="text-[#62645F]">
               Amount due:{" "}
@@ -113,42 +122,64 @@ export function PaymentPanel({
             </span>
           )}
         </div>
-        <Link
-          href="/account/balance"
-          className="text-[12px] font-medium text-[#103F38] underline-offset-4 hover:underline"
-        >
-          Deposit funds →
-        </Link>
+        {signedIn ? (
+          <Link
+            href="/account/balance"
+            className="text-[12px] font-medium text-[#103F38] underline-offset-4 hover:underline"
+          >
+            Deposit funds →
+          </Link>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <button
-          type="button"
-          disabled={payingBalance || !hasEnoughBalance}
-          onClick={payWithBalance}
-          className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition hover:bg-[#185349] disabled:cursor-not-allowed disabled:bg-[#103F38]/35"
-        >
-          {payingBalance ? "Processing…" : "Pay with Account Balance"}
-        </button>
+        {signedIn ? (
+          <button
+            type="button"
+            disabled={payingBalance || !hasEnoughBalance}
+            onClick={payWithBalance}
+            className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition hover:bg-[#185349] disabled:cursor-not-allowed disabled:bg-[#103F38]/35"
+          >
+            {payingBalance ? "Processing…" : "Pay with Account Balance"}
+          </button>
+        ) : null}
 
         <button
           type="button"
           onClick={handleWalletPay}
-          className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-[10px] border border-[#103F38] bg-white px-5 text-[14px] font-semibold text-[#103F38] transition hover:bg-[#E9EDE6]/60"
+          className={`inline-flex min-h-[48px] flex-1 items-center justify-center rounded-[10px] px-5 text-[14px] font-semibold transition ${
+            signedIn
+              ? "border border-[#103F38] bg-white text-[#103F38] hover:bg-[#E9EDE6]/60"
+              : "bg-[#103F38] text-white hover:bg-[#185349]"
+          }`}
         >
           Pay with Wallet
         </button>
       </div>
 
-      {!hasEnoughBalance && requiredCents != null && (
+      {signedIn && !hasEnoughBalance && requiredCents != null ? (
         <p className="text-[12.5px] leading-relaxed text-[#806331]">
           Your account balance is {formatUsd(shortfallCents)} short for this purchase.{" "}
           <Link href="/account/balance" className="font-medium text-[#103F38] underline underline-offset-4">
             Deposit funds via wallet
           </Link>{" "}
-          or pay directly with your wallet.
+          or pay directly with your wallet — no further registration needed.
         </p>
-      )}
+      ) : null}
+
+      {!signedIn ? (
+        <p className="text-[12.5px] leading-relaxed text-[#62645F]">
+          Connect a wallet to pay now. You can{" "}
+          <button
+            type="button"
+            className="font-medium text-[#103F38] underline underline-offset-4"
+            onClick={() => ui.requireAuth("use your account balance")}
+          >
+            sign in
+          </button>{" "}
+          later if you prefer to pay from an account balance.
+        </p>
+      ) : null}
 
       {error && <p className="text-sm text-[#A33D36]">{error}</p>}
 

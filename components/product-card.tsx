@@ -98,7 +98,7 @@ export function ProductCard({
 
   const onPointerEnter = useCallback(() => {
     clearHoverTimer();
-    hoverTimer.current = setTimeout(() => setExpandVisible(true), 500);
+    hoverTimer.current = setTimeout(() => setExpandVisible(true), 80);
   }, [clearHoverTimer]);
 
   const onPointerLeave = useCallback(() => {
@@ -126,7 +126,6 @@ export function ProductCard({
             type="button"
             className="artwork-card__expand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]"
             aria-label="View full-size artwork"
-            tabIndex={expandVisible ? 0 : -1}
             onClick={openPreview}
           >
             <Icon name="expand" />

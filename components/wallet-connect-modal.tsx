@@ -49,7 +49,7 @@ export function WalletConnectModal({
 
       <div className="wallet-pick">
         <p className="wallet-pick__intro">
-          Choose the wallet network you would like to connect for this payment.
+          Choose the wallet network you would like to connect for this payment. No site account is required.
         </p>
 
         <div className="wallet-pick__list">
