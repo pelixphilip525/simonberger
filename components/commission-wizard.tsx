@@ -40,7 +40,22 @@ type Draft = {
   payableCents: number | null;
   status: string;
   paymentStatus: string;
+  updatedAt?: string;
 };
+
+function formatDraftSavedAt(value?: string) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(date);
+}
 
 type UserPrefill = { name: string; email: string; phone: string } | null;
 
@@ -101,8 +116,54 @@ function formatFileSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+const SOURCE_CONFIG_KEYS = new Set([
+  "requestType",
+  "sourceProductId",
+  "sourceProductSlug",
+  "sourceProductTitle",
+]);
+
+function draftHasProgress(d: Draft | null | undefined) {
+  if (!d) return false;
+  if (d.description?.trim()) return true;
+  if (d.instructions?.trim()) return true;
+  if (d.uploads?.length) return true;
+  const config = d.configuration || {};
+  if (Object.keys(config).some((key) => !SOURCE_CONFIG_KEYS.has(key) && config[key])) return true;
+  const contact = d.contact || {};
+  if (contact.line1?.trim() || contact.city?.trim() || contact.country?.trim()) return true;
+  return false;
+}
+
+function emptyContact(prefill?: UserPrefill | null): Record<string, string> {
+  return {
+    name: prefill?.name || "",
+    email: prefill?.email || "",
+    phone: prefill?.phone || "",
+    country: "",
+    line1: "",
+    line2: "",
+    city: "",
+    region: "",
+    postal: "",
+    notes: "",
+  };
+}
+
+function sourceConfiguration(sourceWork: SourceWork | null | undefined) {
+  if (!sourceWork) return {} as Record<string, string>;
+  return {
+    requestType: "CUSTOMIZATION",
+    sourceProductId: sourceWork.id,
+    sourceProductSlug: sourceWork.slug,
+    sourceProductTitle: sourceWork.title,
+  };
+}
+
 export function CommissionWizard({
-  initial,
+  initial = null,
+  availableDraft = null,
+  draftCount = 0,
   options,
   chargeRateCard,
   userPrefill,
@@ -111,7 +172,11 @@ export function CommissionWizard({
   pricingRules = DEFAULT_PRICING_RULES,
   sourceWork = null,
 }: {
-  initial: Draft | null;
+  initial?: Draft | null;
+  /** Existing DRAFT on the server — only loaded after the collector chooses Continue. */
+  availableDraft?: Draft | null;
+  /** Total DRAFT count for this collector — used for “View all drafts”. */
+  draftCount?: number;
   options: Option[];
   chargeRateCard: boolean;
   userPrefill?: UserPrefill;
@@ -127,33 +192,26 @@ export function CommissionWizard({
   const isCustomize = Boolean(sourceWork);
   const STEPS = isCustomize ? CUSTOMIZE_STEPS : NEW_STEPS;
 
-  const [step, setStep] = useState(initial?.status === "DRAFT" || !initial ? 0 : 4);
-  const [maxReached, setMaxReached] = useState(initial?.status === "DRAFT" || !initial ? 0 : 4);
+  const pendingDraft = draftHasProgress(availableDraft) ? availableDraft : null;
+  const [draftGate, setDraftGate] = useState<"pick" | "ready">(
+    pendingDraft && !initial ? "pick" : "ready",
+  );
+  const [discardingDraft, setDiscardingDraft] = useState(false);
+
+  const [step, setStep] = useState(0);
+  const [maxReached, setMaxReached] = useState(0);
   const [draft, setDraft] = useState<Draft | null>(initial);
   const [description, setDescription] = useState(initial?.description || "");
   const [instructions, setInstructions] = useState(initial?.instructions || "");
-  const [configuration, setConfiguration] = useState<Record<string, string>>(() => {
-    const base = { ...(initial?.configuration || {}) };
-    if (sourceWork) {
-      base.requestType = "CUSTOMIZATION";
-      base.sourceProductId = sourceWork.id;
-      base.sourceProductSlug = sourceWork.slug;
-      base.sourceProductTitle = sourceWork.title;
-    }
-    return base;
-  });
-  const [contact, setContact] = useState<Record<string, string>>(() => ({
-    name: initial?.contact?.name || userPrefill?.name || "",
-    email: initial?.contact?.email || userPrefill?.email || "",
-    phone: initial?.contact?.phone || userPrefill?.phone || "",
-    country: initial?.contact?.country || "",
-    line1: initial?.contact?.line1 || "",
-    line2: initial?.contact?.line2 || "",
-    city: initial?.contact?.city || "",
-    region: initial?.contact?.region || "",
-    postal: initial?.contact?.postal || "",
-    notes: initial?.contact?.notes || "",
+  const [configuration, setConfiguration] = useState<Record<string, string>>(() => ({
+    ...sourceConfiguration(sourceWork),
+    ...(initial?.configuration || {}),
   }));
+  const [contact, setContact] = useState<Record<string, string>>(() => ({
+    ...emptyContact(userPrefill),
+    ...(initial?.contact || {}),
+  }));
+  const [addressId, setAddressId] = useState("");
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -335,20 +393,90 @@ export function CommissionWizard({
     }
   }
 
-  function applySavedAddress(addr: SavedAddress) {
+  function hydrateFromDraft(next: Draft) {
+    setDraft(next);
+    setDescription(next.description || "");
+    setInstructions(next.instructions || "");
+    setConfiguration({
+      ...sourceConfiguration(sourceWork),
+      ...(next.configuration || {}),
+    });
+    setContact({
+      ...emptyContact(userPrefill),
+      ...(next.contact || {}),
+    });
+    setAddressId("");
+    setPaymentQuote(
+      next.payableCents
+        ? { artworkCents: next.payableCents, shippingCents: 0, payableCents: next.payableCents }
+        : null,
+    );
+    setStep(0);
+    setMaxReached(0);
+    setError("");
+  }
+
+  function resetBlankBrief() {
+    setDraft(null);
+    setDescription("");
+    setInstructions("");
+    setConfiguration(sourceConfiguration(sourceWork));
+    setContact(emptyContact(userPrefill));
+    setAddressId("");
+    setPaymentQuote(null);
+    setStep(0);
+    setMaxReached(0);
+    setError("");
+  }
+
+  function continueSavedDraft() {
+    if (!pendingDraft) return;
+    hydrateFromDraft(pendingDraft);
+    setDraftGate("ready");
+    ui.setNotice("Saved draft restored. You can continue where you left off.", "normal");
+  }
+
+  function startFreshBrief() {
+    if (discardingDraft) return;
+    setDiscardingDraft(true);
+    setError("");
+    // Keep the existing draft — collectors can return to it from Account → Commissions.
+    resetBlankBrief();
+    setDraftGate("ready");
+    ui.setNotice("Starting a new commission. Your previous draft is still saved.", "normal");
+    setDiscardingDraft(false);
+  }
+
+  function selectDeliveryAddress(nextId: string) {
+    setAddressId(nextId);
+    if (!nextId) {
+      setContact((prev) => ({
+        ...prev,
+        country: "",
+        line1: "",
+        line2: "",
+        city: "",
+        region: "",
+        postal: "",
+      }));
+      return;
+    }
+    const addr = savedAddresses.find((item) => item.id === nextId);
+    if (!addr) return;
     setContact((prev) => ({
       ...prev,
       name: addr.fullName || prev.name,
       phone: addr.phone || prev.phone,
-      country: addr.country || prev.country,
-      line1: addr.line1 || prev.line1,
+      country: addr.country || "",
+      line1: addr.line1 || "",
       line2: addr.line2 || "",
-      city: addr.city || prev.city,
+      city: addr.city || "",
       region: addr.region || "",
       postal: addr.postal || "",
     }));
-    ui.setNotice("Saved address applied.", "normal");
   }
+
+  const selectedSavedAddress = savedAddresses.find((item) => item.id === addressId) || null;
 
   async function preparePayment(commissionId: string) {
     const data = await api<{
@@ -427,6 +555,117 @@ export function CommissionWizard({
   }
 
   const progressPct = Math.round(((step + 1) / STEPS.length) * 100);
+
+  if (draftGate === "pick" && pendingDraft) {
+    const rawPreview = pendingDraft.description?.trim() || "";
+    const previewText = rawPreview
+      ? rawPreview.slice(0, 140) + (rawPreview.length > 140 ? "…" : "")
+      : "Untitled commission";
+    const lastSaved = formatDraftSavedAt(pendingDraft.updatedAt);
+    const showAllDrafts = draftCount > 1;
+
+    return (
+      <div className="cm-layout cm-layout--gate" ref={cardTopRef}>
+        <section className="cm-draft-gate" aria-labelledby="cm-draft-gate-title">
+          <header className="cm-draft-gate__intro">
+            <span className="cm-draft-gate__intro-icon" aria-hidden>
+              <Icon name="layers" className="cm-draft-gate__intro-svg" />
+            </span>
+            <div className="cm-draft-gate__intro-copy">
+              <h2 id="cm-draft-gate-title" className="cm-draft-gate__title">
+                You have a saved draft
+              </h2>
+              <p className="cm-draft-gate__desc">Choose how you&apos;d like to proceed with your commission.</p>
+            </div>
+          </header>
+
+          {error && (
+            <p className="cm-error" role="alert">
+              <Icon name="alertCircle" className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </p>
+          )}
+
+          <div className="cm-draft-gate__choices">
+            <article className="cm-draft-choice cm-draft-choice--continue">
+              <div className="cm-draft-choice__head">
+                <span className="cm-draft-choice__icon" aria-hidden>
+                  <Icon name="fileText" className="cm-draft-choice__svg" />
+                </span>
+                <div className="cm-draft-choice__copy">
+                  <h3 className="cm-draft-choice__title">Continue your draft</h3>
+                  <p className="cm-draft-choice__text">
+                    Pick up where you left off and continue editing your commission brief.
+                  </p>
+                </div>
+              </div>
+
+              <div className="cm-draft-choice__divider" aria-hidden />
+
+              <div className="cm-draft-choice__meta">
+                <div className="cm-draft-choice__meta-item">
+                  <span className="cm-draft-choice__meta-label">Draft preview</span>
+                  <p className="cm-draft-choice__meta-value">{previewText}</p>
+                  <p className="cm-draft-choice__meta-ref">Reference {pendingDraft.reference}</p>
+                  {showAllDrafts && (
+                    <Link href="/account/commissions" className="cm-draft-choice__all">
+                      View all drafts
+                    </Link>
+                  )}
+                </div>
+                {lastSaved && (
+                  <div className="cm-draft-choice__meta-item">
+                    <span className="cm-draft-choice__meta-label">Last saved</span>
+                    <p className="cm-draft-choice__meta-value">{lastSaved}</p>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="cm-draft-choice__btn cm-draft-choice__btn--primary"
+                disabled={discardingDraft}
+                onClick={continueSavedDraft}
+              >
+                <span>Continue draft</span>
+                <Icon name="arrowRight" className="cm-draft-choice__btn-icon" />
+              </button>
+            </article>
+
+            <article className="cm-draft-choice cm-draft-choice--fresh">
+              <div className="cm-draft-choice__head">
+                <span className="cm-draft-choice__icon" aria-hidden>
+                  <Icon name="plus" className="cm-draft-choice__svg cm-draft-choice__svg--plus" />
+                </span>
+                <div className="cm-draft-choice__copy">
+                  <h3 className="cm-draft-choice__title">Create a new commission</h3>
+                  <p className="cm-draft-choice__text">Start a fresh brief for a new artwork.</p>
+                </div>
+              </div>
+
+              <div className="cm-draft-choice__divider" aria-hidden />
+
+              <p className="cm-draft-choice__tip">
+                <Icon name="info" className="cm-draft-choice__tip-icon" />
+                <span>
+                  Starting a new commission won&apos;t delete your existing draft. You can return to it later.
+                </span>
+              </p>
+
+              <button
+                type="button"
+                className="cm-draft-choice__btn cm-draft-choice__btn--outline"
+                disabled={discardingDraft}
+                onClick={startFreshBrief}
+              >
+                <span>{discardingDraft ? "Starting…" : "Start new commission"}</span>
+              </button>
+            </article>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="cm-layout" ref={cardTopRef}>
@@ -948,27 +1187,6 @@ export function CommissionWizard({
               </p>
             </header>
 
-            {savedAddresses.length > 0 && (
-              <div className="cm-saved-addresses">
-                <p className="cm-saved-addresses__label">Use a saved address from your account</p>
-                <div className="cm-saved-addresses__list">
-                  {savedAddresses.map((addr) => (
-                    <button
-                      key={addr.id}
-                      type="button"
-                      className="cm-saved-addr-btn"
-                      onClick={() => applySavedAddress(addr)}
-                    >
-                      <Icon name="pin" className="h-4 w-4 shrink-0 text-[#103F38]" />
-                      <span>
-                        <strong>{addr.fullName}</strong> — {addr.line1}, {addr.city} ({addr.country})
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
             <div className="cm-details-sections">
               <section className="cm-details-section">
                 <h3 className="cm-subsection-title">Contact Information</h3>
@@ -1019,6 +1237,56 @@ export function CommissionWizard({
 
               <section className="cm-details-section">
                 <h3 className="cm-subsection-title">Delivery Information</h3>
+                {savedAddresses.length > 0 && (
+                  <div className="cm-field cm-field--full cm-address-choice">
+                    <label htmlFor="cm-saved-address" className="cm-label">
+                      Delivery address
+                    </label>
+                    <div className="cm-select-wrap">
+                      <select
+                        id="cm-saved-address"
+                        className="cm-input cm-select"
+                        value={addressId}
+                        onChange={(event) => selectDeliveryAddress(event.target.value)}
+                      >
+                        <option value="">Enter a new address</option>
+                        {savedAddresses.map((addr) => (
+                          <option key={addr.id} value={addr.id}>
+                            {addr.fullName} — {addr.line1}, {addr.city} ({addr.country})
+                          </option>
+                        ))}
+                      </select>
+                      <span className="cm-select-chevron" aria-hidden>
+                        <Icon name="chevronDown" className="h-4 w-4" />
+                      </span>
+                    </div>
+                    <p className="cm-field-hint">
+                      {selectedSavedAddress
+                        ? "Using an address saved in your profile. Change the menu to enter a different address."
+                        : "Choose a saved profile address, or enter a new delivery address below."}
+                    </p>
+                  </div>
+                )}
+                {selectedSavedAddress ? (
+                  <div className="cm-saved-address-summary" role="status">
+                    <Icon name="pin" className="h-4 w-4 shrink-0 text-[#103F38]" />
+                    <div>
+                      <p className="cm-saved-address-summary__title">{selectedSavedAddress.fullName}</p>
+                      <p className="cm-saved-address-summary__text">
+                        {[
+                          selectedSavedAddress.line1,
+                          selectedSavedAddress.line2,
+                          selectedSavedAddress.city,
+                          selectedSavedAddress.region,
+                          selectedSavedAddress.postal,
+                          selectedSavedAddress.country,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
                 <div className="cm-form-grid">
                   <div className="cm-field">
                     <label htmlFor="cm-country" className="cm-label">
@@ -1128,6 +1396,21 @@ export function CommissionWizard({
                     />
                   </div>
                 </div>
+                )}
+                {selectedSavedAddress && (
+                  <div className="cm-field cm-field--full" style={{ marginTop: "1rem" }}>
+                    <label htmlFor="cm-notes-saved" className="cm-label">
+                      Notes for delivery <span className="cm-optional">(Optional)</span>
+                    </label>
+                    <textarea
+                      id="cm-notes-saved"
+                      className="cm-textarea"
+                      value={contact.notes || ""}
+                      onChange={(event) => setContact({ ...contact, notes: event.target.value })}
+                      placeholder="Preferred contact hours, architectural access notes, or crating considerations..."
+                    />
+                  </div>
+                )}
               </section>
 
               <p className="cm-privacy-note">

@@ -191,7 +191,7 @@ export async function POST(request: Request) {
     revalidatePath("/");
     revalidatePath("/works");
     revalidatePath(`/works/${product.slug}`);
-    revalidatePath("/account/orders");
+    revalidatePath("/account");
 
     return NextResponse.json({
       ok: true,

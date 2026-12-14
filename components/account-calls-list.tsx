@@ -17,7 +17,17 @@ export type CollectorCall = {
   notes: string;
   status: string;
   meetingLink: string | null;
+  updatedAt?: string;
 };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function isVisibleOnUserSide(call: CollectorCall) {
+  if (call.status !== "CANCELLED") return true;
+  const stamp = call.updatedAt ? new Date(call.updatedAt).getTime() : NaN;
+  if (Number.isNaN(stamp)) return false;
+  return Date.now() - stamp < DAY_MS;
+}
 
 function statusLabel(status: string) {
   return status
@@ -145,7 +155,11 @@ export function AccountCallsList({ initialCalls }: { initialCalls: CollectorCall
         method: "PATCH",
         body: JSON.stringify({ id, action: "cancel" }),
       });
-      setCalls((prev) => prev.map((c) => (c.id === id ? { ...c, status: "CANCELLED" } : c)));
+      setCalls((prev) =>
+        prev.map((c) =>
+          c.id === id ? { ...c, status: "CANCELLED", updatedAt: new Date().toISOString() } : c,
+        ),
+      );
       ui.setNotice("Call request cancelled.", "normal");
     } catch (reason) {
       ui.setNotice(reason instanceof Error ? reason.message : "Could not cancel call.", "error");
@@ -154,7 +168,9 @@ export function AccountCallsList({ initialCalls }: { initialCalls: CollectorCall
     }
   }
 
-  if (calls.length === 0) {
+  const visibleCalls = calls.filter(isVisibleOnUserSide);
+
+  if (visibleCalls.length === 0) {
     return (
       <div className="account-empty">
         <span className="account-empty__icon" aria-hidden>
@@ -174,7 +190,7 @@ export function AccountCallsList({ initialCalls }: { initialCalls: CollectorCall
 
   return (
     <ul className="account-list">
-      {calls.map((call) => {
+      {visibleCalls.map((call) => {
         const canCancel = call.status === "REQUESTED" || call.status === "CONFIRMED";
         return (
           <li key={call.id} className="account-list__row">
@@ -200,37 +216,31 @@ export function AccountCallsList({ initialCalls }: { initialCalls: CollectorCall
               {call.notes && <p className="mt-1 text-sm text-[#62645F]">{call.notes}</p>}
             </div>
 
-            <div className="account-list__right flex-wrap gap-3">
+            <div className="account-list__right">
               <span className="account-status">{statusLabel(call.status)}</span>
-              {call.meetingLink && call.status !== "CANCELLED" && (
-                <a
-                  href={call.meetingLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="account-row-link"
-                >
-                  Join Call →
-                </a>
-              )}
-              {call.status !== "CANCELLED" && (
-                <button
-                  type="button"
-                  onClick={() => downloadIcs(call)}
-                  className="account-row-link"
-                >
-                  Add to Calendar
-                </button>
-              )}
-              {canCancel && (
-                <button
-                  type="button"
-                  onClick={() => cancelCall(call.id)}
-                  disabled={busyId === call.id}
-                  className="text-xs font-medium text-[#8B3A3A] hover:underline disabled:opacity-50"
-                >
-                  {busyId === call.id ? "Cancelling…" : "Cancel"}
-                </button>
-              )}
+              <div className="account-list__actions">
+                {call.meetingLink && call.status !== "CANCELLED" && (
+                  <a href={call.meetingLink} target="_blank" rel="noreferrer" className="account-row-link">
+                    Join Call →
+                  </a>
+                )}
+                {call.status !== "CANCELLED" && (
+                  <button type="button" onClick={() => downloadIcs(call)} className="account-row-link">
+                    Add to Calendar
+                  </button>
+                )}
+                {canCancel && (
+                  <button
+                    type="button"
+                    onClick={() => cancelCall(call.id)}
+                    disabled={busyId === call.id}
+                    className="account-row-cancel"
+                    aria-label={`Cancel call on ${call.preferredDate}`}
+                  >
+                    {busyId === call.id ? "Cancelling…" : "Cancel call"}
+                  </button>
+                )}
+              </div>
             </div>
           </li>
         );

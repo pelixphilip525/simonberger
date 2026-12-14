@@ -16,6 +16,7 @@ export type CommissionDraft = {
   timelineNote: string | null;
   status: string;
   paymentStatus: string;
+  updatedAt: string;
 };
 
 export function toDraft(row: Commission & { uploads: CommissionUpload[] }): CommissionDraft {
@@ -36,6 +37,7 @@ export function toDraft(row: Commission & { uploads: CommissionUpload[] }): Comm
     timelineNote: row.timelineNote,
     status: row.status,
     paymentStatus: row.paymentStatus,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 

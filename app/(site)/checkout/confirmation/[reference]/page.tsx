@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { countryName } from "@/lib/countries";
 import { formatUsd, formatWhen } from "@/lib/utils";
 import { StatusTracker } from "@/components/status-tracker";
 import { PaymentPanel } from "@/components/payment-panel";
+import { CancelOrderButton } from "@/components/cancel-order-button";
 import { Icon } from "@/components/icons";
 import { mediaUrl } from "@/lib/files";
 
@@ -26,17 +27,23 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ r
   if (!order) notFound();
   if (order.userId && session?.id !== order.userId && session?.role !== "ADMIN") notFound();
 
+  // Cancelled orders are hidden from the collector UI.
+  if (order.status === "CANCELLED" && session?.role !== "ADMIN") {
+    redirect("/works");
+  }
+
   const address = (order.address || {}) as Record<string, string>;
-  const isCancelled = order.status === "CANCELLED";
+  const isCancelled = false;
   const latestPayment = order.payments[0];
   const paymentVerified = order.paymentStatus === "PAID" || latestPayment?.status === "CONFIRMED";
   // "Payment Confirmed" is only shown once a payment has been verified.
   const trackerStatus = order.status === "PAYMENT_CONFIRMED" && !paymentVerified ? "RECEIVED" : order.status;
   // Payable as soon as artwork + shipping total exists — no admin approval.
-  const canPay = order.totalCents != null && order.paymentStatus !== "PAID" && !isCancelled;
-  const canCancel = !isCancelled && order.paymentStatus !== "PAID" && order.status === "RECEIVED";
+  const canPay = order.totalCents != null && order.paymentStatus !== "PAID";
+  // Cancel is only offered on this details page, before payment.
+  const canCancel = order.paymentStatus !== "PAID";
 
-  const kicker = isCancelled ? "Order cancelled" : "Order received";
+  const kicker = "Order received";
 
   const notice = buildNotice({
     isCancelled,
@@ -162,35 +169,36 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ r
             )}
           </div>
 
-          {/* Cancellation */}
+          {/* Cancellation — available on any unpaid order before PAY */}
           {canCancel && (
-            <p className="mt-[18px] text-center font-[family-name:var(--font-gallery-sans),Arial,sans-serif] text-[13px] leading-[1.6] text-[#62645F] sm:text-[14px]">
-              You can cancel this order from{" "}
-              <Link
-                href="/account/orders"
-                className="underline decoration-[#C8C3B9] underline-offset-4 transition-colors duration-180 hover:text-[#103F38] hover:decoration-[#103F38] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]"
+            <div className="mt-[18px] flex flex-col items-center gap-3 text-center">
+              <p className="font-[family-name:var(--font-gallery-sans),Arial,sans-serif] text-[13px] leading-[1.6] text-[#62645F] sm:text-[14px]">
+                You can cancel this order any time before payment is completed.
+              </p>
+              <CancelOrderButton
+                reference={order.reference}
+                className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[#D7D2CC] bg-transparent px-5 font-[family-name:var(--font-gallery-sans),Arial,sans-serif] text-[14px] font-semibold text-[#A33D36] transition-colors duration-180 hover:border-[#A33D36] hover:bg-[#F8EEEE] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A33D36]"
               >
-                your account
-              </Link>{" "}
-              before payment is confirmed.
-            </p>
+                Cancel order
+              </CancelOrderButton>
+            </div>
           )}
 
           {/* Optional navigation */}
           <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:mt-10 sm:flex-row sm:items-center sm:gap-3">
             <Link
-              href={session ? "/account/orders" : "/works"}
+              href="/works"
               className="inline-flex h-12 items-center justify-center gap-2 rounded-[10px] bg-[#103F38] px-6 font-[family-name:var(--font-gallery-sans),Arial,sans-serif] text-[14px] font-semibold text-white transition-colors duration-180 hover:bg-[#185349] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38] active:bg-[#0B302A] sm:h-[52px]"
             >
-              <span>{session ? "View My Orders" : "Continue Exploring"}</span>
+              <span>Continue Exploring</span>
               <Icon name="arrowRight" className="h-[18px] w-[18px]" />
             </Link>
             {session && (
               <Link
-                href="/works"
+                href="/account"
                 className="inline-flex h-12 items-center justify-center rounded-[10px] border border-[#D7D2CC] bg-transparent px-6 font-[family-name:var(--font-gallery-sans),Arial,sans-serif] text-[14px] font-semibold text-[#103F38] transition-colors duration-180 hover:border-[#103F38] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38] sm:h-[52px]"
               >
-                Continue Exploring
+                Back to account
               </Link>
             )}
           </div>

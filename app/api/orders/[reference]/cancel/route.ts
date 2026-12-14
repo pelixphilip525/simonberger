@@ -11,9 +11,16 @@ export async function POST(request: Request, context: { params: Promise<{ refere
   const order = await prisma.order.findUnique({ where: { reference } });
   if (!order) return jsonError("Not found.", 404);
   if (order.userId && order.userId !== session?.id && session?.role !== "ADMIN") return jsonError("Not found.", 404);
+  if (order.status === "CANCELLED") return jsonError("This order is already cancelled.");
   if (order.paymentStatus === "PAID") return jsonError("A paid order cannot be cancelled here.");
-  if (order.status !== "RECEIVED") return jsonError("This order can no longer be cancelled online.");
-  await prisma.order.update({ where: { id: order.id }, data: { status: "CANCELLED", paymentStatus: order.paymentStatus === "PENDING" ? "EXPIRED" : order.paymentStatus } });
+  // Any unpaid order can be cancelled before payment is completed.
+  await prisma.order.update({
+    where: { id: order.id },
+    data: {
+      status: "CANCELLED",
+      paymentStatus: order.paymentStatus === "PENDING" ? "EXPIRED" : order.paymentStatus,
+    },
+  });
   await prisma.product.updateMany({
     where: { reservedOrderId: order.id },
     data: { reservedOrderId: null, reservedUntil: null },

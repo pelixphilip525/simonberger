@@ -15,12 +15,10 @@ const NAV_ITEMS = [
   { href: "/account/calls", label: "Calls", icon: "phone", exact: false },
   { href: "/wishlist", label: "Wishlist", icon: "heart", exact: false },
   { href: "/account/commissions", label: "Commissions", icon: "filePen", exact: false },
-  { href: "/account/orders", label: "Orders", icon: "bag", exact: false },
 ] as const;
 
 const PAGE_LABELS: Record<string, string> = {
   "/account/balance": "Balance & Deposits",
-  "/account/orders": "Orders",
   "/account/commissions": "Commissions",
   "/account/calls": "Calls",
   "/account/addresses": "Addresses",

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { sendMail } from "@/lib/email";
 import { cleanText } from "@/lib/utils";
+import { rescheduleOverdueCalls } from "@/lib/calls";
 import { finishAdminMutation, runAdminMutation } from "@/lib/admin-notice";
 import {
   EmptyState,
@@ -17,17 +18,20 @@ import {
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Call schedules" };
 
-const STATUSES = ["REQUESTED", "CONFIRMED", "COMPLETED", "CANCELLED"] as const;
-type Status = (typeof STATUSES)[number];
+/** Admin may set these — cancellation is collector-only. */
+const ADMIN_STATUSES = ["REQUESTED", "CONFIRMED", "COMPLETED"] as const;
+const VIEW_STATUSES = ["REQUESTED", "CONFIRMED", "COMPLETED", "CANCELLED"] as const;
+type AdminStatus = (typeof ADMIN_STATUSES)[number];
+type ViewStatus = (typeof VIEW_STATUSES)[number];
 
-const STATUS_LABEL: Record<Status, string> = {
+const STATUS_LABEL: Record<ViewStatus, string> = {
   REQUESTED: "Requested",
   CONFIRMED: "Confirmed",
   COMPLETED: "Completed",
   CANCELLED: "Cancelled",
 };
 
-const STATUS_TONE: Record<Status, Tone> = {
+const STATUS_TONE: Record<ViewStatus, Tone> = {
   REQUESTED: "attention",
   CONFIRMED: "teal",
   COMPLETED: "success",
@@ -50,8 +54,12 @@ type CallRow = {
   createdAt: Date;
 };
 
-function isStatus(value: string): value is Status {
-  return (STATUSES as readonly string[]).includes(value);
+function isAdminStatus(value: string): value is AdminStatus {
+  return (ADMIN_STATUSES as readonly string[]).includes(value);
+}
+
+function isViewStatus(value: string): value is ViewStatus {
+  return (VIEW_STATUSES as readonly string[]).includes(value);
 }
 
 function splitNotes(notes: string) {
@@ -79,9 +87,14 @@ async function updateCall(formData: FormData) {
     await requireAdmin();
     const id = cleanText(String(formData.get("id") || ""), 80);
     const status = cleanText(String(formData.get("status") || "REQUESTED"), 20).toUpperCase();
+    const preferredDate = cleanText(String(formData.get("preferredDate") || ""), 20);
+    const preferredTime = cleanText(String(formData.get("preferredTime") || ""), 20);
     const rawLink = cleanText(String(formData.get("meetingLink") || ""), 300);
     const meetingLink = rawLink && /^https?:\/\//i.test(rawLink) ? rawLink : null;
-    if (!id || !isStatus(status)) return;
+    if (!id || !isAdminStatus(status)) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(preferredDate) || !preferredTime) {
+      throw new Error("Enter a valid date and time for the call.");
+    }
 
     const existing = await prisma.$queryRaw<
       {
@@ -102,41 +115,60 @@ async function updateCall(formData: FormData) {
       WHERE c."id" = ${id}
       LIMIT 1
     `;
+    const row = existing[0];
+    if (!row) return;
+    if (row.status === "CANCELLED") {
+      throw new Error("Cancelled calls cannot be edited by the studio. Ask the collector to request a new slot.");
+    }
 
     await prisma.$executeRaw`
       UPDATE "CallSchedule"
-      SET "status" = ${status}, "meetingLink" = ${meetingLink}, "updatedAt" = ${new Date()}
+      SET "status" = ${status},
+          "meetingLink" = ${meetingLink},
+          "preferredDate" = ${preferredDate},
+          "preferredTime" = ${preferredTime},
+          "updatedAt" = ${new Date()}
       WHERE "id" = ${id}
     `;
 
-    const row = existing[0];
-    if (row && row.status !== status && (status === "CONFIRMED" || status === "CANCELLED")) {
-      const subject =
-        status === "CONFIRMED"
-          ? `Your private call is confirmed${row.productTitle ? ` — ${row.productTitle}` : ""}`
-          : `Update on your studio call request${row.productTitle ? ` — ${row.productTitle}` : ""}`;
-      const body =
-        status === "CONFIRMED"
-          ? [
-              `Hello ${row.name},`,
-              "",
-              `Your private studio consultation${row.productTitle ? ` regarding "${row.productTitle}"` : ""} has been confirmed.`,
-              `Date & time: ${row.preferredDate} at ${row.preferredTime} (${row.timezone})`,
-              `Channel: ${row.channel}`,
-              meetingLink ? `Meeting link: ${meetingLink}` : null,
-              "",
-              "We look forward to speaking with you.",
-            ]
-              .filter(Boolean)
-              .join("\n")
-          : [
-              `Hello ${row.name},`,
-              "",
-              `Your private studio call scheduled for ${row.preferredDate} at ${row.preferredTime} (${row.timezone}) has been cancelled.`,
-              "If you would like to choose a new time, please request a new slot from the artwork page.",
-            ].join("\n");
+    const scheduleChanged = row.preferredDate !== preferredDate || row.preferredTime !== preferredTime;
+    const statusChanged = row.status !== status;
 
-      await sendMail({ to: row.email, subject, text: body }).catch(() => undefined);
+    if (statusChanged && status === "CONFIRMED") {
+      await sendMail({
+        to: row.email,
+        subject: `Your private call is confirmed${row.productTitle ? ` — ${row.productTitle}` : ""}`,
+        text: [
+          `Hello ${row.name},`,
+          "",
+          `Your private studio consultation${row.productTitle ? ` regarding "${row.productTitle}"` : ""} has been confirmed.`,
+          `Date & time: ${preferredDate} at ${preferredTime} (${row.timezone})`,
+          `Channel: ${row.channel}`,
+          meetingLink ? `Meeting link: ${meetingLink}` : null,
+          "",
+          "We look forward to speaking with you.",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      }).catch(() => undefined);
+    } else if (scheduleChanged) {
+      await sendMail({
+        to: row.email,
+        subject: `Your studio call was rescheduled${row.productTitle ? ` — ${row.productTitle}` : ""}`,
+        text: [
+          `Hello ${row.name},`,
+          "",
+          `Your private studio consultation${row.productTitle ? ` regarding "${row.productTitle}"` : ""} has been rescheduled.`,
+          `Previous slot: ${row.preferredDate} at ${row.preferredTime} (${row.timezone})`,
+          `New slot: ${preferredDate} at ${preferredTime} (${row.timezone})`,
+          `Channel: ${row.channel}`,
+          meetingLink ? `Meeting link: ${meetingLink}` : null,
+          "",
+          "If this time does not work, please contact the studio or cancel from your account and request a new slot.",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      }).catch(() => undefined);
     }
 
     await finishAdminMutation({
@@ -158,9 +190,11 @@ export default async function AdminCallsPage({
   searchParams: Promise<{ status?: string }>;
 }) {
   await requireAdmin();
+  await rescheduleOverdueCalls();
+
   const params = await searchParams;
   const requested = (params.status || "").toUpperCase();
-  const activeFilter: Status | "ALL" = isStatus(requested) ? requested : "ALL";
+  const activeFilter: ViewStatus | "ALL" = isViewStatus(requested) ? requested : "ALL";
 
   const allCalls = await prisma.$queryRaw<CallRow[]>`
     SELECT c."id", c."name", c."email", c."phone", c."preferredDate", c."preferredTime",
@@ -172,12 +206,12 @@ export default async function AdminCallsPage({
     LIMIT 150
   `;
 
-  const countFor = (status: Status) => allCalls.filter((call) => call.status === status).length;
+  const countFor = (status: ViewStatus) => allCalls.filter((call) => call.status === status).length;
   const calls = activeFilter === "ALL" ? allCalls : allCalls.filter((call) => call.status === activeFilter);
 
   const tabs = [
     { label: "All", href: "/admin/calls", count: allCalls.length, active: activeFilter === "ALL" },
-    ...STATUSES.map((status) => ({
+    ...VIEW_STATUSES.map((status) => ({
       label: STATUS_LABEL[status],
       href: `/admin/calls?status=${status}`,
       count: countFor(status),
@@ -190,7 +224,7 @@ export default async function AdminCallsPage({
       <PageHeader
         eyebrow="Client correspondence"
         title="Call schedules"
-        description="Private consultation requests from collectors. Confirming or cancelling a call emails the collector automatically."
+        description="Confirm calls, update meeting links, and reschedule slots. Collectors cancel from their account — the studio cannot cancel a call."
       />
 
       <Tabs items={tabs} />
@@ -207,6 +241,8 @@ export default async function AdminCallsPage({
           {calls.map((call) => {
             const parts = dateParts(call.preferredDate, call.preferredTime);
             const notes = splitNotes(call.notes);
+            const cancelled = call.status === "CANCELLED";
+            const statusKey = isViewStatus(call.status) ? call.status : "CANCELLED";
             return (
               <li
                 key={call.id}
@@ -236,9 +272,7 @@ export default async function AdminCallsPage({
                         {call.phone}
                       </p>
                     </div>
-                    <Pill tone={STATUS_TONE[isStatus(call.status) ? call.status : "CANCELLED"]}>
-                      {STATUS_LABEL[isStatus(call.status) ? call.status : "CANCELLED"]}
-                    </Pill>
+                    <Pill tone={STATUS_TONE[statusKey]}>{STATUS_LABEL[statusKey]}</Pill>
                   </div>
 
                   <p className="mt-3 text-sm text-stone">
@@ -261,35 +295,65 @@ export default async function AdminCallsPage({
                     <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{notes.body}</p>
                   )}
 
-                  <form
-                    action={updateCall}
-                    className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-[160px_minmax(0,1fr)_auto] sm:items-end"
-                  >
-                    <input type="hidden" name="id" value={call.id} />
-                    <label>
-                      <span className="label">Status</span>
-                      <select name="status" defaultValue={call.status} className="field">
-                        {STATUSES.map((status) => (
-                          <option key={status} value={status}>
-                            {STATUS_LABEL[status]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <span className="label">Meeting link</span>
-                      <input
-                        name="meetingLink"
-                        type="url"
-                        defaultValue={call.meetingLink || ""}
-                        placeholder="https://meet.google.com/..."
-                        className="field"
-                      />
-                    </label>
-                    <button type="submit" className={btnPrimary}>
-                      Save
-                    </button>
-                  </form>
+                  {cancelled ? (
+                    <p className="mt-4 border-t border-line pt-4 text-sm text-stone">
+                      Cancelled by the collector. Studio editing is closed for this request.
+                    </p>
+                  ) : (
+                    <form
+                      action={updateCall}
+                      className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-[140px_minmax(0,1fr)_140px_minmax(0,1.2fr)_auto] sm:items-end"
+                    >
+                      <input type="hidden" name="id" value={call.id} />
+                      <label>
+                        <span className="label">Status</span>
+                        <select
+                          name="status"
+                          defaultValue={isAdminStatus(call.status) ? call.status : "REQUESTED"}
+                          className="field"
+                        >
+                          {ADMIN_STATUSES.map((status) => (
+                            <option key={status} value={status}>
+                              {STATUS_LABEL[status]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <span className="label">Meeting link</span>
+                        <input
+                          name="meetingLink"
+                          type="url"
+                          defaultValue={call.meetingLink || ""}
+                          placeholder="https://meet.google.com/..."
+                          className="field"
+                        />
+                      </label>
+                      <label>
+                        <span className="label">Date</span>
+                        <input
+                          name="preferredDate"
+                          type="date"
+                          required
+                          defaultValue={call.preferredDate}
+                          className="field"
+                        />
+                      </label>
+                      <label>
+                        <span className="label">Time</span>
+                        <input
+                          name="preferredTime"
+                          type="time"
+                          required
+                          defaultValue={call.preferredTime.slice(0, 5)}
+                          className="field"
+                        />
+                      </label>
+                      <button type="submit" className={btnPrimary}>
+                        Save
+                      </button>
+                    </form>
+                  )}
                 </div>
               </li>
             );

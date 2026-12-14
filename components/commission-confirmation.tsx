@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { useUi } from "@/components/providers";
 import { PaymentPanel } from "@/components/payment-panel";
+import { CancelCommissionButton } from "@/components/cancel-commission-button";
 import { ORDER_STEPS, statusLabel } from "@/lib/utils";
 
 const STEP_ICONS: Record<string, string> = {
@@ -42,6 +43,8 @@ export function CommissionConfirmationView({
 }) {
   const ui = useUi();
   const [copied, setCopied] = useState(false);
+  const isCancelled = status === "CANCELLED";
+  const canCancel = !isCancelled && paymentStatus !== "PAID";
 
   const normalized =
     status === "SUBMITTED" || status === "IN_REVIEW" || status === "QUOTED" ? "RECEIVED" : status;
@@ -179,6 +182,21 @@ export function CommissionConfirmationView({
             amountLabel={payableLabel}
             reason="The studio will confirm an amount before payment opens. You can follow the commission from your account."
           />
+        </div>
+      )}
+
+      {canCancel && (
+        <div className="cm-confirm-cancel">
+          <p className="cm-confirm-cancel__text">
+            You can cancel this commission any time before payment is completed.
+          </p>
+          <CancelCommissionButton
+            id={commissionId}
+            reference={reference}
+            className="cm-confirm-cancel__btn"
+          >
+            Cancel commission
+          </CancelCommissionButton>
         </div>
       )}
 

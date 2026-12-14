@@ -42,11 +42,11 @@ const ASIA_PACIFIC = new Set([
 
 /** Base crate freight from Switzerland by zone (USD cents). */
 const ZONE_BASE_CENTS: Record<ShippingZone, number> = {
-  domestic: 18_000, // $180
-  europe: 45_000, // $450
-  north_america: 95_000, // $950
-  asia_pacific: 110_000, // $1,100
-  rest_of_world: 135_000, // $1,350
+  domestic: 15_000, // $150
+  europe: 36_000, // $360
+  north_america: 78_000, // $780
+  asia_pacific: 90_000, // $900
+  rest_of_world: 110_000, // $1,100
 };
 
 const ZONE_LABEL: Record<ShippingZone, string> = {
@@ -59,11 +59,11 @@ const ZONE_LABEL: Record<ShippingZone, string> = {
 
 /** Extra per kg above the included allowance (USD cents). */
 const PER_KG_SURCHARGE: Record<ShippingZone, number> = {
-  domestic: 400,
-  europe: 900,
-  north_america: 1_400,
-  asia_pacific: 1_600,
-  rest_of_world: 1_800,
+  domestic: 350,
+  europe: 750,
+  north_america: 1_150,
+  asia_pacific: 1_300,
+  rest_of_world: 1_500,
 };
 
 /** Weight included in the base rate before surcharge. */
@@ -108,8 +108,8 @@ function crateSurchargeCents(parcel: ShippingParcel, zone: ShippingZone): number
   const longest = Math.max(w, h, parcel.depthCm || 0);
   if (longest <= 0) return 0;
   // Oversize glass panels need reinforced crates.
-  if (longest > 150) return zone === "domestic" ? 25_000 : 55_000;
-  if (longest > 100) return zone === "domestic" ? 12_000 : 28_000;
+  if (longest > 150) return zone === "domestic" ? 20_000 : 42_000;
+  if (longest > 100) return zone === "domestic" ? 10_000 : 22_000;
   return 0;
 }
 

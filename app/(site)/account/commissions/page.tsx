@@ -10,7 +10,7 @@ export const metadata = { title: "Commissions" };
 export default async function AccountCommissionsPage() {
   const session = await requireUser();
   const rows = await prisma.commission.findMany({
-    where: { userId: session.id },
+    where: { userId: session.id, status: { not: "CANCELLED" } },
     orderBy: { updatedAt: "desc" },
   });
 

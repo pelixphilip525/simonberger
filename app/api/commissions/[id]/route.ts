@@ -32,3 +32,20 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   });
   return NextResponse.json(toDraft(updated));
 }
+
+/** Discard an unfinished draft so a fresh brief can start clean. */
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+  if (!sameOrigin(request)) return jsonError("The request was rejected.", 403);
+  const { id } = await context.params;
+  const access = await accessibleCommission(id);
+  if (!access) return jsonError("Not found.", 404);
+  if (access.row.status !== "DRAFT") {
+    return jsonError("Only draft commissions can be discarded.");
+  }
+  if (access.row.paymentStatus === "PAID") {
+    return jsonError("A paid commission cannot be discarded.");
+  }
+  await prisma.payment.updateMany({ where: { commissionId: id }, data: { commissionId: null } }).catch(() => undefined);
+  await prisma.commission.delete({ where: { id } });
+  return NextResponse.json({ ok: true });
+}

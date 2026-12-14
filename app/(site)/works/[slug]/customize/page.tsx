@@ -130,7 +130,9 @@ export default async function CustomizeWorkPage({ params }: { params: Promise<{ 
       </header>
 
       <CommissionWizard
-        initial={draft ? toDraft(draft) : null}
+        initial={null}
+        availableDraft={draft ? toDraft(draft) : null}
+        draftCount={draftRows.length}
         options={options}
         chargeRateCard={settings.commissions.chargeRateCard}
         userPrefill={userPrefill}

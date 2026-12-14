@@ -16,15 +16,18 @@ export default async function NewCommissionPage() {
   const guest = await readGuestKey();
   const settings = await getSettings();
 
-  const [existing, options, addresses, portraitWork, sculptureWork, pricingRules] = await Promise.all([
+  const draftWhere = {
+    status: "DRAFT" as const,
+    ...(session ? { userId: session.id } : guest ? { guestKey: guest } : { id: "__none__" }),
+  };
+
+  const [existing, draftCount, options, addresses, portraitWork, sculptureWork, pricingRules] = await Promise.all([
     prisma.commission.findFirst({
-      where: {
-        status: "DRAFT",
-        ...(session ? { userId: session.id } : guest ? { guestKey: guest } : { id: "__none__" }),
-      },
+      where: draftWhere,
       include: { uploads: { orderBy: { createdAt: "asc" } } },
       orderBy: { updatedAt: "desc" },
     }),
+    prisma.commission.count({ where: draftWhere }),
     prisma.commissionOption.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     session
       ? prisma.address.findMany({ where: { userId: session.id }, orderBy: { createdAt: "desc" } })
@@ -110,7 +113,9 @@ export default async function NewCommissionPage() {
       </header>
 
       <CommissionWizard
-        initial={existing ? toDraft(existing) : null}
+        initial={null}
+        availableDraft={existing ? toDraft(existing) : null}
+        draftCount={draftCount}
         options={options}
         chargeRateCard={settings.commissions.chargeRateCard}
         userPrefill={userPrefill}

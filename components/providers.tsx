@@ -26,7 +26,8 @@ export type ModalState =
       availability?: string;
     }
   | { name: "remove"; itemId: string; title: string }
-  | { name: "cancel-order"; reference: string };
+  | { name: "cancel-order"; reference: string }
+  | { name: "cancel-commission"; id: string; reference: string };
 
 export type NoticeTone = "normal" | "warning" | "error";
 

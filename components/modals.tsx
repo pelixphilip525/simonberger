@@ -102,7 +102,7 @@ export function Modals() {
       )}
       {modal.name === "cancel-order" && (
         <Dialog open title="Cancel order" onClose={ui.close}>
-          <p className="text-sm text-stone">Cancel {modal.reference}? This is only possible before payment is confirmed.</p>
+          <p className="text-sm text-stone">Cancel {modal.reference}? You can cancel any time before payment is completed.</p>
           <div className="mt-5 flex gap-3">
             <Button
               variant="danger"
@@ -111,6 +111,7 @@ export function Modals() {
                   await api(`/api/orders/${modal.reference}/cancel`, { method: "POST" });
                   ui.close();
                   ui.setNotice("Order cancelled.", "normal");
+                  router.push("/works");
                   router.refresh();
                 } catch (reason) {
                   ui.setNotice(reason instanceof Error ? reason.message : "Could not cancel order.", "error");
@@ -118,6 +119,34 @@ export function Modals() {
               }}
             >
               Cancel order
+            </Button>
+            <Button variant="outline" onClick={ui.close}>
+              Keep it
+            </Button>
+          </div>
+        </Dialog>
+      )}
+      {modal.name === "cancel-commission" && (
+        <Dialog open title="Cancel commission" onClose={ui.close}>
+          <p className="text-sm text-stone">
+            Cancel {modal.reference}? You can cancel any time before payment is completed.
+          </p>
+          <div className="mt-5 flex gap-3">
+            <Button
+              variant="danger"
+              onClick={async () => {
+                try {
+                  await api(`/api/commissions/${modal.id}/cancel`, { method: "POST" });
+                  ui.close();
+                  ui.setNotice("Commission cancelled.", "normal");
+                  router.push("/account/commissions");
+                  router.refresh();
+                } catch (reason) {
+                  ui.setNotice(reason instanceof Error ? reason.message : "Could not cancel commission.", "error");
+                }
+              }}
+            >
+              Cancel commission
             </Button>
             <Button variant="outline" onClick={ui.close}>
               Keep it

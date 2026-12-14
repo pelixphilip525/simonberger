@@ -70,7 +70,7 @@ export async function POST(request: Request) {
       revalidatePath("/works");
       revalidatePath("/collections");
       revalidatePath(`/checkout/confirmation/${order.reference}`);
-      revalidatePath("/account/orders");
+      revalidatePath("/account");
       return NextResponse.json({
         ok: true,
         reference: order.reference,
@@ -254,7 +254,7 @@ export async function POST(request: Request) {
       revalidatePath("/works");
       revalidatePath("/collections");
       revalidatePath("/cart");
-      revalidatePath("/account/orders");
+      revalidatePath("/account");
       return NextResponse.json({
         ok: true,
         reference: order.reference,

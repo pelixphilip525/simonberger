@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getSession, readGuestKey } from "@/lib/auth";
 import { formatUsd } from "@/lib/utils";
@@ -22,6 +22,11 @@ export default async function CommissionConfirmation({ params }: { params: Promi
     (guest && commission.guestKey === guest) ||
     !commission.userId;
   if (!allowed && commission.userId) notFound();
+
+  // Cancelled commissions are hidden from the collector UI.
+  if (commission.status === "CANCELLED" && session?.role !== "ADMIN") {
+    redirect(session ? "/account/commissions" : "/commissions/new");
+  }
 
   const contact = (commission.contact || {}) as Record<string, string>;
   const canPay =
