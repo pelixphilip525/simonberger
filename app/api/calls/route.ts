@@ -68,9 +68,14 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   if (body?.company) return NextResponse.json({ ok: true });
 
-  const session = await getSession();
-  if (!session) return jsonError("Please sign in or create an account to schedule a call.", 401);
-  const name = cleanText(String(body?.name || session.name || ""), 80);
+  const session = await getSession().catch(() => null);
+  const paymentMethod = cleanText(String(body?.paymentMethod || "BALANCE"), 20).toUpperCase();
+  // Guests may book calls when paying by wallet. Account balance still requires sign-in.
+  if (!session && paymentMethod === "BALANCE") {
+    return jsonError("Sign in to pay with account balance, or pay with a crypto wallet as a guest.", 401);
+  }
+
+  const name = cleanText(String(body?.name || session?.name || ""), 80);
   const email = cleanText(String(body?.email || session?.email || ""), 160).toLowerCase();
   const phone = cleanText(String(body?.phone || session?.phone || ""), 40);
   const preferredDate = cleanText(String(body?.preferredDate || ""), 20);
@@ -96,12 +101,14 @@ export async function POST(request: Request) {
   }
 
   const id = `call_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-  const paymentMethod = cleanText(String(body?.paymentMethod || "BALANCE"), 20).toUpperCase();
   const durationId = cleanText(String(body?.durationId || "30m"), 10);
   const durationMeta = CALL_DURATION_FEES[durationId] ?? CALL_DURATION_FEES["30m"];
 
   let balanceAfterCents: number | null = null;
   if (paymentMethod === "BALANCE") {
+    if (!session) {
+      return jsonError("Sign in to pay with account balance.", 401);
+    }
     try {
       const deducted = await deductBalanceForPurchase({
         userId: session.id,
@@ -113,6 +120,8 @@ export async function POST(request: Request) {
     } catch (reason) {
       return jsonError(reason instanceof Error ? reason.message : "Insufficient account balance.", 400);
     }
+  } else if (paymentMethod !== "WALLET") {
+    return jsonError("Choose account balance or crypto wallet payment.");
   }
 
   const now = new Date();

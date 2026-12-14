@@ -69,11 +69,14 @@ export function ArtworkConsultation({
   const [channel, setChannel] = useState<"VIDEO" | "PHONE" | "WHATSAPP">("VIDEO");
   const [duration, setDuration] = useState<(typeof CALL_DURATIONS)[number]["id"]>("30m");
   const [notes, setNotes] = useState("");
-  const [bookingCall, setBookingCall] = useState(false);
+  const [reservingCall, setReservingCall] = useState(false);
+  const [payingBalance, setPayingBalance] = useState(false);
   const [callBooked, setCallBooked] = useState(false);
   const [callError, setCallError] = useState("");
   const [payDialogOpen, setPayDialogOpen] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [confirmReserveOpen, setConfirmReserveOpen] = useState(false);
+  const [walletPayStarted, setWalletPayStarted] = useState(false);
   const [payError, setPayError] = useState("");
 
   const selectedDuration =
@@ -98,7 +101,6 @@ export function ArtworkConsultation({
 
   async function onSendMessage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ui.requireAuth("send a message")) return;
     if (sendingMsg) return;
     setSendingMsg(true);
     setMsgError("");
@@ -127,61 +129,97 @@ export function ArtworkConsultation({
 
   function onScheduleCall(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ui.requireAuth("schedule a private call")) return;
     setCallError("");
     setPayError("");
-    ui.refreshBalance().catch(() => undefined);
+    if (ui.user) ui.refreshBalance().catch(() => undefined);
     setPayDialogOpen(true);
+  }
+
+  function callPayload(paymentMethod: "BALANCE" | "WALLET") {
+    return {
+      name,
+      email,
+      phone,
+      preferredDate,
+      preferredTime,
+      timezone,
+      channel,
+      durationId: selectedDuration.id,
+      paymentMethod,
+      notes: [`Duration: ${selectedDuration.label} (${selectedDuration.price})`, notes.trim()]
+        .filter(Boolean)
+        .join("\n"),
+      productId,
+      productTitle,
+    };
   }
 
   async function confirmCallWithBalance() {
     if (!ui.requireAuth("pay using your account balance")) return;
-    if (bookingCall) return;
+    if (payingBalance || reservingCall) return;
     if (ui.balanceCents < selectedDuration.feeCents) {
       const shortfall = selectedDuration.feeCents - ui.balanceCents;
       setPayError(`Insufficient account balance. You need ${formatUsd(shortfall)} more.`);
       return;
     }
-    setBookingCall(true);
+    // Balance payment and reservation happen together only after funds are deducted.
+    setPayingBalance(true);
     setPayError("");
     try {
       await api("/api/calls", {
         method: "POST",
-        body: JSON.stringify({
-          name,
-          email,
-          phone,
-          preferredDate,
-          preferredTime,
-          timezone,
-          channel,
-          durationId: selectedDuration.id,
-          paymentMethod: "BALANCE",
-          notes: [`Duration: ${selectedDuration.label} (${selectedDuration.price})`, notes.trim()]
-            .filter(Boolean)
-            .join("\n"),
-          productId,
-          productTitle,
-        }),
+        body: JSON.stringify(callPayload("BALANCE")),
       });
       await ui.refreshBalance();
       setPayDialogOpen(false);
       setCallBooked(true);
       setNotes("");
-      ui.setNotice("Private call scheduled and paid from your account balance.", "normal");
+      ui.setNotice("Payment received. Your private call is now reserved.", "normal");
     } catch (reason) {
-      const err = reason instanceof Error ? reason.message : "Could not schedule call.";
+      const err = reason instanceof Error ? reason.message : "Could not complete payment.";
       setPayError(err);
       ui.setNotice(err, "error");
     } finally {
-      setBookingCall(false);
+      setPayingBalance(false);
     }
   }
 
   function handleCallWalletPay() {
-    // Wallet payment does not require a site account.
+    // Pay first via wallet — do not reserve the call until payment is confirmed.
+    setPayError("");
+    setWalletPayStarted(true);
     setPayDialogOpen(false);
     setWalletModalOpen(true);
+  }
+
+  function onWalletModalClose() {
+    setWalletModalOpen(false);
+    if (!walletPayStarted || callBooked || reservingCall) return;
+    // After the collector connects / pays in their wallet, ask them to confirm before reserving.
+    setConfirmReserveOpen(true);
+  }
+
+  async function confirmCallAfterWalletPayment() {
+    if (reservingCall) return;
+    setReservingCall(true);
+    setPayError("");
+    try {
+      await api("/api/calls", {
+        method: "POST",
+        body: JSON.stringify(callPayload("WALLET")),
+      });
+      setConfirmReserveOpen(false);
+      setWalletPayStarted(false);
+      setCallBooked(true);
+      setNotes("");
+      ui.setNotice("Payment confirmed. Your private call is now reserved.", "normal");
+    } catch (reason) {
+      const err = reason instanceof Error ? reason.message : "Could not reserve call.";
+      setPayError(err);
+      ui.setNotice(err, "error");
+    } finally {
+      setReservingCall(false);
+    }
   }
 
   return (
@@ -297,26 +335,15 @@ export function ArtworkConsultation({
             )}
 
             <div className="work-consult__actions">
-              {ui.user ? (
-                <button
-                  type="submit"
-                  className="cm-btn cm-btn--primary"
-                  disabled={sendingMsg}
-                  aria-busy={sendingMsg}
-                >
-                  <span>{sendingMsg ? "Sending…" : "Send Message"}</span>
-                  <Icon name="send" className="h-4 w-4" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="cm-btn cm-btn--primary"
-                  onClick={() => ui.open({ name: "register" })}
-                >
-                  <span>Login</span>
-                  <Icon name="arrowRight" className="h-4 w-4" />
-                </button>
-              )}
+              <button
+                type="submit"
+                className="cm-btn cm-btn--primary"
+                disabled={sendingMsg}
+                aria-busy={sendingMsg}
+              >
+                <span>{sendingMsg ? "Sending…" : "Send Message"}</span>
+                <Icon name="send" className="h-4 w-4" />
+              </button>
             </div>
           </form>
         )
@@ -327,7 +354,8 @@ export function ArtworkConsultation({
             <p className="work-consult__success-title">Private call requested</p>
             <p className="work-consult__success-text">
               We received your request for <strong>{preferredDate}</strong> at <strong>{preferredTime}</strong> ({timezone}) via{" "}
-              <strong>{channel}</strong> to discuss <strong>{productTitle}</strong>. You can track its status in your account.
+              <strong>{channel}</strong> to discuss <strong>{productTitle}</strong>. Confirmation details will be sent to{" "}
+              <strong>{email}</strong>.
             </p>
             <button
               type="button"
@@ -483,28 +511,14 @@ export function ArtworkConsultation({
           )}
 
           <div className="work-consult__actions">
-            {ui.user ? (
-              <button
-                type="submit"
-                className="cm-btn cm-btn--primary"
-                disabled={bookingCall}
-                aria-busy={bookingCall}
-              >
-                <span>
-                  {bookingCall ? "Scheduling…" : `Request Private Call (${selectedDuration.price})`}
-                </span>
-                <Icon name="arrowRight" className="h-4 w-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="cm-btn cm-btn--primary"
-                onClick={() => ui.open({ name: "register" })}
-              >
-                <span>Login</span>
-                <Icon name="arrowRight" className="h-4 w-4" />
-              </button>
-            )}
+            <button
+              type="submit"
+              className="cm-btn cm-btn--primary"
+              disabled={reservingCall || payingBalance || payDialogOpen || walletModalOpen || confirmReserveOpen}
+            >
+              <span>{`Request Private Call (${selectedDuration.price})`}</span>
+              <Icon name="arrowRight" className="h-4 w-4" />
+            </button>
           </div>
         </form>
       )}
@@ -513,7 +527,7 @@ export function ArtworkConsultation({
         open={payDialogOpen}
         title="Choose Payment Method"
         onClose={() => {
-          if (!bookingCall) setPayDialogOpen(false);
+          if (!payingBalance) setPayDialogOpen(false);
         }}
       >
         <div className="space-y-4 text-sm">
@@ -533,43 +547,55 @@ export function ArtworkConsultation({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[#DEDAD4] bg-[#FCFAF7] px-3.5 py-2.5 text-[13px]">
-            <span className="text-[#62645F]">
-              Account balance:{" "}
-              <strong className="text-[#171917]">{formatUsd(ui.balanceCents)}</strong>
-            </span>
-            <Link
-              href="/account/balance"
-              onClick={() => setPayDialogOpen(false)}
-              className="text-[12px] font-medium text-[#103F38] underline-offset-4 hover:underline"
-            >
-              Deposit funds →
-            </Link>
-          </div>
+          {ui.user ? (
+            <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[#DEDAD4] bg-[#FCFAF7] px-3.5 py-2.5 text-[13px]">
+              <span className="text-[#62645F]">
+                Account balance:{" "}
+                <strong className="text-[#171917]">{formatUsd(ui.balanceCents)}</strong>
+              </span>
+              <Link
+                href="/account/balance"
+                onClick={() => setPayDialogOpen(false)}
+                className="text-[12px] font-medium text-[#103F38] underline-offset-4 hover:underline"
+              >
+                Deposit funds →
+              </Link>
+            </div>
+          ) : (
+            <p className="rounded-[10px] border border-[#DEDAD4] bg-[#FCFAF7] px-3.5 py-2.5 text-[13px] leading-relaxed text-[#62645F]">
+              Guest checkout — pay with a crypto wallet first. Your call is reserved only after payment.
+            </p>
+          )}
 
           <div className="flex flex-col gap-2.5">
-            <button
-              type="button"
-              disabled={bookingCall || ui.balanceCents < selectedDuration.feeCents}
-              onClick={confirmCallWithBalance}
-              className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition hover:bg-[#185349] disabled:cursor-not-allowed disabled:bg-[#103F38]/35"
-            >
-              {bookingCall
-                ? "Processing…"
-                : `Pay with Balance (${selectedDuration.price})`}
-            </button>
+            {ui.user ? (
+              <button
+                type="button"
+                disabled={payingBalance || ui.balanceCents < selectedDuration.feeCents}
+                onClick={confirmCallWithBalance}
+                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition hover:bg-[#185349] disabled:cursor-not-allowed disabled:bg-[#103F38]/35"
+              >
+                {payingBalance
+                  ? "Processing payment…"
+                  : `Pay with Balance (${selectedDuration.price})`}
+              </button>
+            ) : null}
 
             <button
               type="button"
-              disabled={bookingCall}
+              disabled={payingBalance}
               onClick={handleCallWalletPay}
-              className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] border border-[#103F38] bg-white px-5 text-[14px] font-semibold text-[#103F38] transition hover:bg-[#E9EDE6]/60"
+              className={`inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] px-5 text-[14px] font-semibold transition ${
+                ui.user
+                  ? "border border-[#103F38] bg-white text-[#103F38] hover:bg-[#E9EDE6]/60"
+                  : "bg-[#103F38] text-white hover:bg-[#185349]"
+              }`}
             >
               Pay with Crypto Wallet
             </button>
           </div>
 
-          {ui.balanceCents < selectedDuration.feeCents && (
+          {ui.user && ui.balanceCents < selectedDuration.feeCents ? (
             <p className="text-center text-[12px] leading-relaxed text-[#806331]">
               Insufficient account balance ({formatUsd(selectedDuration.feeCents - ui.balanceCents)} short).{" "}
               <Link
@@ -581,7 +607,7 @@ export function ArtworkConsultation({
               </Link>{" "}
               or pay with a crypto wallet.
             </p>
-          )}
+          ) : null}
 
           {payError && (
             <p className="text-center text-[12.5px] text-[#A33D36]" role="alert">
@@ -591,10 +617,54 @@ export function ArtworkConsultation({
         </div>
       </Dialog>
 
-      <WalletConnectModal
-        open={walletModalOpen}
-        onClose={() => setWalletModalOpen(false)}
-      />
+      <WalletConnectModal open={walletModalOpen} onClose={onWalletModalClose} />
+
+      <Dialog
+        open={confirmReserveOpen}
+        title="Confirm payment & reserve"
+        onClose={() => {
+          if (reservingCall) return;
+          setConfirmReserveOpen(false);
+          setWalletPayStarted(false);
+          setPayDialogOpen(true);
+        }}
+      >
+        <div className="space-y-4 text-sm">
+          <p className="leading-relaxed text-[#62645F]">
+            Complete the consultation fee ({formatUsd(selectedDuration.feeCents)}) in your wallet first.
+            Your call for <strong className="text-[#171917]">{preferredDate}</strong> at{" "}
+            <strong className="text-[#171917]">{preferredTime}</strong> is reserved only after you confirm payment below.
+          </p>
+
+          {payError && (
+            <p className="text-[12.5px] text-[#A33D36]" role="alert">
+              {payError}
+            </p>
+          )}
+
+          <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              disabled={reservingCall}
+              onClick={confirmCallAfterWalletPayment}
+              className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition hover:bg-[#185349] disabled:cursor-not-allowed disabled:bg-[#103F38]/35"
+            >
+              {reservingCall ? "Reserving call…" : "I’ve paid — reserve my call"}
+            </button>
+            <button
+              type="button"
+              disabled={reservingCall}
+              onClick={() => {
+                setConfirmReserveOpen(false);
+                setWalletModalOpen(true);
+              }}
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] border border-[#DEDAD4] bg-white px-5 text-[13px] font-medium text-[#171917] transition hover:bg-[#FAF7F3]"
+            >
+              Return to wallet
+            </button>
+          </div>
+        </div>
+      </Dialog>
     </section>
   );
 }

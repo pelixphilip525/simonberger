@@ -67,7 +67,6 @@ export function ContactForm({
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ui.requireAuth("send a message")) return;
     if (loading) return;
     setLoading(true);
     setError("");
@@ -277,30 +276,19 @@ export function ContactForm({
                 </p>
               )}
 
-              {ui.user ? (
-                <button type="submit" className="contact-submit" disabled={loading} aria-busy={loading}>
-                  {loading ? (
-                    <>
-                      <span className="contact-spinner" aria-hidden />
-                      <span>Sending Message...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Send Message</span>
-                      <Icon name="send" className="contact-submit__icon" />
-                    </>
-                  )}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="contact-submit"
-                  onClick={() => ui.open({ name: "register" })}
-                >
-                  <span>Login</span>
-                  <Icon name="arrow" className="contact-submit__icon" />
-                </button>
-              )}
+              <button type="submit" className="contact-submit" disabled={loading} aria-busy={loading}>
+                {loading ? (
+                  <>
+                    <span className="contact-spinner" aria-hidden />
+                    <span>Sending Message...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Send Message</span>
+                    <Icon name="send" className="contact-submit__icon" />
+                  </>
+                )}
+              </button>
 
               <p className="contact-privacy">
                 <span className="contact-privacy__icon" aria-hidden>
