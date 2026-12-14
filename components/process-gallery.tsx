@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/icons";
+import { ProgressiveImage } from "@/components/progressive-image";
 import type { ArtistFilm } from "@/lib/artist-films";
 
 export type ProcessPhoto = {
@@ -112,11 +113,10 @@ export function ProcessGallery({
         onClick={() => setActiveIndex(photoIndex)}
         aria-label={`Inspect photograph: ${photo.caption}`}
       >
-        <img
+        <ProgressiveImage
           src={photo.src}
           alt={photo.alt}
           loading={photoIndex < 3 ? "eager" : "lazy"}
-          decoding="async"
           sizes={wide ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"}
         />
         <span className="process-figure__expand" aria-hidden>
@@ -151,11 +151,10 @@ export function ProcessGallery({
             onClick={() => setPlayingId(film.id)}
             aria-label={`Play film: ${film.title}`}
           >
-            <img
+            <ProgressiveImage
               src={film.poster}
               alt={film.posterAlt}
               loading="lazy"
-              decoding="async"
               style={film.posterPosition ? { objectPosition: film.posterPosition } : undefined}
               sizes={wide ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"}
             />

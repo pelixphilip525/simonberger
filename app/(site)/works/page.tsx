@@ -8,7 +8,6 @@ import { buildWorksOrder, buildWorksWhere, oneParam } from "@/lib/works-query";
 import { ProductGrid } from "@/components/product-card";
 import { PageHero } from "@/components/ui";
 import { WorksToolbar } from "@/components/works-toolbar";
-
 export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Works" };
@@ -30,7 +29,11 @@ function getWorksCatalog(params: Record<string, string | string[] | undefined>, 
   });
 }
 
-export default async function WorksPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function WorksCatalog({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await releaseExpiredReservations();
   const params = await searchParams;
   const page = Math.max(1, Number(oneParam(params.page) || 1));
@@ -42,7 +45,7 @@ export default async function WorksPage({ searchParams }: { searchParams: Promis
   const text = activeCategory?.description || defaultIntro;
 
   return (
-    <div className="works-page mx-auto max-w-page px-page-x">
+    <>
       <PageHero kicker="Collection" title={title} text={text} />
       <Suspense fallback={<div className="works-filter works-filter--loading" aria-hidden />}>
         <WorksToolbar categories={categories} resultCount={total} />
@@ -70,6 +73,38 @@ export default async function WorksPage({ searchParams }: { searchParams: Promis
           })}
         </nav>
       )}
+    </>
+  );
+}
+
+function WorksFallback() {
+  return (
+    <>
+      <PageHero kicker="Collection" title="Works" text={defaultIntro} />
+      <div className="works-filter works-filter--loading" aria-hidden />
+      <div className="page-transition-skeleton__grid" aria-hidden>
+        {Array.from({ length: 8 }, (_, index) => (
+          <div key={index} className="page-transition-skeleton__card">
+            <div className="page-transition-skeleton__media" />
+            <span className="page-transition-skeleton__line page-transition-skeleton__line--title" />
+            <span className="page-transition-skeleton__line page-transition-skeleton__line--sm" />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+export default function WorksPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return (
+    <div className="works-page mx-auto max-w-page px-page-x">
+      <Suspense fallback={<WorksFallback />}>
+        <WorksCatalog searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }

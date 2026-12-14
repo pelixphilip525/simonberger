@@ -34,6 +34,23 @@
   --ease: 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Photographs fade in after decode so layout/copy paint first */
+.progressive-img {
+  opacity: 0;
+  transition: opacity 380ms ease;
+}
+
+.progressive-img.is-loaded {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progressive-img {
+    opacity: 1;
+    transition: none;
+  }
+}
+
 /*
   Design-token breakpoints below are the no-JS / first-paint fallback.
   Once ResponsiveProvider mounts, it applies the same tokens on :root
@@ -9588,6 +9605,94 @@ a.work-actions__wish {
   color: #103f38;
 }
 
+/* Instant page shell while route data streams in */
+.page-transition-skeleton {
+  padding-top: 1rem;
+  padding-bottom: 2rem;
+}
+
+.page-transition-skeleton__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 1rem;
+  max-width: 36rem;
+}
+
+.page-transition-skeleton__line {
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #eae6e1 0%, #f4f0ea 50%, #eae6e1 100%);
+  background-size: 200% 100%;
+  animation: page-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+.page-transition-skeleton__line--lg {
+  width: 88%;
+  height: 16px;
+}
+
+.page-transition-skeleton__line--title {
+  width: 55%;
+  height: 18px;
+  margin-top: 12px;
+}
+
+.page-transition-skeleton__line--sm {
+  width: 34%;
+  height: 12px;
+  margin-top: 8px;
+}
+
+.page-transition-skeleton__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 1rem;
+  margin-top: 0.5rem;
+}
+
+@media (min-width: 768px) {
+  .page-transition-skeleton__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .page-transition-skeleton__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.page-transition-skeleton__card {
+  min-width: 0;
+}
+
+.page-transition-skeleton__media {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eae6e1 0%, #f4f0ea 50%, #eae6e1 100%);
+  background-size: 200% 100%;
+  animation: page-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes page-skeleton-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition-skeleton__line,
+  .page-transition-skeleton__media {
+    animation: none;
+  }
+}
+
 /* Works / collection filter bar */
 .works-filter {
   position: sticky;
@@ -9873,7 +9978,8 @@ a.work-actions__wish {
   transition: opacity 300ms ease;
 }
 
-.collection-card__image.is-active {
+.collection-card__image.is-active.is-loaded,
+.collection-card__image.is-active:not(.progressive-img) {
   opacity: 1;
   z-index: 1;
 }

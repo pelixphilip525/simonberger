@@ -4,6 +4,7 @@ import { ensureGuestKey, getSession } from "@/lib/auth";
 import { addToCart, getOrCreateCart } from "@/lib/checkout";
 import { toCard } from "@/lib/catalog";
 import { jsonError, sameOrigin } from "@/lib/utils";
+import { sweepAbandonedCartsNow } from "@/lib/abandoned-carts";
 
 async function identity() {
   const session = await getSession();
@@ -12,6 +13,7 @@ async function identity() {
 }
 
 export async function GET() {
+  await sweepAbandonedCartsNow().catch(() => undefined);
   const session = await getSession();
   const { readGuestKey } = await import("@/lib/auth");
   const guestKey = session ? null : await readGuestKey();

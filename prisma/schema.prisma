@@ -166,15 +166,18 @@ model Cart {
 }
 
 model CartItem {
-  id        String   @id @default(cuid())
-  cartId    String
-  productId String
-  quantity  Int      @default(1)
-  createdAt DateTime @default(now())
-  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id                String    @id @default(cuid())
+  cartId            String
+  productId         String
+  quantity          Int       @default(1)
+  createdAt         DateTime  @default(now())
+  /// Set once the studio has been told this line sat unpaid for a day.
+  abandonNotifiedAt DateTime?
+  cart              Cart      @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product           Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([cartId, productId])
+  @@index([abandonNotifiedAt, createdAt])
 }
 
 model Order {

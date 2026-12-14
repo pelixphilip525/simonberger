@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { mediaUrl } from "@/lib/files";
 import { getArchive } from "@/lib/archive";
 import { PageHero } from "@/components/ui";
+import { ProgressiveImage } from "@/components/progressive-image";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Collections" };
@@ -30,10 +31,11 @@ export default async function CollectionsPage() {
               className="group relative aspect-[4/5] w-full overflow-hidden bg-sand"
             >
               {src && (
-                <img
+                <ProgressiveImage
                   src={src}
                   alt={collection.title}
                   className="absolute inset-0 h-full w-full object-cover object-center transition duration-700 group-hover:scale-[1.03]"
+                  loading="lazy"
                 />
               )}
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/75 via-ink/30 to-transparent p-8 pt-20">

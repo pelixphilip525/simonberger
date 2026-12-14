@@ -12,6 +12,7 @@ import { ArtistFilmsSection } from "@/components/artist-films";
 import { getHomeArtistFilms } from "@/lib/artist-films";
 import { Button, SectionHeading } from "@/components/ui";
 import { Icon } from "@/components/icons";
+import { ProgressiveImage } from "@/components/progressive-image";
 
 export const dynamic = "force-dynamic";
 
@@ -175,9 +176,10 @@ export default async function HomePage() {
       <section className="feature-split">
         <div className="feature-split__inner">
           <div className="feature-split__media">
-            <img
+            <ProgressiveImage
               src={images.materiality.src}
               alt={images.materiality.alt || "Simon Berger fracturing laminated glass with a hammer in the studio"}
+              loading="lazy"
             />
           </div>
           <div className="feature-split__copy">
@@ -237,11 +239,10 @@ export default async function HomePage() {
                     </div>
                     <article className="commission-journey__card">
                       <div className="commission-journey__media">
-                        <img
+                        <ProgressiveImage
                           src={card.src}
                           alt={card.alt}
                           loading="lazy"
-                          decoding="async"
                           sizes="(min-width: 900px) 12vw, 140px"
                         />
                       </div>
@@ -264,7 +265,7 @@ export default async function HomePage() {
           </div>
 
           <div className="commission-feature__aside">
-            <img src={asideImage.src} alt={asideImage.alt} loading="lazy" decoding="async" />
+            <ProgressiveImage src={asideImage.src} alt={asideImage.alt} loading="lazy" />
           </div>
         </div>
       </section>
@@ -334,7 +335,14 @@ export default async function HomePage() {
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {exhibitions.map((entry) => (
             <Link key={entry.slug} href={`/exhibitions/${entry.slug}`} className="block">
-              <img src={entry.images[0]?.src} alt={entry.images[0]?.alt || entry.title} className="aspect-[4/3] w-full object-cover" />
+              {entry.images[0]?.src ? (
+                <ProgressiveImage
+                  src={entry.images[0].src}
+                  alt={entry.images[0].alt || entry.title}
+                  className="aspect-[4/3] w-full object-cover"
+                  loading="lazy"
+                />
+              ) : null}
               <h3 className="mt-3 font-serif text-2xl">{entry.title}</h3>
               {entry.credit && <p className="mt-1 text-xs text-stone">Photograph: {entry.credit}</p>}
             </Link>

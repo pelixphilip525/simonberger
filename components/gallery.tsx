@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ProgressiveImage } from "@/components/progressive-image";
 
 export type GalleryImage = { src: string; alt: string; credit?: string | null };
 
@@ -163,7 +164,7 @@ export function Gallery({
                 aria-label={`View image ${imageIndex + 1} of ${images.length}`}
                 aria-current={imageIndex === index ? "true" : undefined}
               >
-                <img src={image.src} alt="" />
+                <ProgressiveImage src={image.src} alt="" loading="lazy" />
               </button>
             ))}
           </div>
@@ -176,10 +177,11 @@ export function Gallery({
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
         >
-          <img
+          <ProgressiveImage
             src={current.src}
             alt={current.alt}
             className="work-gallery__img"
+            loading="eager"
             draggable={false}
           />
 

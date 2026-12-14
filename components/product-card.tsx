@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Icon } from "@/components/icons";
+import { ProgressiveImage } from "@/components/progressive-image";
 import { useUi } from "@/components/providers";
 import { cn, formatUsd } from "@/lib/utils";
 import type { Card } from "@/lib/catalog";
@@ -115,7 +116,7 @@ export function ProductCard({
       <div className="artwork-card__media">
         <Link href={`/works/${product.slug}`} className="artwork-card__media-link">
           {product.image ? (
-            <img src={product.image} alt={product.imageAlt} />
+            <ProgressiveImage src={product.image} alt={product.imageAlt} />
           ) : (
             <span className="text-sm text-[var(--gallery-muted,#62645F)]">Photograph to follow</span>
           )}

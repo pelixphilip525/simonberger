@@ -40,7 +40,6 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     : null;
   return (
     <Providers user={user}>
-      <link rel="preload" href="/videos/hero.mp4" as="video" type="video/mp4" />
       <ResponsiveProvider>
         <LoadingGateProvider>
           <Header brand={settings.brand} />

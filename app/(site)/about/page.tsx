@@ -3,6 +3,7 @@ import { aboutImages } from "@/lib/archive";
 import { getAboutArtistFilms } from "@/lib/artist-films";
 import { ArtistFilmsSection } from "@/components/artist-films";
 import { Icon } from "@/components/icons";
+import { ProgressiveImage } from "@/components/progressive-image";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -45,7 +46,7 @@ export default function AboutPage() {
       <section className="about-profile" aria-labelledby="about-artist-name">
         <figure className="about-portrait">
           <div className="about-portrait__frame">
-            <img src={images.portrait.src} alt={images.portrait.alt} />
+            <ProgressiveImage src={images.portrait.src} alt={images.portrait.alt} loading="eager" />
           </div>
           {images.portrait.credit && (
             <figcaption className="about-portrait__credit">Photograph: {images.portrait.credit}</figcaption>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ProgressiveImage } from "@/components/progressive-image";
 import type { ArtistFilm } from "@/lib/artist-films";
 
 function PlayIcon({ size = 22, filled = false, className = "" }: { size?: number; filled?: boolean; className?: string }) {
@@ -75,11 +76,10 @@ function ArtistVideoCard({
           aria-label={`Play film: ${film.title}`}
           onClick={onPlay}
         >
-          <img
+          <ProgressiveImage
             src={film.poster}
             alt={film.posterAlt}
             loading="lazy"
-            decoding="async"
             style={film.posterPosition ? { objectPosition: film.posterPosition } : undefined}
           />
           <span className="artist-film-card__overlay" aria-hidden />

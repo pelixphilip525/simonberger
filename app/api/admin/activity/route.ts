@@ -6,6 +6,7 @@ import { getLatestVisitorLocation, getLatestWalletConnect } from "@/lib/user-loc
 import { getLatestDeposit } from "@/lib/account-balance";
 import { jsonError } from "@/lib/utils";
 import { isDbConnectionError, OFFLINE_MESSAGE } from "@/lib/db-errors";
+import { sweepAbandonedCartsNow } from "@/lib/abandoned-carts";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,8 @@ export async function GET() {
   try {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") return jsonError("Unauthorized.", 401);
+
+    await sweepAbandonedCartsNow().catch(() => undefined);
 
     const [
       counts,

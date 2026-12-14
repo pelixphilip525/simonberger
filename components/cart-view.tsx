@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUi, type CartLine } from "@/components/providers";
 import { Icon } from "@/components/icons";
+import { ProgressiveImage } from "@/components/progressive-image";
 import { formatUsd } from "@/lib/utils";
 
 function formatMaterialLine(material: string | null) {
@@ -244,10 +245,11 @@ function CartItemCard({
           className="block h-[112px] w-[112px] shrink-0 overflow-hidden rounded-[12px] bg-[#EAE6E1] sm:h-[160px] sm:w-[160px]"
         >
           {product.image ? (
-            <img
+            <ProgressiveImage
               src={product.image}
               alt={product.imageAlt || product.title}
               className="h-full w-full object-contain object-center"
+              loading="lazy"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs text-[#62645F]">

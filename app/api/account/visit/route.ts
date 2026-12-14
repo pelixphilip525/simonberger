@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { sweepAbandonedCartsNow } from "@/lib/abandoned-carts";
 import { extractClientIp, recordVisitorLocation, resolveArea } from "@/lib/user-locations";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,8 @@ export async function POST(request: Request) {
   } catch {
     // Optional body
   }
+
+  await sweepAbandonedCartsNow().catch(() => undefined);
 
   const ip = extractClientIp(request.headers);
   const geo = await resolveArea(ip, request.headers);

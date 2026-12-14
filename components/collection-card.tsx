@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
+import { ProgressiveImage } from "@/components/progressive-image";
 import { cn } from "@/lib/utils";
 
 export type CollectionCardImage = {
@@ -63,13 +64,12 @@ export function CollectionCard({
       <div className="collection-card__media" aria-roledescription="carousel" aria-label={`${title} images`}>
         {slides.length ? (
           slides.map((slide, slideIndex) => (
-            <img
+            <ProgressiveImage
               key={slide.src}
               src={slide.src}
               alt={slide.alt || title}
               className={cn("collection-card__image", slideIndex === index && "is-active")}
               loading={slideIndex === 0 ? "eager" : "lazy"}
-              decoding="async"
               aria-hidden={slideIndex !== index}
             />
           ))
