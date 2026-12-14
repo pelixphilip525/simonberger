@@ -14,3 +14,6 @@ next-env.d.ts
 
 # GitHub rejects files over 100 MB — keep large films out of the repo
 public/videos/film-live-creation.mp4
+
+# Local ffmpeg binary (Windows download)
+tools/ffmpeg/

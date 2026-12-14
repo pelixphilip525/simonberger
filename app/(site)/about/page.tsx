@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { aboutImages } from "@/lib/archive";
-import { getArtistFilms } from "@/lib/artist-films";
+import { getAboutArtistFilms } from "@/lib/artist-films";
 import { ArtistFilmsSection } from "@/components/artist-films";
 import { Icon } from "@/components/icons";
 
@@ -30,7 +30,7 @@ const philosophyCards = [
 
 export default function AboutPage() {
   const images = aboutImages();
-  const films = getArtistFilms();
+  const films = getAboutArtistFilms();
 
   return (
     <div className="about-page page-shell">

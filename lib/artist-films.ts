@@ -10,7 +10,8 @@ export type ArtistFilm = {
   duration?: string;
 };
 
-export function getArtistFilms(): ArtistFilm[] {
+/** Home — longer exhibition / performance films */
+export function getHomeArtistFilms(): ArtistFilm[] {
   return [
     {
       id: "live-creation",
@@ -45,9 +46,56 @@ export function getArtistFilms(): ArtistFilm[] {
         "A closer study of Berger’s finished surfaces and exhibition presence. Moving from dense networks of cracks to the completed glass portrait in the gallery, the film shows how impact, light and viewpoint continually reshape what the viewer sees — presence held in shattered glass.",
       src: "/videos/film-simon-berger.mp4",
       poster: "/videos/film-03-poster.jpg",
-      posterAlt: "Close view of fractured glass and a finished Simon Berger portrait in exhibition",
-      posterPosition: "center 42%",
+      posterAlt: "Simon Berger working on a glass portrait in the studio",
+      posterPosition: "center 40%",
       duration: "6:02",
     },
   ];
+}
+
+/** About — original short NOA contemporary studio films */
+export function getAboutArtistFilms(): ArtistFilm[] {
+  return [
+    {
+      id: "about-live-creation",
+      category: "01 · LIVE CREATION",
+      title: "A Portrait Takes Form",
+      description:
+        "Witness a portrait emerge through controlled impacts as Simon Berger transforms glass before a live audience.",
+      src: "/videos/Simon%20Berger%20Swiss%20Contemporary%20Artist%20NOA%20contemporary.mp4",
+      poster: "/videos/about-01-poster.jpg",
+      posterAlt: "Simon Berger working on a framed glass portrait during a live creation",
+      posterPosition: "center 38%",
+      duration: "0:13",
+    },
+    {
+      id: "about-artistic-performance",
+      category: "02 · ARTISTIC PERFORMANCE",
+      title: "Art Before an Audience",
+      description:
+        "Experience the energy of a live gallery performance, where artistic creation becomes a shared encounter.",
+      src: "/videos/Simon%20Berger%20Swiss%20Contemporary%20Artist%20NOA%20contemporary%20(1).mp4",
+      poster: "/videos/about-02-poster.jpg",
+      posterAlt: "Overhead view of Simon Berger performing live in a gallery surrounded by visitors",
+      posterPosition: "center 45%",
+      duration: "0:16",
+    },
+    {
+      id: "about-exhibition-events",
+      category: "03 · EXHIBITION & EVENTS",
+      title: "The Persistence of Presence",
+      description:
+        "Explore a moment of live creation, exhibition and dialogue between the artist, his works and the public.",
+      src: "/videos/Simon%20Berger%20Swiss%20Contemporary%20Artist%20NOA%20contemporary%20(2).mp4",
+      poster: "/videos/about-03-poster.jpg",
+      posterAlt: "Completed fractured glass portrait on display in an exhibition space",
+      posterPosition: "center 42%",
+      duration: "0:28",
+    },
+  ];
+}
+
+/** @deprecated Prefer getHomeArtistFilms / getAboutArtistFilms */
+export function getArtistFilms(): ArtistFilm[] {
+  return getHomeArtistFilms();
 }

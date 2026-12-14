@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { ArtistFilm } from "@/lib/artist-films";
 
 function PlayIcon({ size = 22, filled = false, className = "" }: { size?: number; filled?: boolean; className?: string }) {
@@ -53,30 +53,6 @@ function ArtistVideoCard({
   onPlay: () => void;
   onStop: () => void;
 }) {
-  const previewRef = useRef<HTMLVideoElement>(null);
-
-  // Show a real frame from the MP4 (not a stale poster image).
-  useEffect(() => {
-    if (playing) return;
-    const video = previewRef.current;
-    if (!video) return;
-
-    const seekPreview = () => {
-      try {
-        const target = Number.isFinite(video.duration) && video.duration > 1.5 ? 1.2 : 0.1;
-        if (Math.abs(video.currentTime - target) > 0.05) {
-          video.currentTime = target;
-        }
-      } catch {
-        /* ignore seek errors before metadata is ready */
-      }
-    };
-
-    video.addEventListener("loadedmetadata", seekPreview);
-    if (video.readyState >= 1) seekPreview();
-    return () => video.removeEventListener("loadedmetadata", seekPreview);
-  }, [film.src, playing]);
-
   return (
     <article className="artist-film-card">
       {playing ? (
@@ -84,6 +60,7 @@ function ArtistVideoCard({
           <video
             className="artist-film-card__video"
             src={film.src}
+            poster={film.poster}
             controls
             autoPlay
             playsInline
@@ -98,14 +75,12 @@ function ArtistVideoCard({
           aria-label={`Play film: ${film.title}`}
           onClick={onPlay}
         >
-          <video
-            ref={previewRef}
-            className="artist-film-card__preview"
-            src={`${film.src}#t=1.2`}
-            muted
-            playsInline
-            preload="metadata"
-            aria-hidden
+          <img
+            src={film.poster}
+            alt={film.posterAlt}
+            loading="lazy"
+            decoding="async"
+            style={film.posterPosition ? { objectPosition: film.posterPosition } : undefined}
           />
           <span className="artist-film-card__overlay" aria-hidden />
           <span className="artist-film-card__play" aria-hidden>

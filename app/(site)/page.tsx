@@ -9,7 +9,7 @@ import { ProductGrid } from "@/components/product-card";
 import { CollectionCard } from "@/components/collection-card";
 import { HeroSlider } from "@/components/hero-slider";
 import { ArtistFilmsSection } from "@/components/artist-films";
-import { getArtistFilms } from "@/lib/artist-films";
+import { getHomeArtistFilms } from "@/lib/artist-films";
 import { Button, SectionHeading } from "@/components/ui";
 import { Icon } from "@/components/icons";
 
@@ -210,7 +210,7 @@ export default async function HomePage() {
       </section>
 
       <section className="page-shell artist-films-home">
-        <ArtistFilmsSection films={getArtistFilms()} />
+        <ArtistFilmsSection films={getHomeArtistFilms()} />
       </section>
 
       <section className="commission-feature">
