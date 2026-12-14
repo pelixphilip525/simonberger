@@ -10038,6 +10038,16 @@ a.work-actions__wish {
    About Page — Artist Films & Studio Stories (Three-Column Video Gallery)
    ========================================================================== */
 
+.artist-films-home {
+  padding-block: clamp(2.5rem, 5vw, 4rem);
+}
+
+.artist-films-home .artist-films {
+  margin: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .artist-films {
   margin-top: 64px;
   margin-bottom: 64px;
@@ -10157,16 +10167,20 @@ a.work-actions__wish {
   outline-offset: -2px;
 }
 
-.artist-film-card__poster img {
+.artist-film-card__poster img,
+.artist-film-card__preview {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
   transition: transform 420ms ease;
+  pointer-events: none;
+  background: #142e29;
 }
 
-.artist-film-card__poster:hover img {
+.artist-film-card__poster:hover img,
+.artist-film-card__poster:hover .artist-film-card__preview {
   transform: scale(1.03);
 }
 

@@ -8,6 +8,8 @@ import { mediaUrl } from "@/lib/files";
 import { ProductGrid } from "@/components/product-card";
 import { CollectionCard } from "@/components/collection-card";
 import { HeroSlider } from "@/components/hero-slider";
+import { ArtistFilmsSection } from "@/components/artist-films";
+import { getArtistFilms } from "@/lib/artist-films";
 import { Button, SectionHeading } from "@/components/ui";
 import { Icon } from "@/components/icons";
 
@@ -205,6 +207,10 @@ export default async function HomePage() {
             </Link>
           </div>
         </div>
+      </section>
+
+      <section className="page-shell artist-films-home">
+        <ArtistFilmsSection films={getArtistFilms()} />
       </section>
 
       <section className="commission-feature">
