@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { getSession, readGuestKey } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { toDraft } from "@/lib/commissions";
 import { mediaUrl } from "@/lib/files";
@@ -16,7 +16,6 @@ export const metadata = { title: "Customize this work" };
 export default async function CustomizeWorkPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const session = await getSession();
-  const guest = await readGuestKey();
   const settings = await getSettings();
 
   const product = await prisma.product.findFirst({
@@ -29,15 +28,14 @@ export default async function CustomizeWorkPage({ params }: { params: Promise<{ 
   if (!product) notFound();
 
   const [draftRows, options, addresses, pricingRules] = await Promise.all([
-    prisma.commission.findMany({
-      where: {
-        status: "DRAFT",
-        ...(session ? { userId: session.id } : guest ? { guestKey: guest } : { id: "__none__" }),
-      },
-      include: { uploads: { orderBy: { createdAt: "asc" } } },
-      orderBy: { updatedAt: "desc" },
-      take: 12,
-    }),
+    session
+      ? prisma.commission.findMany({
+          where: { status: "DRAFT", userId: session.id },
+          include: { uploads: { orderBy: { createdAt: "asc" } } },
+          orderBy: { updatedAt: "desc" },
+          take: 12,
+        })
+      : Promise.resolve([]),
     prisma.commissionOption.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     session
       ? prisma.address.findMany({ where: { userId: session.id }, orderBy: { createdAt: "desc" } })

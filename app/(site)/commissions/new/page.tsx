@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { getSession, readGuestKey } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { toDraft } from "@/lib/commissions";
 import { mediaUrl } from "@/lib/files";
@@ -13,21 +13,22 @@ export const metadata = { title: "Your Portrait in Glass — Bespoke Commission"
 
 export default async function NewCommissionPage() {
   const session = await getSession();
-  const guest = await readGuestKey();
   const settings = await getSettings();
 
-  const draftWhere = {
-    status: "DRAFT" as const,
-    ...(session ? { userId: session.id } : guest ? { guestKey: guest } : { id: "__none__" }),
-  };
+  // Saved drafts are only recalled for registered collectors — guests always start fresh.
+  const draftWhere = session
+    ? { status: "DRAFT" as const, userId: session.id }
+    : { status: "DRAFT" as const, id: "__none__" };
 
   const [existing, draftCount, options, addresses, portraitWork, sculptureWork, pricingRules] = await Promise.all([
-    prisma.commission.findFirst({
-      where: draftWhere,
-      include: { uploads: { orderBy: { createdAt: "asc" } } },
-      orderBy: { updatedAt: "desc" },
-    }),
-    prisma.commission.count({ where: draftWhere }),
+    session
+      ? prisma.commission.findFirst({
+          where: draftWhere,
+          include: { uploads: { orderBy: { createdAt: "asc" } } },
+          orderBy: { updatedAt: "desc" },
+        })
+      : Promise.resolve(null),
+    session ? prisma.commission.count({ where: draftWhere }) : Promise.resolve(0),
     prisma.commissionOption.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     session
       ? prisma.address.findMany({ where: { userId: session.id }, orderBy: { createdAt: "desc" } })
@@ -108,7 +109,9 @@ export default async function NewCommissionPage() {
         <h1 className="cm-hero__title">Your Portrait in Glass</h1>
         <p className="cm-hero__lede">A personal vision, transformed into a singular work of art.</p>
         <p className="cm-hero__desc">
-          Create your commission brief at your own pace. You can save your progress and return to it while it remains a draft.
+          {session
+            ? "Create your commission brief at your own pace. You can save your progress and return to it while it remains a draft."
+            : "Create your commission brief at your own pace. Sign in or create an account to save a draft and continue it later."}
         </p>
       </header>
 
