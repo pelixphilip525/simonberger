@@ -1,0 +1,91 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { releaseExpiredReservations } from "@/lib/checkout";
+import { cardInclude, toCard } from "@/lib/catalog";
+import { buildWorksOrder, buildWorksWhere, oneParam } from "@/lib/works-query";
+import { isDbConnectionError, OFFLINE_MESSAGE } from "@/lib/db-errors";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Lightweight catalog JSON for soft client pagination/filtering —
+ * keeps the Works page shell painted while product cards stream in.
+ */
+export async function GET(request: Request) {
+  try {
+    await releaseExpiredReservations().catch(() => undefined);
+
+    const url = new URL(request.url);
+    const params: Record<string, string> = {};
+    url.searchParams.forEach((value, key) => {
+      params[key] = value;
+    });
+
+    const page = Math.max(1, Number(oneParam(params.page) || 1));
+    const pageSize = Math.min(24, Math.max(1, Number(oneParam(params.pageSize) || 12)));
+    const collectionSlug = oneParam(params.collection);
+
+    let collectionId: string | null = null;
+    let title = "Works";
+    let text =
+      "Original glass portraits, sculptures, and panels from the studio archive. Listed works can be purchased directly; use Customize to tailor an existing piece.";
+
+    if (collectionSlug) {
+      const collection = await prisma.collection.findFirst({
+        where: { slug: collectionSlug, published: true },
+        select: { id: true, title: true, introduction: true },
+      });
+      if (!collection) {
+        return NextResponse.json({ error: "Collection not found." }, { status: 404 });
+      }
+      collectionId = collection.id;
+      title = collection.title;
+      text = collection.introduction || text;
+    } else {
+      const categorySlug = oneParam(params.category);
+      if (categorySlug) {
+        const category = await prisma.category.findFirst({
+          where: { slug: categorySlug },
+          select: { name: true, description: true },
+        });
+        if (category) {
+          title = category.name;
+          text = category.description || text;
+        }
+      }
+    }
+
+    const where = buildWorksWhere(params, collectionId ? { collections: { some: { collectionId } } } : {});
+    if (collectionId) delete where.category;
+
+    const [total, rows, categories] = await Promise.all([
+      prisma.product.count({ where }),
+      prisma.product.findMany({
+        where,
+        include: cardInclude,
+        orderBy: buildWorksOrder(oneParam(params.sort)),
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.category.findMany({
+        orderBy: { sortOrder: "asc" },
+        select: { slug: true, name: true },
+      }),
+    ]);
+
+    return NextResponse.json({
+      products: rows.map(toCard),
+      total,
+      pages: Math.max(1, Math.ceil(total / pageSize)),
+      page,
+      title,
+      text,
+      categories,
+    });
+  } catch (error) {
+    if (isDbConnectionError(error)) {
+      return NextResponse.json({ error: OFFLINE_MESSAGE, code: "OFFLINE" }, { status: 503 });
+    }
+    throw error;
+  }
+}

@@ -9693,6 +9693,10 @@ a.work-actions__wish {
   }
 }
 
+.works-explorer__grid.is-pending {
+  opacity: 1;
+}
+
 /* Works / collection filter bar */
 .works-filter {
   position: sticky;

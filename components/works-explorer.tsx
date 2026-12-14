@@ -1,0 +1,199 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import type { Card } from "@/lib/catalog";
+import { ProductGrid } from "@/components/product-card";
+import { ProductGridSkeleton } from "@/components/product-grid-skeleton";
+import { PageHero } from "@/components/ui";
+import { WorksToolbar } from "@/components/works-toolbar";
+import { cn } from "@/lib/utils";
+
+export type WorksExplorerInitial = {
+  products: Card[];
+  total: number;
+  pages: number;
+  page: number;
+  title: string;
+  text: string;
+  query: string;
+};
+
+type WorksResponse = {
+  products: Card[];
+  total: number;
+  pages: number;
+  page: number;
+  title: string;
+  text: string;
+};
+
+function buildHref(base: string, query: URLSearchParams, page?: number) {
+  const next = new URLSearchParams(query);
+  if (page && page > 1) next.set("page", String(page));
+  else next.delete("page");
+  const qs = next.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
+export function WorksExplorer({
+  base = "/works",
+  collectionSlug,
+  categories,
+  hideCategory = false,
+  kicker = "Collection",
+  initial,
+}: {
+  base?: string;
+  collectionSlug?: string;
+  categories: { slug: string; name: string }[];
+  hideCategory?: boolean;
+  kicker?: string;
+  initial: WorksExplorerInitial;
+}) {
+  const [title, setTitle] = useState(initial.title);
+  const [text, setText] = useState(initial.text);
+  const [products, setProducts] = useState(initial.products);
+  const [total, setTotal] = useState(initial.total);
+  const [pages, setPages] = useState(initial.pages);
+  const [page, setPage] = useState(initial.page);
+  const [query, setQuery] = useState(initial.query);
+  const [pending, setPending] = useState(false);
+  const [, startTransition] = useTransition();
+  const requestId = useRef(0);
+  const skipFirst = useRef(true);
+
+  const params = useMemo(() => new URLSearchParams(query), [query]);
+
+  const load = useCallback(
+    async (nextQuery: string, opts?: { replaceUrl?: boolean; href?: string }) => {
+      const id = ++requestId.current;
+      setPending(true);
+      try {
+        const search = new URLSearchParams(nextQuery);
+        if (collectionSlug) search.set("collection", collectionSlug);
+        const response = await fetch(`/api/works?${search.toString()}`, {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!response.ok) throw new Error("Could not load works.");
+        const data = (await response.json()) as WorksResponse;
+        if (id !== requestId.current) return;
+        startTransition(() => {
+          setProducts(data.products);
+          setTotal(data.total);
+          setPages(data.pages);
+          setPage(data.page);
+          setTitle(data.title);
+          setText(data.text);
+          setQuery(nextQuery);
+        });
+        if (opts?.replaceUrl !== false) {
+          const href = opts?.href ?? buildHref(base, new URLSearchParams(nextQuery), data.page);
+          window.history.replaceState(window.history.state, "", href);
+        }
+      } catch {
+        if (id === requestId.current) setPending(false);
+        return;
+      }
+      if (id === requestId.current) setPending(false);
+    },
+    [base, collectionSlug],
+  );
+
+  // Soft-load when the browser back/forward buttons change the query string.
+  useEffect(() => {
+    function onPopState() {
+      const qs = window.location.search.replace(/^\?/, "");
+      void load(qs, { replaceUrl: false });
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [load]);
+
+  // Sync if the server remounts with fresh initial props (rare).
+  useEffect(() => {
+    if (skipFirst.current) {
+      skipFirst.current = false;
+      return;
+    }
+  }, []);
+
+  useEffect(() => {
+    setTitle(initial.title);
+    setText(initial.text);
+    setProducts(initial.products);
+    setTotal(initial.total);
+    setPages(initial.pages);
+    setPage(initial.page);
+    setQuery(initial.query);
+  }, [initial]);
+
+  const onSoftNavigate = useCallback(
+    (next: URLSearchParams) => {
+      next.delete("page");
+      const qs = next.toString();
+      const href = qs ? `${base}?${qs}` : base;
+      window.history.pushState(window.history.state, "", href);
+      void load(qs, { replaceUrl: false, href });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [base, load],
+  );
+
+  const goToPage = useCallback(
+    (nextPage: number) => {
+      if (nextPage === page || pending) return;
+      const next = new URLSearchParams(query);
+      if (nextPage > 1) next.set("page", String(nextPage));
+      else next.delete("page");
+      const qs = next.toString();
+      const href = buildHref(base, next, nextPage);
+      window.history.pushState(window.history.state, "", href);
+      void load(qs, { replaceUrl: false, href });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [base, load, page, pending, query],
+  );
+
+  return (
+    <>
+      <PageHero kicker={kicker} title={title} text={text} />
+      <WorksToolbar
+        categories={categories}
+        base={base}
+        resultCount={total}
+        hideCategory={hideCategory}
+        softNavigate={onSoftNavigate}
+        queryString={query}
+      />
+      <div className={cn("works-explorer__grid", pending && "is-pending")}>
+        {pending ? <ProductGridSkeleton count={Math.min(8, Math.max(4, products.length || 8))} /> : <ProductGrid products={products} />}
+      </div>
+      {pages > 1 && (
+        <nav className="works-pagination" aria-label="Pagination">
+          {Array.from({ length: pages }, (_, index) => {
+            const pageNumber = index + 1;
+            const current = page === pageNumber;
+            const href = buildHref(base, params, pageNumber);
+            return (
+              <Link
+                key={pageNumber}
+                href={href}
+                className={current ? "works-pagination__btn is-active" : "works-pagination__btn"}
+                aria-current={current ? "page" : undefined}
+                aria-disabled={pending || undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  goToPage(pageNumber);
+                }}
+              >
+                {pageNumber}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+    </>
+  );
+}

@@ -4,10 +4,11 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { cardInclude, toCard } from "@/lib/catalog";
 import { getArchive } from "@/lib/archive";
-import { buildWorksOrder, buildWorksWhere } from "@/lib/works-query";
+import { buildWorksOrder, buildWorksWhere, oneParam } from "@/lib/works-query";
 import { PageHero } from "@/components/ui";
-import { ProductGrid } from "@/components/product-card";
-import { WorksToolbar } from "@/components/works-toolbar";
+import { WorksExplorer } from "@/components/works-explorer";
+import { ProductGridSkeleton } from "@/components/product-grid-skeleton";
+import { ProgressiveImage } from "@/components/progressive-image";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,91 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: collection?.title || "Collection", description: collection?.introduction };
 }
 
+function serializeQuery(params: Record<string, string | string[] | undefined>) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === "string" && value && key !== "category") query.set(key, value);
+  }
+  return query.toString();
+}
+
+async function CollectionCatalog({
+  slug,
+  searchParams,
+}: {
+  slug: string;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const query = await searchParams;
+  const collection = await prisma.collection.findUnique({ where: { slug } });
+  if (!collection || !collection.published) notFound();
+
+  if (collection.kind === "archive") {
+    const projects = getArchive().filter((entry) => entry.kind === "public" || entry.kind === "architectural");
+    return (
+      <>
+        <PageHero kicker="Collection" title={collection.title} text={collection.introduction} />
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {projects.map((entry) => (
+            <Link key={entry.slug} href={`/projects/${entry.slug}`} className="block">
+              {entry.images[0]?.src ? (
+                <ProgressiveImage
+                  src={entry.images[0].src}
+                  alt={entry.images[0].alt || entry.title}
+                  className="aspect-[4/3] w-full object-cover"
+                  loading="lazy"
+                />
+              ) : null}
+              <h2 className="mt-3 font-serif text-2xl">{entry.title}</h2>
+              <p className="text-xs text-stone">{[entry.year, entry.credit].filter(Boolean).join(" · ")}</p>
+            </Link>
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  const categories = await prisma.category.findMany({
+    orderBy: { sortOrder: "asc" },
+    select: { slug: true, name: true },
+  });
+  const where = buildWorksWhere(query, {
+    collections: { some: { collectionId: collection.id } },
+  });
+  delete where.category;
+
+  const page = Math.max(1, Number(oneParam(query.page) || 1));
+  const [total, products] = await Promise.all([
+    prisma.product.count({ where }),
+    prisma.product.findMany({
+      where,
+      include: cardInclude,
+      orderBy: buildWorksOrder(oneParam(query.sort)),
+      skip: (page - 1) * 12,
+      take: 12,
+    }),
+  ]);
+  const pages = Math.max(1, Math.ceil(total / 12));
+
+  return (
+    <WorksExplorer
+      base={`/collections/${collection.slug}`}
+      collectionSlug={collection.slug}
+      categories={categories}
+      hideCategory
+      initial={{
+        products: products.map(toCard),
+        total,
+        pages,
+        page,
+        title: collection.title,
+        text: collection.introduction || "",
+        query: serializeQuery(query),
+      }}
+    />
+  );
+}
+
 export default async function CollectionPage({
   params,
   searchParams,
@@ -26,57 +112,25 @@ export default async function CollectionPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug } = await params;
-  const query = await searchParams;
-  const collection = await prisma.collection.findUnique({ where: { slug } });
+  const collection = await prisma.collection.findUnique({
+    where: { slug },
+    select: { title: true, introduction: true, published: true },
+  });
   if (!collection || !collection.published) notFound();
-
-  if (collection.kind === "archive") {
-    const projects = getArchive().filter((entry) => entry.kind === "public" || entry.kind === "architectural");
-    return (
-      <div className="works-page mx-auto max-w-page px-page-x">
-        <PageHero kicker="Collection" title={collection.title} text={collection.introduction} />
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {projects.map((entry) => (
-            <Link key={entry.slug} href={`/projects/${entry.slug}`} className="block">
-              <img src={entry.images[0]?.src} alt={entry.images[0]?.alt || entry.title} className="aspect-[4/3] w-full object-cover" />
-              <h2 className="mt-3 font-serif text-2xl">{entry.title}</h2>
-              <p className="text-xs text-stone">{[entry.year, entry.credit].filter(Boolean).join(" · ")}</p>
-            </Link>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  const categories = await prisma.category.findMany({ orderBy: { sortOrder: "asc" } });
-  const where = buildWorksWhere(query, {
-    collections: { some: { collectionId: collection.id } },
-  });
-  // Collection already scopes the set — ignore a conflicting category query param.
-  delete where.category;
-
-  const products = await prisma.product.findMany({
-    where,
-    include: cardInclude,
-    orderBy: buildWorksOrder(Array.isArray(query.sort) ? query.sort[0] || "" : query.sort || ""),
-  });
 
   return (
     <div className="works-page mx-auto max-w-page px-page-x">
-      <PageHero kicker="Collection" title={collection.title} text={collection.introduction} />
-      <Suspense fallback={<div className="works-filter works-filter--loading" aria-hidden />}>
-        <WorksToolbar
-          categories={categories}
-          base={`/collections/${collection.slug}`}
-          resultCount={products.length}
-          hideCategory
-        />
+      <Suspense
+        fallback={
+          <>
+            <PageHero kicker="Collection" title={collection.title} text={collection.introduction} />
+            <div className="works-filter works-filter--loading" aria-hidden />
+            <ProductGridSkeleton count={8} />
+          </>
+        }
+      >
+        <CollectionCatalog slug={slug} searchParams={searchParams} />
       </Suspense>
-      {products.length === 0 ? (
-        <p className="border border-line bg-white px-6 py-16 text-center text-stone">No works match these filters.</p>
-      ) : (
-        <ProductGrid products={products.map(toCard)} />
-      )}
     </div>
   );
 }

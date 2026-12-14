@@ -1,13 +1,13 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { cached } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { releaseExpiredReservations } from "@/lib/checkout";
 import { cardInclude, toCard } from "@/lib/catalog";
 import { buildWorksOrder, buildWorksWhere, oneParam } from "@/lib/works-query";
-import { ProductGrid } from "@/components/product-card";
 import { PageHero } from "@/components/ui";
-import { WorksToolbar } from "@/components/works-toolbar";
+import { WorksExplorer } from "@/components/works-explorer";
+import { ProductGridSkeleton } from "@/components/product-grid-skeleton";
+
 export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Works" };
@@ -23,13 +23,24 @@ function getWorksCatalog(params: Record<string, string | string[] | undefined>, 
     const [total, rows, categories] = await Promise.all([
       prisma.product.count({ where }),
       prisma.product.findMany({ where, include: cardInclude, orderBy, skip: (page - 1) * 12, take: 12 }),
-      prisma.category.findMany({ orderBy: { sortOrder: "asc" } }),
+      prisma.category.findMany({
+        orderBy: { sortOrder: "asc" },
+        select: { slug: true, name: true, description: true },
+      }),
     ]);
     return { total, rows, categories };
   });
 }
 
-async function WorksCatalog({
+function serializeQuery(params: Record<string, string | string[] | undefined>) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === "string" && value) query.set(key, value);
+  }
+  return query.toString();
+}
+
+async function WorksBody({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -45,35 +56,18 @@ async function WorksCatalog({
   const text = activeCategory?.description || defaultIntro;
 
   return (
-    <>
-      <PageHero kicker="Collection" title={title} text={text} />
-      <Suspense fallback={<div className="works-filter works-filter--loading" aria-hidden />}>
-        <WorksToolbar categories={categories} resultCount={total} />
-      </Suspense>
-      <ProductGrid products={rows.map(toCard)} />
-      {pages > 1 && (
-        <nav className="works-pagination" aria-label="Pagination">
-          {Array.from({ length: pages }, (_, index) => {
-            const query = new URLSearchParams();
-            for (const [key, value] of Object.entries(params)) {
-              if (typeof value === "string" && key !== "page") query.set(key, value);
-            }
-            query.set("page", String(index + 1));
-            const current = page === index + 1;
-            return (
-              <Link
-                key={index}
-                href={`/works?${query}`}
-                className={current ? "works-pagination__btn is-active" : "works-pagination__btn"}
-                aria-current={current ? "page" : undefined}
-              >
-                {index + 1}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
-    </>
+    <WorksExplorer
+      categories={categories}
+      initial={{
+        products: rows.map(toCard),
+        total,
+        pages,
+        page,
+        title,
+        text,
+        query: serializeQuery(params),
+      }}
+    />
   );
 }
 
@@ -82,15 +76,7 @@ function WorksFallback() {
     <>
       <PageHero kicker="Collection" title="Works" text={defaultIntro} />
       <div className="works-filter works-filter--loading" aria-hidden />
-      <div className="page-transition-skeleton__grid" aria-hidden>
-        {Array.from({ length: 8 }, (_, index) => (
-          <div key={index} className="page-transition-skeleton__card">
-            <div className="page-transition-skeleton__media" />
-            <span className="page-transition-skeleton__line page-transition-skeleton__line--title" />
-            <span className="page-transition-skeleton__line page-transition-skeleton__line--sm" />
-          </div>
-        ))}
-      </div>
+      <ProductGridSkeleton count={8} />
     </>
   );
 }
@@ -103,7 +89,7 @@ export default function WorksPage({
   return (
     <div className="works-page mx-auto max-w-page px-page-x">
       <Suspense fallback={<WorksFallback />}>
-        <WorksCatalog searchParams={searchParams} />
+        <WorksBody searchParams={searchParams} />
       </Suspense>
     </div>
   );

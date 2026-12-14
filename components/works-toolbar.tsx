@@ -13,7 +13,7 @@ function emptyDraft(): Draft {
   return { q: "", category: "", availability: "", size: "", sort: "" };
 }
 
-function draftFromParams(params: URLSearchParams, hideCategory: boolean): Draft {
+function draftFromParams(params: { get(name: string): string | null }, hideCategory: boolean): Draft {
   const next = emptyDraft();
   for (const key of FILTER_KEYS) {
     if (hideCategory && key === "category") continue;
@@ -41,15 +41,25 @@ export function WorksToolbar({
   base = "/works",
   resultCount,
   hideCategory = false,
+  softNavigate,
+  queryString,
 }: {
   categories: { slug: string; name: string }[];
   base?: string;
   resultCount?: number;
   /** Collection pages already define the set — category would conflict with the page title. */
   hideCategory?: boolean;
+  /** Soft client navigation — keeps page chrome painted while the grid reloads. */
+  softNavigate?: (query: URLSearchParams) => void;
+  /** When soft-navigating, parent owns the canonical query string. */
+  queryString?: string;
 }) {
   const router = useRouter();
-  const params = useSearchParams();
+  const routeParams = useSearchParams();
+  const params = useMemo(() => {
+    if (typeof queryString === "string") return new URLSearchParams(queryString);
+    return routeParams;
+  }, [queryString, routeParams]);
   const committed = useMemo(() => draftFromParams(params, hideCategory), [params, hideCategory]);
   const [draft, setDraft] = useState<Draft>(committed);
   const [open, setOpen] = useState(false);
@@ -64,9 +74,13 @@ export function WorksToolbar({
     if (!hideCategory || !params.get("category")) return;
     const next = new URLSearchParams(params.toString());
     next.delete("category");
+    if (softNavigate) {
+      softNavigate(next);
+      return;
+    }
     const qs = next.toString();
     router.replace(qs ? `${base}?${qs}` : base);
-  }, [base, hideCategory, params, router]);
+  }, [base, hideCategory, params, router, softNavigate]);
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
@@ -79,10 +93,14 @@ export function WorksToolbar({
         if (hideCategory && key === "category") continue;
         if (next[key]) query.set(key, next[key]);
       }
+      if (softNavigate) {
+        softNavigate(query);
+        return;
+      }
       const qs = query.toString();
       router.push(qs ? `${base}?${qs}` : base);
     },
-    [base, hideCategory, router],
+    [base, hideCategory, router, softNavigate],
   );
 
   const committedRef = useRef(committed);
