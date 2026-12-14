@@ -64,3 +64,21 @@ export function cancelledCallStillVisible(updatedAt: Date | string) {
   if (Number.isNaN(stamp)) return false;
   return Date.now() - stamp < DAY_MS;
 }
+
+/**
+ * Attach guest-booked calls (userId null) to a registered account when the email matches.
+ * Used after Google / email login or registration so collectors see prior reservations.
+ */
+export async function claimGuestCallsForUser(userId: string, email: string) {
+  const normalized = email.trim().toLowerCase();
+  if (!userId || !normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    return 0;
+  }
+  const result = await prisma.$executeRaw`
+    UPDATE "CallSchedule"
+    SET "userId" = ${userId}, "updatedAt" = ${new Date()}
+    WHERE "userId" IS NULL
+      AND lower(trim("email")) = ${normalized}
+  `;
+  return typeof result === "number" ? result : Number(result) || 0;
+}

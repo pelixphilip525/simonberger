@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { rescheduleOverdueCalls } from "@/lib/calls";
+import { claimGuestCallsForUser, rescheduleOverdueCalls } from "@/lib/calls";
 import { AccountCallsList, type CollectorCall } from "@/components/account-calls-list";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +9,8 @@ export const metadata = { title: "Scheduled Calls" };
 export default async function AccountCallsPage() {
   const session = await requireUser();
   await rescheduleOverdueCalls();
+  // Backfill guest reservations made with this email before the account existed.
+  await claimGuestCallsForUser(session.id, session.email).catch(() => undefined);
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
   const rows = await prisma.$queryRaw<

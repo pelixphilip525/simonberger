@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createSession, hashPassword, readGuestKey } from "@/lib/auth";
 import { mergeGuestCart } from "@/lib/checkout";
+import { claimGuestCallsForUser } from "@/lib/calls";
 import { audit } from "@/lib/audit";
 import { rateLimit } from "@/lib/rate-limit";
 import { cleanText, clientIp, jsonError, sameOrigin } from "@/lib/utils";
@@ -39,6 +40,7 @@ export async function POST(request: Request) {
   const guest = await readGuestKey();
   await createSession(user.id, user.role);
   if (guest) await mergeGuestCart(user.id, guest).catch(() => undefined);
+  await claimGuestCallsForUser(user.id, email).catch(() => undefined);
   await audit({ actorId: user.id, action: "auth.register", entityType: "User", entityId: user.id, ip });
 
   return NextResponse.json({

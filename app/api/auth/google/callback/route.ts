@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createSession, hashPassword, isSuspended, readGuestKey } from "@/lib/auth";
 import { mergeGuestCart } from "@/lib/checkout";
+import { claimGuestCallsForUser } from "@/lib/calls";
 import { audit } from "@/lib/audit";
 import { cleanText, clientIp } from "@/lib/utils";
 
@@ -121,6 +122,7 @@ export async function GET(request: Request) {
     const guest = await readGuestKey();
     await createSession(user.id, user.role);
     if (guest) await mergeGuestCart(user.id, guest).catch(() => undefined);
+    await claimGuestCallsForUser(user.id, email).catch(() => undefined);
 
     const ip = clientIp(request.headers);
     await audit({ actorId: user.id, action: "auth.google_login", entityType: "User", entityId: user.id, ip });

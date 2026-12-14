@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { formatWhen, statusLabel } from "@/lib/utils";
-import { rescheduleOverdueCalls } from "@/lib/calls";
+import { claimGuestCallsForUser, rescheduleOverdueCalls } from "@/lib/calls";
 import { Icon } from "@/components/icons";
 import { AccountCallsList, type CollectorCall } from "@/components/account-calls-list";
 
@@ -12,6 +12,7 @@ export const metadata = { title: "Account" };
 export default async function AccountPage() {
   const session = await requireUser();
   await rescheduleOverdueCalls();
+  await claimGuestCallsForUser(session.id, session.email).catch(() => undefined);
 
   const [commissions, commissionCount, wishlistCount, scheduledCallRows] = await Promise.all([
     prisma.commission.findMany({

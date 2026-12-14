@@ -5,7 +5,7 @@ import { sendMail } from "@/lib/email";
 import { getSettings } from "@/lib/settings";
 import { deductBalanceForPurchase } from "@/lib/account-balance";
 import { rateLimit } from "@/lib/rate-limit";
-import { rescheduleOverdueCalls } from "@/lib/calls";
+import { claimGuestCallsForUser, rescheduleOverdueCalls } from "@/lib/calls";
 import { cleanText, clientIp, jsonError, sameOrigin } from "@/lib/utils";
 
 const VALID_CHANNELS = new Set(["VIDEO", "PHONE", "WHATSAPP"]);
@@ -28,6 +28,7 @@ export async function GET() {
   if (!session) return jsonError("Sign in required.", 401);
 
   await rescheduleOverdueCalls();
+  await claimGuestCallsForUser(session.id, session.email).catch(() => undefined);
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const calls = await prisma.$queryRaw<
     {

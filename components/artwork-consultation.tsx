@@ -75,8 +75,7 @@ export function ArtworkConsultation({
   const [callError, setCallError] = useState("");
   const [payDialogOpen, setPayDialogOpen] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
-  const [confirmReserveOpen, setConfirmReserveOpen] = useState(false);
-  const [walletPayStarted, setWalletPayStarted] = useState(false);
+  const [walletNetworkChosen, setWalletNetworkChosen] = useState(false);
   const [payError, setPayError] = useState("");
 
   const selectedDuration =
@@ -131,6 +130,7 @@ export function ArtworkConsultation({
     event.preventDefault();
     setCallError("");
     setPayError("");
+    setWalletNetworkChosen(false);
     if (ui.user) ui.refreshBalance().catch(() => undefined);
     setPayDialogOpen(true);
   }
@@ -185,22 +185,25 @@ export function ArtworkConsultation({
   }
 
   function handleCallWalletPay() {
-    // Pay first via wallet — do not reserve the call until payment is confirmed.
+    // Open wallet only — closing it must not look like payment success or reserve the call.
     setPayError("");
-    setWalletPayStarted(true);
     setPayDialogOpen(false);
     setWalletModalOpen(true);
   }
 
   function onWalletModalClose() {
     setWalletModalOpen(false);
-    if (!walletPayStarted || callBooked || reservingCall) return;
-    // After the collector connects / pays in their wallet, ask them to confirm before reserving.
-    setConfirmReserveOpen(true);
+    if (callBooked || reservingCall) return;
+    // Return to payment chooser. Reservation happens only via explicit confirm after a network was chosen.
+    setPayDialogOpen(true);
+  }
+
+  function onWalletNetworkSelect() {
+    setWalletNetworkChosen(true);
   }
 
   async function confirmCallAfterWalletPayment() {
-    if (reservingCall) return;
+    if (reservingCall || !walletNetworkChosen) return;
     setReservingCall(true);
     setPayError("");
     try {
@@ -208,11 +211,11 @@ export function ArtworkConsultation({
         method: "POST",
         body: JSON.stringify(callPayload("WALLET")),
       });
-      setConfirmReserveOpen(false);
-      setWalletPayStarted(false);
+      setPayDialogOpen(false);
+      setWalletNetworkChosen(false);
       setCallBooked(true);
       setNotes("");
-      ui.setNotice("Payment confirmed. Your private call is now reserved.", "normal");
+      ui.setNotice("Your private call is now reserved.", "normal");
     } catch (reason) {
       const err = reason instanceof Error ? reason.message : "Could not reserve call.";
       setPayError(err);
@@ -514,7 +517,7 @@ export function ArtworkConsultation({
             <button
               type="submit"
               className="cm-btn cm-btn--primary"
-              disabled={reservingCall || payingBalance || payDialogOpen || walletModalOpen || confirmReserveOpen}
+              disabled={reservingCall || payingBalance || payDialogOpen || walletModalOpen}
             >
               <span>{`Request Private Call (${selectedDuration.price})`}</span>
               <Icon name="arrowRight" className="h-4 w-4" />
@@ -563,7 +566,7 @@ export function ArtworkConsultation({
             </div>
           ) : (
             <p className="rounded-[10px] border border-[#DEDAD4] bg-[#FCFAF7] px-3.5 py-2.5 text-[13px] leading-relaxed text-[#62645F]">
-              Guest checkout — pay with a crypto wallet first. Your call is reserved only after payment.
+              Guest checkout — connect a crypto wallet and complete the fee. Closing the wallet without paying does not reserve your call.
             </p>
           )}
 
@@ -571,7 +574,7 @@ export function ArtworkConsultation({
             {ui.user ? (
               <button
                 type="button"
-                disabled={payingBalance || ui.balanceCents < selectedDuration.feeCents}
+                disabled={payingBalance || reservingCall || ui.balanceCents < selectedDuration.feeCents}
                 onClick={confirmCallWithBalance}
                 className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition hover:bg-[#185349] disabled:cursor-not-allowed disabled:bg-[#103F38]/35"
               >
@@ -583,7 +586,7 @@ export function ArtworkConsultation({
 
             <button
               type="button"
-              disabled={payingBalance}
+              disabled={payingBalance || reservingCall}
               onClick={handleCallWalletPay}
               className={`inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] px-5 text-[14px] font-semibold transition ${
                 ui.user
@@ -591,8 +594,23 @@ export function ArtworkConsultation({
                   : "bg-[#103F38] text-white hover:bg-[#185349]"
               }`}
             >
-              Pay with Crypto Wallet
+              {walletNetworkChosen ? "Open wallet again" : "Pay with Crypto Wallet"}
             </button>
+
+            {walletNetworkChosen ? (
+              <button
+                type="button"
+                disabled={reservingCall || payingBalance}
+                onClick={confirmCallAfterWalletPayment}
+                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] border border-[#103F38] bg-[#E9EDE6] px-5 text-[14px] font-semibold text-[#103F38] transition hover:bg-[#dfe6df] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {reservingCall ? "Reserving call…" : "I’ve completed payment — reserve call"}
+              </button>
+            ) : (
+              <p className="text-center text-[12px] leading-relaxed text-[#806331]">
+                Choose a wallet network and finish the {formatUsd(selectedDuration.feeCents)} transfer before your call can be reserved.
+              </p>
+            )}
           </div>
 
           {ui.user && ui.balanceCents < selectedDuration.feeCents ? (
@@ -617,54 +635,12 @@ export function ArtworkConsultation({
         </div>
       </Dialog>
 
-      <WalletConnectModal open={walletModalOpen} onClose={onWalletModalClose} />
-
-      <Dialog
-        open={confirmReserveOpen}
-        title="Confirm payment & reserve"
-        onClose={() => {
-          if (reservingCall) return;
-          setConfirmReserveOpen(false);
-          setWalletPayStarted(false);
-          setPayDialogOpen(true);
-        }}
-      >
-        <div className="space-y-4 text-sm">
-          <p className="leading-relaxed text-[#62645F]">
-            Complete the consultation fee ({formatUsd(selectedDuration.feeCents)}) in your wallet first.
-            Your call for <strong className="text-[#171917]">{preferredDate}</strong> at{" "}
-            <strong className="text-[#171917]">{preferredTime}</strong> is reserved only after you confirm payment below.
-          </p>
-
-          {payError && (
-            <p className="text-[12.5px] text-[#A33D36]" role="alert">
-              {payError}
-            </p>
-          )}
-
-          <div className="flex flex-col gap-2.5">
-            <button
-              type="button"
-              disabled={reservingCall}
-              onClick={confirmCallAfterWalletPayment}
-              className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition hover:bg-[#185349] disabled:cursor-not-allowed disabled:bg-[#103F38]/35"
-            >
-              {reservingCall ? "Reserving call…" : "I’ve paid — reserve my call"}
-            </button>
-            <button
-              type="button"
-              disabled={reservingCall}
-              onClick={() => {
-                setConfirmReserveOpen(false);
-                setWalletModalOpen(true);
-              }}
-              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] border border-[#DEDAD4] bg-white px-5 text-[13px] font-medium text-[#171917] transition hover:bg-[#FAF7F3]"
-            >
-              Return to wallet
-            </button>
-          </div>
-        </div>
-      </Dialog>
+      <WalletConnectModal
+        open={walletModalOpen}
+        onClose={onWalletModalClose}
+        onSelectEvm={onWalletNetworkSelect}
+        onSelectTron={onWalletNetworkSelect}
+      />
     </section>
   );
 }
