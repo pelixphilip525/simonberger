@@ -75,15 +75,10 @@ export default async function CommissionsPage() {
             </div>
 
             <ol className="commissions-journey__list">
-              {journey.map((step, index) => (
+              {journey.map((step) => (
                 <li key={step.num} className="commissions-journey__item">
                   <div className="commissions-journey__rail" aria-hidden>
                     <span className="commissions-journey__badge">{step.num}</span>
-                    {index < journey.length - 1 ? (
-                      <span className="commissions-journey__connector">
-                        <Icon name="arrow" className="commissions-journey__arrow" />
-                      </span>
-                    ) : null}
                   </div>
                   <article className="commissions-journey__card">
                     <div className="commissions-journey__media">

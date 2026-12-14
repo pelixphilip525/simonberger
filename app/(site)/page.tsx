@@ -224,15 +224,10 @@ export default async function HomePage() {
                 <h3 className="commission-journey__title">Commission Journey</h3>
               </div>
               <ol className="commission-journey__list">
-                {commissionCards.map((card, index) => (
+                {commissionCards.map((card) => (
                   <li key={card.label} className="commission-journey__item">
                     <div className="commission-journey__rail" aria-hidden>
                       <span className="commission-journey__badge">{card.label.slice(0, 2)}</span>
-                      {index < commissionCards.length - 1 ? (
-                        <span className="commission-journey__connector">
-                          <Icon name="arrow" className="commission-journey__arrow" />
-                        </span>
-                      ) : null}
                     </div>
                     <article className="commission-journey__card">
                       <div className="commission-journey__media">
