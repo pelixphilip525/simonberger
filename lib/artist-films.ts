@@ -95,7 +95,17 @@ export function getAboutArtistFilms(): ArtistFilm[] {
   ];
 }
 
-/** @deprecated Prefer getHomeArtistFilms / getAboutArtistFilms */
+/**
+ * Process — the five films that fit under GitHub’s size limit (excludes the 161MB
+ * live-creation film, which stays on Home via GitHub Releases).
+ */
+export function getProcessArtistFilms(): ArtistFilm[] {
+  const home = getHomeArtistFilms().filter((film) => film.id !== "live-creation");
+  const about = getAboutArtistFilms();
+  return [...home, ...about];
+}
+
+/** @deprecated Prefer getHomeArtistFilms / getAboutArtistFilms / getProcessArtistFilms */
 export function getArtistFilms(): ArtistFilm[] {
   return getHomeArtistFilms();
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { aboutImages, processImages } from "@/lib/archive";
+import { getProcessArtistFilms } from "@/lib/artist-films";
 import { Icon } from "@/components/icons";
 import { ProcessGallery, type ProcessPhoto } from "@/components/process-gallery";
 
@@ -73,7 +74,7 @@ export default async function ProcessPage() {
         </div>
       </header>
 
-      <ProcessGallery photos={photos} />
+      <ProcessGallery photos={photos} films={getProcessArtistFilms()} />
 
       <section className="process-banner" aria-labelledby="process-banner-heading">
         <div className="process-banner__texture" aria-hidden />

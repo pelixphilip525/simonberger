@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/icons";
+import type { ArtistFilm } from "@/lib/artist-films";
 
 export type ProcessPhoto = {
   src: string;
@@ -9,8 +10,61 @@ export type ProcessPhoto = {
   caption: string;
 };
 
-export function ProcessGallery({ photos }: { photos: ProcessPhoto[] }) {
+type GalleryPhotoItem = {
+  kind: "photo";
+  photo: ProcessPhoto;
+  photoIndex: number;
+};
+
+type GalleryVideoItem = {
+  kind: "video";
+  film: ArtistFilm;
+};
+
+type GalleryItem = GalleryPhotoItem | GalleryVideoItem;
+
+function interleaveGallery(photos: ProcessPhoto[], films: ArtistFilm[]): GalleryItem[] {
+  if (films.length === 0) {
+    return photos.map((photo, photoIndex) => ({ kind: "photo", photo, photoIndex }));
+  }
+
+  const items: GalleryItem[] = [];
+  const spacing = Math.max(2, Math.floor(photos.length / (films.length + 1)));
+  let filmIdx = 0;
+
+  photos.forEach((photo, photoIndex) => {
+    items.push({ kind: "photo", photo, photoIndex });
+    if (filmIdx < films.length && (photoIndex + 1) % spacing === 0) {
+      items.push({ kind: "video", film: films[filmIdx++] });
+    }
+  });
+
+  while (filmIdx < films.length) {
+    items.push({ kind: "video", film: films[filmIdx++] });
+  }
+
+  return items;
+}
+
+function PlayIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <polygon points="6 3 20 12 6 21 6 3" />
+    </svg>
+  );
+}
+
+export function ProcessGallery({
+  photos,
+  films = [],
+}: {
+  photos: ProcessPhoto[];
+  films?: ArtistFilm[];
+}) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [playingId, setPlayingId] = useState<string | null>(null);
+
+  const items = useMemo(() => interleaveGallery(photos, films), [photos, films]);
 
   const close = useCallback(() => setActiveIndex(null), []);
   const prev = useCallback(() => {
@@ -36,32 +90,32 @@ export function ProcessGallery({ photos }: { photos: ProcessPhoto[] }) {
     };
   }, [activeIndex, close, prev, next]);
 
-  const beforeCount = Math.min(6, photos.length);
-  const beforePhotos = photos.slice(0, beforeCount);
-  const featuredPhotos = photos.slice(beforeCount, beforeCount + 3);
-  const afterPhotos = photos.slice(beforeCount + 3);
+  const beforeCount = Math.min(6, items.length);
+  const beforeItems = items.slice(0, beforeCount);
+  const featuredItems = items.slice(beforeCount, beforeCount + 3);
+  const afterItems = items.slice(beforeCount + 3);
 
   // Mark trailing items so 3-column desktop rows (using a 6-track grid) never leave an orphan slot.
   const trailingWideCount =
-    afterPhotos.length >= 4 && afterPhotos.length % 3 === 1
+    afterItems.length >= 4 && afterItems.length % 3 === 1
       ? 4
-      : afterPhotos.length >= 2 && afterPhotos.length % 3 === 2
+      : afterItems.length >= 2 && afterItems.length % 3 === 2
         ? 2
         : 0;
-  const wideStartIndex = afterPhotos.length - trailingWideCount;
+  const wideStartIndex = afterItems.length - trailingWideCount;
 
-  const renderFigure = (photo: ProcessPhoto, index: number, wide = false) => (
-    <figure key={photo.src} className={`process-figure${wide ? " process-figure--wide" : ""}`}>
+  const renderPhotoFigure = (photo: ProcessPhoto, photoIndex: number, wide = false) => (
+    <figure key={`photo-${photo.src}-${photoIndex}`} className={`process-figure${wide ? " process-figure--wide" : ""}`}>
       <button
         type="button"
         className="process-figure__trigger"
-        onClick={() => setActiveIndex(index)}
+        onClick={() => setActiveIndex(photoIndex)}
         aria-label={`Inspect photograph: ${photo.caption}`}
       >
         <img
           src={photo.src}
           alt={photo.alt}
-          loading={index < 3 ? "eager" : "lazy"}
+          loading={photoIndex < 3 ? "eager" : "lazy"}
           decoding="async"
           sizes={wide ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"}
         />
@@ -73,21 +127,69 @@ export function ProcessGallery({ photos }: { photos: ProcessPhoto[] }) {
     </figure>
   );
 
+  const renderVideoFigure = (film: ArtistFilm, wide = false) => {
+    const playing = playingId === film.id;
+    return (
+      <figure key={`video-${film.id}`} className={`process-figure${wide ? " process-figure--wide" : ""}`}>
+        {playing ? (
+          <div className="process-figure__trigger process-figure__media">
+            <video
+              className="process-figure__video"
+              src={film.src}
+              poster={film.poster}
+              controls
+              autoPlay
+              playsInline
+              preload="metadata"
+              onEnded={() => setPlayingId((current) => (current === film.id ? null : current))}
+            />
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="process-figure__trigger"
+            onClick={() => setPlayingId(film.id)}
+            aria-label={`Play film: ${film.title}`}
+          >
+            <img
+              src={film.poster}
+              alt={film.posterAlt}
+              loading="lazy"
+              decoding="async"
+              style={film.posterPosition ? { objectPosition: film.posterPosition } : undefined}
+              sizes={wide ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"}
+            />
+            <span className="process-figure__play" aria-hidden>
+              <PlayIcon />
+            </span>
+            {film.duration ? <span className="process-figure__duration">{film.duration}</span> : null}
+          </button>
+        )}
+        <figcaption className="process-figure__caption">
+          {film.title}. {(film.description.split(/(?<=\.)\s/)[0] || film.description).trim()}
+        </figcaption>
+      </figure>
+    );
+  };
+
+  const renderItem = (item: GalleryItem, wide = false) =>
+    item.kind === "photo"
+      ? renderPhotoFigure(item.photo, item.photoIndex, wide)
+      : renderVideoFigure(item.film, wide);
+
   const activePhoto = activeIndex !== null ? photos[activeIndex] : null;
 
   return (
     <>
-      <section className="process-gallery" aria-label="Studio process photographs">
-        {beforePhotos.length > 0 && (
-          <div className="process-grid">
-            {beforePhotos.map((photo, idx) => renderFigure(photo, idx))}
-          </div>
+      <section className="process-gallery" aria-label="Studio process photographs and films">
+        {beforeItems.length > 0 && (
+          <div className="process-grid">{beforeItems.map((item) => renderItem(item))}</div>
         )}
 
         <div className="process-after">
           <div className="process-editorial-row">
-            {featuredPhotos[0] && renderFigure(featuredPhotos[0], beforeCount)}
-            {featuredPhotos[1] && renderFigure(featuredPhotos[1], beforeCount + 1)}
+            {featuredItems[0] && renderItem(featuredItems[0])}
+            {featuredItems[1] && renderItem(featuredItems[1])}
 
             <aside className="process-statement" aria-label="Artistic process overview">
               <h2 className="process-statement__title">A Controlled Process of Fracture</h2>
@@ -102,13 +204,13 @@ export function ProcessGallery({ photos }: { photos: ProcessPhoto[] }) {
               <span className="process-statement__rule" aria-hidden />
             </aside>
 
-            {featuredPhotos[2] && renderFigure(featuredPhotos[2], beforeCount + 2)}
+            {featuredItems[2] && renderItem(featuredItems[2])}
           </div>
 
-          {afterPhotos.length > 0 && (
+          {afterItems.length > 0 && (
             <div className="process-grid process-grid--after">
-              {afterPhotos.map((photo, idx) =>
-                renderFigure(photo, beforeCount + featuredPhotos.length + idx, trailingWideCount > 0 && idx >= wideStartIndex),
+              {afterItems.map((item, idx) =>
+                renderItem(item, trailingWideCount > 0 && idx >= wideStartIndex),
               )}
             </div>
           )}

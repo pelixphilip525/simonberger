@@ -99,7 +99,14 @@ function ArtistVideoCard({
   );
 }
 
-export function ArtistFilmsSection({ films }: { films: ArtistFilm[] }) {
+export function ArtistFilmsSection({
+  films,
+  showProcessLink = true,
+}: {
+  films: ArtistFilm[];
+  /** Hide when already on /process to avoid a self-link. */
+  showProcessLink?: boolean;
+}) {
   const [playingId, setPlayingId] = useState<string | null>(null);
 
   if (films.length === 0) return null;
@@ -138,12 +145,14 @@ export function ArtistFilmsSection({ films }: { films: ArtistFilm[] }) {
         </div>
       </div>
 
-      <div className="artist-films__more">
-        <Link href="/process" className="artist-films__more-link">
-          <span>Discover the Artistic Process</span>
-          <ArrowRightIcon size={17} />
-        </Link>
-      </div>
+      {showProcessLink ? (
+        <div className="artist-films__more">
+          <Link href="/process" className="artist-films__more-link">
+            <span>Discover the Artistic Process</span>
+            <ArrowRightIcon size={17} />
+          </Link>
+        </div>
+      ) : null}
     </section>
   );
 }
