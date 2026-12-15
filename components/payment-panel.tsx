@@ -10,6 +10,8 @@ import { formatUsd } from "@/lib/utils";
 export function PaymentPanel({
   orderId,
   commissionId,
+  fromCart = false,
+  itemIds,
   canPay,
   reason,
   amountCents,
@@ -18,6 +20,9 @@ export function PaymentPanel({
 }: {
   orderId?: string;
   commissionId?: string;
+  /** Pay selected shopping-bag lines with account balance / wallet. */
+  fromCart?: boolean;
+  itemIds?: string[];
   canPay: boolean;
   reason?: string;
   amountCents?: number | null;
@@ -61,7 +66,12 @@ export function PaymentPanel({
       const res = await fetch("/api/payments/balance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId, commissionId }),
+        body: JSON.stringify({
+          orderId: orderId || undefined,
+          commissionId: commissionId || undefined,
+          fromCart: fromCart || undefined,
+          itemIds: fromCart ? itemIds : undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -70,11 +80,18 @@ export function PaymentPanel({
       }
       setPaidSuccess(true);
       await ui.refreshBalance();
+      if (fromCart) await ui.refreshCart().catch(() => undefined);
       ui.setNotice(
-        `Payment completed. Remaining balance: ${formatUsd(data.balanceAfterCents)}.`,
+        data.reference
+          ? `Payment completed for ${data.reference}. Remaining balance: ${formatUsd(data.balanceAfterCents)}.`
+          : `Payment completed. Remaining balance: ${formatUsd(data.balanceAfterCents)}.`,
         "normal",
       );
       onPaid?.();
+      if (fromCart && data.reference) {
+        router.push(`/checkout/confirmation/${data.reference}`);
+        return;
+      }
       router.refresh();
     } catch {
       setError("Could not complete payment. Please try again.");

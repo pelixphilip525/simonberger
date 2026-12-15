@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useUi, type CartLine } from "@/components/providers";
 import { Icon } from "@/components/icons";
 import { ProgressiveImage } from "@/components/progressive-image";
+import { PaymentPanel } from "@/components/payment-panel";
 import { formatUsd } from "@/lib/utils";
 
 function formatMaterialLine(material: string | null) {
@@ -340,7 +341,6 @@ export function CartView() {
   const router = useRouter();
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
-  const [payError, setPayError] = useState("");
   const [unselectedIds, setUnselectedIds] = useState<Set<string>>(() => new Set());
   const emptyHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
@@ -391,7 +391,6 @@ export function CartView() {
   const subtotalCents = selectedItems.reduce((sum, item) => sum + (item.product.priceCents || 0) * item.quantity, 0);
 
   function toggleSelectAll() {
-    setPayError("");
     if (allSelected) {
       setUnselectedIds(new Set(items.map((item) => item.id)));
     } else {
@@ -400,7 +399,6 @@ export function CartView() {
   }
 
   function toggleSelectItem(itemId: string) {
-    setPayError("");
     setUnselectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(itemId)) next.delete(itemId);
@@ -496,18 +494,14 @@ export function CartView() {
 
             <dl className="space-y-3.5 text-[14px]">
               <div className="flex items-center justify-between gap-4">
-                <dt className="text-[#62645F]">Subtotal</dt>
+                <dt className="text-[#62645F]">Artwork subtotal</dt>
                 <dd className="text-right font-medium text-[#171917]">
                   {hasUnpriced ? "Price on request" : formatUsd(subtotalCents)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-[#62645F]">Shipping</dt>
-                <dd className="text-right font-medium text-[#171917]">Calculated at checkout</dd>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-[#62645F]">Applicable taxes</dt>
-                <dd className="text-right font-medium text-[#171917]">Calculated at checkout</dd>
+                <dd className="text-right font-medium text-[#171917]">Arranged after payment</dd>
               </div>
             </dl>
 
@@ -515,75 +509,36 @@ export function CartView() {
 
             <div className="flex items-baseline justify-between gap-4 pt-0.5">
               <span className="text-[14px] font-semibold text-[#171917]">
-                Selected subtotal ({selectedItems.length})
+                Amount due ({selectedItems.length})
               </span>
               <PriceDisplay cents={hasUnpriced ? null : subtotalCents} size="summary" />
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-[10px] border border-[#DEDAD4] bg-[#FCFAF7] px-3.5 py-2.5 text-[13px]">
-              <span className="text-[#62645F]">
-                Account balance:{" "}
-                <strong className="text-[#171917]">{formatUsd(ui.balanceCents)}</strong>
-              </span>
-              <Link
-                href="/account/balance"
-                className="text-[12px] font-medium text-[#103F38] underline-offset-4 hover:underline"
-              >
-                Deposit funds →
-              </Link>
+            <div className="pt-1">
+              <PaymentPanel
+                fromCart
+                itemIds={selectedItems.map((item) => item.id)}
+                amountCents={hasUnpriced ? null : subtotalCents}
+                amountLabel={hasUnpriced ? null : formatUsd(subtotalCents)}
+                canPay={selectedItems.length > 0 && !hasUnpriced && !hasUnavailable}
+                reason={
+                  hasUnavailable
+                    ? "Remove unavailable artworks before paying."
+                    : selectedItems.length === 0
+                      ? "Select at least one artwork in your bag to purchase."
+                      : hasUnpriced
+                        ? "Selected works must have a listed price before payment."
+                        : undefined
+                }
+                onPaid={() => {
+                  ui.refreshCart().catch(() => undefined);
+                }}
+              />
             </div>
-
-            {hasUnavailable ? (
-              <div className="space-y-2 pt-1">
-                <button
-                  type="button"
-                  disabled
-                  className="inline-flex min-h-[50px] w-full cursor-not-allowed items-center justify-center rounded-[10px] bg-[#103F38]/40 px-5 text-[14px] font-semibold text-white"
-                >
-                  Checkout
-                </button>
-                <p role="alert" className="text-center text-[12.5px] text-[#A33D36]">
-                  Remove unavailable artworks before checkout.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2.5 pt-1">
-                <Link
-                  href="/checkout"
-                  className={`inline-flex min-h-[50px] w-full items-center justify-center rounded-[10px] bg-[#103F38] px-5 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-[#185349] ${
-                    selectedItems.length === 0 || hasUnpriced ? "pointer-events-none opacity-45" : ""
-                  }`}
-                  onClick={(e) => {
-                    if (!ui.requireAuth("checkout")) {
-                      e.preventDefault();
-                      return;
-                    }
-                    if (selectedItems.length === 0) {
-                      e.preventDefault();
-                      setPayError("Select at least one artwork to purchase.");
-                    }
-                  }}
-                >
-                  Checkout — address &amp; pay
-                </Link>
-
-                {selectedItems.length === 0 && (
-                  <p className="text-center text-[12px] text-[#62645F]">
-                    Select at least one artwork in your bag to purchase.
-                  </p>
-                )}
-
-                {payError && (
-                  <p role="alert" className="text-center text-[12.5px] text-[#A33D36]">
-                    {payError}
-                  </p>
-                )}
-              </div>
-            )}
 
             <p className="mt-1 flex items-center justify-center gap-2 text-center text-[12px] text-[#62645F]">
               <Icon name="lockKeyhole" className="h-[15px] w-[15px] shrink-0" />
-              <span>Enter your address, see shipping from Switzerland, then pay.</span>
+              <span>Pay with account balance or connect your wallet.</span>
             </p>
           </div>
 
@@ -593,7 +548,7 @@ export function CartView() {
               <div className="min-w-0">
                 <h3 className="text-[14px] font-semibold text-[#171917]">Shipping &amp; Delivery</h3>
                 <p className="mt-1 text-[13px] leading-[1.65] text-[#62645F]">
-                  Freight is calculated from the studio in Switzerland to your delivery country at checkout, then added to the artwork price before payment.
+                  After payment, the studio will arrange crated delivery from Switzerland and confirm freight with you.
                 </p>
                 <Link
                   href="/shipping"

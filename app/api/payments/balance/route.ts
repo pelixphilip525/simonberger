@@ -120,9 +120,6 @@ export async function POST(request: Request) {
     }
 
     if (fromCart) {
-      const { calculateShippingFromSwitzerland } = await import("@/lib/shipping-calc");
-      const { cleanText } = await import("@/lib/utils");
-
       const cart = await prisma.cart.findFirst({
         where: { userId: session.id },
         include: {
@@ -155,44 +152,14 @@ export async function POST(request: Request) {
         }
       }
 
-      const addressRaw = body?.address && typeof body.address === "object" ? body.address : null;
-      const fullName = cleanText(String(addressRaw?.fullName || session.name || ""), 120);
-      const line1 = cleanText(String(addressRaw?.line1 || ""), 200);
-      const city = cleanText(String(addressRaw?.city || ""), 120);
-      const country = cleanText(String(addressRaw?.country || ""), 2).toUpperCase();
-      if (!fullName || !line1 || !city || country.length !== 2) {
-        return jsonError("Enter your delivery address before paying. Shipping from Switzerland depends on your country.", 400);
-      }
-      const address = {
-        fullName,
-        line1,
-        line2: cleanText(String(addressRaw?.line2 || ""), 200) || undefined,
-        city,
-        region: cleanText(String(addressRaw?.region || ""), 120) || undefined,
-        postal: cleanText(String(addressRaw?.postal || ""), 40) || undefined,
-        country,
-        phone: cleanText(String(addressRaw?.phone || session.phone || ""), 40) || undefined,
-      };
-
       const subtotalCents = selectedItems.reduce(
         (sum, item) => sum + (item.product.priceCents || 0) * item.quantity,
         0,
       );
       if (subtotalCents <= 0) return jsonError("Invalid cart total.", 400);
 
-      const shipping = calculateShippingFromSwitzerland(
-        country,
-        selectedItems.map((item) => ({
-          weightKg: item.product.weightKg,
-          widthCm: item.product.widthCm,
-          heightCm: item.product.heightCm,
-          depthCm: item.product.depthCm,
-          quantity: item.quantity,
-        })),
-      );
-      const shippingCents = shipping.shippingCents;
-      const totalCents = subtotalCents + shippingCents;
-
+      // Artwork total only — freight is arranged with the studio after payment (same pattern as wallet).
+      const totalCents = subtotalCents;
       const orderRef = makeOrderRef();
       const { balanceAfterCents } = await deductBalanceForPurchase({
         userId: session.id,
@@ -209,16 +176,16 @@ export async function POST(request: Request) {
           status: "DESIGN_PREPARATION",
           paymentStatus: "PAID",
           email: session.email,
-          customerName: fullName,
-          phone: address.phone || null,
+          customerName: session.name,
+          phone: session.phone || null,
           currency: "USD",
           subtotalCents,
-          shippingCents,
+          shippingCents: null,
           taxCents: 0,
           totalCents,
-          shippingMethod: shipping.label,
-          address,
-          customerNote: `Paid via account balance. Freight zone: ${shipping.zoneLabel}.`,
+          shippingMethod: "To be arranged",
+          address: null,
+          customerNote: "Paid via account balance. Shipping to be arranged with the studio after payment.",
           items: {
             create: selectedItems.map((item) => ({
               productId: item.productId,
@@ -259,7 +226,7 @@ export async function POST(request: Request) {
         ok: true,
         reference: order.reference,
         balanceAfterCents,
-        shippingCents,
+        shippingCents: 0,
         totalCents,
       });
     }
