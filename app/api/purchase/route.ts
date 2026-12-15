@@ -105,10 +105,33 @@ export async function POST(request: Request) {
       },
     ]);
 
-    const subtotalCents = product.priceCents;
-    const shippingCents = shipping.shippingCents;
+    const {
+      evaluateAcquisitionBenefits,
+      saveEvaluationSnapshot,
+      finalizeOrderPromotions,
+    } = await import("@/lib/acquisition-benefits");
+    const evaluation = await evaluateAcquisitionBenefits({
+      userId: session.id,
+      shippingCents: shipping.shippingCents,
+      country: address.country,
+      lines: [
+        {
+          productId: product.id,
+          quantity: 1,
+          unitPriceCents: product.priceCents,
+          title: product.title,
+          isUnique: product.isUnique,
+          minPriceCents: product.minPriceCents,
+          maxDiscountPct: product.maxDiscountPct,
+        },
+      ],
+    });
+
+    const subtotalCents = evaluation.subtotalAfterDiscountCents;
+    const shippingCents = evaluation.finalShippingCents ?? shipping.shippingCents;
     const taxCents = 0;
     const totalCents = subtotalCents + shippingCents + taxCents;
+    const snapshot = await saveEvaluationSnapshot({ userId: session.id, evaluation });
     const orderRef = makeOrderRef();
 
     const { balanceAfterCents } = await deductBalanceForPurchase({
@@ -124,6 +147,7 @@ export async function POST(request: Request) {
         throw new Error("This work was just sold. Please try another piece.");
       }
 
+      const unitPrice = evaluation.lines[0]?.finalUnitCents ?? product.priceCents;
       const created = await tx.order.create({
         data: {
           reference: orderRef,
@@ -142,13 +166,14 @@ export async function POST(request: Request) {
           shippingMethod: shipping.label,
           address,
           customerNote: `Paid via account balance. Freight zone: ${shipping.zoneLabel}.`,
+          promotionSnapshotId: snapshot.id,
           items: {
             create: {
               productId: product.id,
               title: product.title,
               slug: product.slug,
               imageKey: product.images[0]?.storageKey || null,
-              unitPriceCents: product.priceCents,
+              unitPriceCents: unitPrice,
               quantity: 1,
             },
           },
@@ -167,6 +192,15 @@ export async function POST(request: Request) {
       });
 
       return created;
+    });
+
+    await finalizeOrderPromotions({
+      orderId: order.id,
+      userId: session.id,
+      snapshotId: snapshot.id,
+      appliedDiscounts: evaluation.appliedDiscounts,
+      appliedBenefits: evaluation.appliedBenefits,
+      originalSubtotalCents: evaluation.originalSubtotalCents,
     });
 
     if (saveAddress) {

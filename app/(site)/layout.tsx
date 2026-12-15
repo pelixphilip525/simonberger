@@ -4,6 +4,7 @@ import { Providers } from "@/components/providers";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { Modals } from "@/components/modals";
+import { AnnouncementBar } from "@/components/announcement-bar";
 import { UserLiveSync } from "@/components/user-live-sync";
 import { UserVisitTracker } from "@/components/user-visit-tracker";
 import { LoadingGateProvider } from "@/components/loading-gate";
@@ -42,6 +43,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <Providers user={user}>
       <ResponsiveProvider>
         <LoadingGateProvider>
+          <AnnouncementBar />
           <Header brand={settings.brand} />
           <main id="content" className="overflow-x-clip">
             {children}

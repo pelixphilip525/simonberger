@@ -18,17 +18,29 @@ model User {
   role            String    @default("CUSTOMER")
   emailVerifiedAt DateTime?
   suspendedAt     DateTime?
+  /// Month 1–12 for birthday privilege (year not required).
+  birthMonth      Int?
+  /// Day 1–31 for birthday privilege.
+  birthDay        Int?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  addresses   Address[]
-  orders      Order[]
-  commissions Commission[]
-  wishlist    WishlistItem[]
-  sessions    Session[]
-  tokens      AuthToken[]
-  messages    Message[]
-  calls       CallSchedule[]
+  addresses              Address[]
+  orders                 Order[]
+  commissions            Commission[]
+  wishlist               WishlistItem[]
+  sessions               Session[]
+  tokens                 AuthToken[]
+  messages               Message[]
+  calls                  CallSchedule[]
+  entitlements           CustomerEntitlement[]
+  promotionRedemptions   PromotionRedemption[]
+  dailyCheckIns          DailyCheckIn[]
+  checkInStreaks         CheckInStreakCycle[]
+  ambassadorApplication  AmbassadorApplication?
+  ambassadorProfile      AmbassadorProfile?
+  artworkReservations    ArtworkReservation[]
+  referralAttributions   ReferralAttribution[] @relation("ReferredCustomer")
 }
 
 model Session {
@@ -129,16 +141,23 @@ model Product {
   credit          String?
   reservedOrderId String?
   reservedUntil   DateTime?
+  /// Maximum permitted promotional discount percent for this work (admin guardrail).
+  maxDiscountPct  Int?
+  /// Floor selling price in cents; promotions must not price below this.
+  minPriceCents   Int?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  category    Category            @relation(fields: [categoryId], references: [id])
-  images      ProductImage[]
-  collections CollectionProduct[]
-  cartItems   CartItem[]
-  orderItems  OrderItem[]
-  wishlist    WishlistItem[]
-  calls       CallSchedule[]
+  category              Category               @relation(fields: [categoryId], references: [id])
+  images                ProductImage[]
+  collections           CollectionProduct[]
+  cartItems             CartItem[]
+  orderItems            OrderItem[]
+  wishlist              WishlistItem[]
+  calls                 CallSchedule[]
+  promotionProducts     PromotionProduct[]
+  artworkReservations   ArtworkReservation[]
+  curatedPackageItems   CuratedPackageProduct[]
 
   @@index([categoryId])
   @@index([published, featured])
@@ -199,20 +218,28 @@ model Order {
   address         Json?
   customerNote    String   @default("")
   internalNotes   String   @default("")
-  idempotencyKey  String?  @unique
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  idempotencyKey        String?  @unique
+  promotionSnapshotId   String?
+  deliveryPriorityLevel Int?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
-  user     User?        @relation(fields: [userId], references: [id])
-  items    OrderItem[]
-  payments Payment[]
-  events   StatusEvent[]
-  messages Message[]
-  shipment Shipment?
+  user               User?                        @relation(fields: [userId], references: [id])
+  items              OrderItem[]
+  payments           Payment[]
+  events             StatusEvent[]
+  messages           Message[]
+  shipment           Shipment?
+  promotionSnapshot  PromotionCalculationSnapshot? @relation(fields: [promotionSnapshotId], references: [id], onDelete: SetNull)
+  deliveryPriority   DeliveryPriority?
+  entitlementsRedeemed CustomerEntitlement[]      @relation("RedeemedOrder")
+  promotionRedemptions PromotionRedemption[]
+  artworkReservations  ArtworkReservation[]
 
   @@index([userId])
   @@index([email])
   @@index([status])
+  @@index([promotionSnapshotId])
 }
 
 model OrderItem {
@@ -491,4 +518,336 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+// ——— Acquisition Benefits / Promotions ———
+
+model Promotion {
+  id                         String    @id @default(cuid())
+  promotionType              String
+  name                       String
+  slug                       String    @unique
+  description                String    @default("")
+  customerTitle              String    @default("")
+  customerDescription        String    @default("")
+  internalNotes              String    @default("")
+  discountType               String    @default("PERCENT") // PERCENT | FIXED | NONE
+  discountValue              Int       @default(0) // percent points or cents
+  currency                   String    @default("USD")
+  startAt                    DateTime?
+  endAt                      DateTime?
+  timezone                   String    @default("Europe/Zurich")
+  status                     String    @default("DRAFT") // DRAFT | SCHEDULED | ACTIVE | PAUSED | EXPIRED | ARCHIVED
+  priority                   Int       @default(0)
+  stackingPolicy             String    @default("BEST_MONETARY") // BEST_MONETARY | EXCLUSIVE | STACKABLE
+  eligibilityRules           Json      @default("{}")
+  benefitRules               Json      @default("{}")
+  maximumDiscountAmountCents Int?
+  maximumRedemptions         Int?
+  maximumRedemptionsPerCustomer Int?
+  showAnnouncement           Boolean   @default(false)
+  showHomepage               Boolean   @default(true)
+  showCatalogue              Boolean   @default(true)
+  showProductPage            Boolean   @default(true)
+  showAccount                Boolean   @default(true)
+  announcementMessage        String    @default("")
+  announcementHref           String?
+  publishedAt                DateTime?
+  createdBy                  String?
+  updatedBy                  String?
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+
+  products      PromotionProduct[]
+  entitlements  CustomerEntitlement[]
+  redemptions   PromotionRedemption[]
+  curatedPackages CuratedPackage[]
+  auditLogs     PromotionAuditLog[]
+
+  @@index([promotionType, status])
+  @@index([status, startAt, endAt])
+}
+
+model PromotionProduct {
+  id                          String   @id @default(cuid())
+  promotionId                 String
+  productId                   String
+  discountOverride            Int? // percent or cents override
+  maximumDiscountOverrideCents Int?
+  enabled                     Boolean  @default(true)
+  createdAt                   DateTime @default(now())
+
+  promotion Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([promotionId, productId])
+  @@index([productId])
+}
+
+model CustomerEntitlement {
+  id              String    @id @default(cuid())
+  userId          String
+  promotionId     String?
+  benefitType     String
+  sourceType      String    @default("PROMOTION")
+  sourceId        String?
+  benefitValue    Int?
+  benefitPayload  Json?
+  activatedAt     DateTime  @default(now())
+  expiresAt       DateTime?
+  status          String    @default("AVAILABLE") // AVAILABLE | RESERVED | REDEEMED | EXPIRED | REVOKED | REVERSED
+  reservedAt      DateTime?
+  redeemedAt      DateTime?
+  redeemedOrderId String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  promotion     Promotion? @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  redeemedOrder Order?     @relation("RedeemedOrder", fields: [redeemedOrderId], references: [id], onDelete: SetNull)
+  redemptions   PromotionRedemption[]
+
+  @@index([userId, status])
+  @@index([promotionId])
+  @@index([benefitType, status])
+  @@index([expiresAt])
+}
+
+model PromotionRedemption {
+  id               String    @id @default(cuid())
+  promotionId      String?
+  userId           String?
+  orderId          String?
+  commissionId     String?
+  reservationId    String?
+  entitlementId    String?
+  originalAmount   Int
+  discountAmount   Int
+  currency         String    @default("USD")
+  status           String    @default("APPLIED") // APPLIED | REVERSED
+  idempotencyKey   String    @unique
+  redeemedAt       DateTime  @default(now())
+  reversedAt       DateTime?
+
+  promotion   Promotion?           @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  user        User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  order       Order?               @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  entitlement CustomerEntitlement? @relation(fields: [entitlementId], references: [id], onDelete: SetNull)
+
+  @@index([promotionId])
+  @@index([userId])
+  @@index([orderId])
+}
+
+model PromotionCalculationSnapshot {
+  id                    String   @id @default(cuid())
+  userId                String?
+  cartId                String?
+  commissionId          String?
+  pricingVersion        Int      @default(1)
+  promotionRuleVersions Json     @default("[]")
+  originalAmounts       Json
+  appliedDiscounts      Json
+  appliedBenefits       Json
+  finalAmounts          Json
+  currency              String   @default("USD")
+  calculatedAt          DateTime @default(now())
+
+  orders Order[]
+
+  @@index([userId])
+  @@index([cartId])
+  @@index([calculatedAt])
+}
+
+model DailyCheckIn {
+  id                  String   @id @default(cuid())
+  userId              String
+  qualifyingLocalDate String // YYYY-MM-DD in configured timezone
+  timezone            String   @default("Europe/Zurich")
+  checkedInAt         DateTime @default(now())
+  streakCycleId       String?
+
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  streakCycle CheckInStreakCycle? @relation(fields: [streakCycleId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, qualifyingLocalDate])
+  @@index([streakCycleId])
+}
+
+model CheckInStreakCycle {
+  id                  String    @id @default(cuid())
+  userId              String
+  cycleStartDate      String
+  lastCheckinDate     String
+  consecutiveDays     Int       @default(1)
+  rewardEntitlementId String?
+  status              String    @default("ACTIVE") // ACTIVE | COMPLETED | ABANDONED
+  completedAt         DateTime?
+  createdAt           DateTime  @default(now())
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checkIns DailyCheckIn[]
+
+  @@index([userId, status])
+}
+
+model AmbassadorApplication {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  applicationContent   String
+  contactMessageId     String?
+  status               String    @default("SUBMITTED") // SUBMITTED | UNDER_REVIEW | APPROVED | REJECTED
+  reviewedBy           String?
+  reviewedAt           DateTime?
+  internalReviewNotes  String    @default("")
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AmbassadorProfile {
+  id                 String    @id @default(cuid())
+  userId             String    @unique
+  referralCode       String    @unique
+  discountPercentage Int       @default(10)
+  status             String    @default("APPROVED") // APPROVED | SUSPENDED | EXPIRED
+  approvedAt         DateTime  @default(now())
+  expiresAt          DateTime?
+  approvedBy         String?
+  suspendedAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attributions ReferralAttribution[]
+}
+
+model ReferralAttribution {
+  id                 String   @id @default(cuid())
+  ambassadorId       String
+  referredCustomerId String
+  referralCode       String
+  attributionType    String   @default("REGISTRATION")
+  attributedAt       DateTime @default(now())
+  verificationStatus String   @default("PENDING") // PENDING | VERIFIED | REJECTED
+
+  ambassador       AmbassadorProfile @relation(fields: [ambassadorId], references: [id], onDelete: Cascade)
+  referredCustomer User              @relation("ReferredCustomer", fields: [referredCustomerId], references: [id], onDelete: Cascade)
+  activities       ReferralActivity[]
+
+  @@unique([ambassadorId, referredCustomerId])
+  @@index([referralCode])
+}
+
+model ReferralActivity {
+  id                 String   @id @default(cuid())
+  attributionId      String
+  activityType       String
+  relatedRecordId    String?
+  verificationStatus String   @default("PENDING")
+  qualifyingRevenue  Int      @default(0)
+  currency           String   @default("USD")
+  occurredAt         DateTime @default(now())
+
+  attribution ReferralAttribution @relation(fields: [attributionId], references: [id], onDelete: Cascade)
+
+  @@index([attributionId])
+}
+
+model CuratedPackage {
+  id                 String   @id @default(cuid())
+  title              String
+  description        String   @default("")
+  coverKey           String?
+  promotionId        String?
+  publicationStatus  String   @default("DRAFT") // DRAFT | PUBLISHED | PAUSED | ARCHIVED
+  discountPercent    Int      @default(10)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  promotion Promotion?             @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  products  CuratedPackageProduct[]
+
+  @@index([publicationStatus])
+}
+
+model CuratedPackageProduct {
+  id           String @id @default(cuid())
+  packageId    String
+  productId    String
+  quantity     Int    @default(1)
+  displayOrder Int    @default(0)
+
+  package CuratedPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  product Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([packageId, productId])
+  @@index([productId])
+}
+
+model ArtworkReservation {
+  id          String    @id @default(cuid())
+  productId   String
+  userId      String
+  orderId     String?
+  reservedAt  DateTime  @default(now())
+  expiresAt   DateTime
+  status      String    @default("ACTIVE") // ACTIVE | CONVERTED | EXPIRED | CANCELLED
+  cancelledAt DateTime?
+  convertedAt DateTime?
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([productId, status])
+  @@index([userId, status])
+  @@index([expiresAt])
+}
+
+model DeliveryPriority {
+  id                 String   @id @default(cuid())
+  orderId            String   @unique
+  priorityLevel      Int      @default(0)
+  priorityScore      Int      @default(0)
+  eligibilityFactors Json     @default("{}")
+  overrideReason     String?
+  updatedBy          String?
+  updatedAt          DateTime @updatedAt
+  createdAt          DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model PromotionAuditLog {
+  id             String   @id @default(cuid())
+  promotionId    String?
+  administratorId String?
+  actionType     String
+  previousValues Json?
+  updatedValues  Json?
+  reason         String?
+  createdAt      DateTime @default(now())
+
+  promotion Promotion? @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+
+  @@index([promotionId])
+  @@index([createdAt])
+}
+
+model PromotionSettings {
+  id                      String   @id @default("default")
+  businessTimezone        String   @default("Europe/Zurich")
+  maxCombinedDiscountPct  Int      @default(50)
+  checkInRequiredDays     Int      @default(7)
+  checkInRewardPct        Int      @default(5)
+  reservationHours        Int      @default(48)
+  cartRecoveryHours       Int      @default(24)
+  cartRecoveryCooldownDays   Int      @default(30)
+  birthdayWindowDays      Int      @default(7)
+  secondAcquisitionDays   Int      @default(60)
+  commissionPrivilegeDays Int      @default(90)
+  updatedAt               DateTime @updatedAt
 }

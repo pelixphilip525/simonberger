@@ -153,14 +153,34 @@ export async function POST(request: Request) {
         }
       }
 
-      const subtotalCents = selectedItems.reduce(
-        (sum, item) => sum + (item.product.priceCents || 0) * item.quantity,
-        0,
-      );
+      const {
+        evaluateAcquisitionBenefits,
+        saveEvaluationSnapshot,
+        finalizeOrderPromotions,
+      } = await import("@/lib/acquisition-benefits");
+      const evaluation = await evaluateAcquisitionBenefits({
+        userId: session.id,
+        lines: selectedItems.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          unitPriceCents: item.product.priceCents || 0,
+          title: item.product.title,
+          isUnique: item.product.isUnique,
+          minPriceCents: item.product.minPriceCents,
+          maxDiscountPct: item.product.maxDiscountPct,
+        })),
+      });
+
+      const subtotalCents = evaluation.subtotalAfterDiscountCents;
       if (subtotalCents <= 0) return jsonError("Invalid cart total.", 400);
 
       // Artwork total only — freight is arranged with the studio after payment (same pattern as wallet).
       const totalCents = subtotalCents;
+      const snapshot = await saveEvaluationSnapshot({
+        userId: session.id,
+        cartId: cart.id,
+        evaluation,
+      });
       const orderRef = makeOrderRef();
       const { balanceAfterCents } = await deductBalanceForPurchase({
         userId: session.id,
@@ -187,15 +207,19 @@ export async function POST(request: Request) {
           shippingMethod: "To be arranged",
           address: Prisma.DbNull,
           customerNote: "Paid via account balance. Shipping to be arranged with the studio after payment.",
+          promotionSnapshotId: snapshot.id,
           items: {
-            create: selectedItems.map((item) => ({
-              productId: item.productId,
-              title: item.product.title,
-              slug: item.product.slug,
-              imageKey: item.product.images[0]?.storageKey || null,
-              unitPriceCents: item.product.priceCents,
-              quantity: item.quantity,
-            })),
+            create: selectedItems.map((item) => {
+              const priced = evaluation.lines.find((l) => l.productId === item.productId);
+              return {
+                productId: item.productId,
+                title: item.product.title,
+                slug: item.product.slug,
+                imageKey: item.product.images[0]?.storageKey || null,
+                unitPriceCents: priced?.finalUnitCents ?? item.product.priceCents,
+                quantity: item.quantity,
+              };
+            }),
           },
           events: {
             create: {
@@ -204,6 +228,15 @@ export async function POST(request: Request) {
             },
           },
         },
+      });
+
+      await finalizeOrderPromotions({
+        orderId: order.id,
+        userId: session.id,
+        snapshotId: snapshot.id,
+        appliedDiscounts: evaluation.appliedDiscounts,
+        appliedBenefits: evaluation.appliedBenefits,
+        originalSubtotalCents: evaluation.originalSubtotalCents,
       });
 
       await prisma.product.updateMany({
@@ -229,6 +262,7 @@ export async function POST(request: Request) {
         balanceAfterCents,
         shippingCents: 0,
         totalCents,
+        evaluation,
       });
     }
 

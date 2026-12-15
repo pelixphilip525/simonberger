@@ -13,6 +13,7 @@ import { getHomeArtistFilms } from "@/lib/artist-films";
 import { Button, SectionHeading } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { ProgressiveImage } from "@/components/progressive-image";
+import { AcquisitionBenefitsSection } from "@/components/acquisition-benefits-section";
 
 export const dynamic = "force-dynamic";
 
@@ -153,6 +154,8 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      <AcquisitionBenefitsSection />
 
       <section className="page-shell py-[var(--section-y)]">
         <SectionHeading

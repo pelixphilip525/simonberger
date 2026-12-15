@@ -7,7 +7,9 @@ import { useUi, type CartLine } from "@/components/providers";
 import { Icon } from "@/components/icons";
 import { ProgressiveImage } from "@/components/progressive-image";
 import { PaymentPanel } from "@/components/payment-panel";
+import { AcquisitionProgress } from "@/components/acquisition-progress";
 import { formatUsd } from "@/lib/utils";
+import type { EvaluationResult } from "@/lib/acquisition-benefits/types";
 
 function formatMaterialLine(material: string | null) {
   if (!material) return null;
@@ -342,6 +344,7 @@ export function CartView() {
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [unselectedIds, setUnselectedIds] = useState<Set<string>>(() => new Set());
+  const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
   const emptyHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
 
@@ -349,6 +352,39 @@ export function CartView() {
     ui.refreshCart().catch(() => undefined);
     ui.refreshBalance().catch(() => undefined);
   }, [ui.refreshCart, ui.refreshBalance]);
+
+  useEffect(() => {
+    const selected = ui.cartItems.filter((item) => !unselectedIds.has(item.id));
+    const lines = selected
+      .filter((item) => item.product.priceCents != null)
+      .map((item) => ({
+        productId: item.product.id,
+        quantity: item.quantity,
+        unitPriceCents: item.product.priceCents || 0,
+      }));
+    if (!lines.length) {
+      setEvaluation(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/promotions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lines }),
+        });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (!cancelled) setEvaluation(data.evaluation || null);
+      } catch {
+        if (!cancelled) setEvaluation(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ui.cartItems, unselectedIds]);
 
   if (ui.cartStatus === "loading") {
     return <CartLoadingState />;
@@ -388,7 +424,9 @@ export function CartView() {
   const allSelected = items.length > 0 && selectedItems.length === items.length;
   const hasUnpriced = selectedItems.some((item) => item.product.priceCents == null);
   const hasUnavailable = selectedItems.some((item) => !item.product.purchasable);
-  const subtotalCents = selectedItems.reduce((sum, item) => sum + (item.product.priceCents || 0) * item.quantity, 0);
+  const listSubtotalCents = selectedItems.reduce((sum, item) => sum + (item.product.priceCents || 0) * item.quantity, 0);
+  const subtotalCents = evaluation?.subtotalAfterDiscountCents ?? listSubtotalCents;
+  const savingsCents = evaluation?.artworkDiscountCents ?? 0;
 
   function toggleSelectAll() {
     if (allSelected) {
@@ -469,6 +507,12 @@ export function CartView() {
         </Link>
       </div>
 
+      {evaluation?.acquisitionProgress ? (
+        <div className="mb-6">
+          <AcquisitionProgress progress={evaluation.acquisitionProgress} />
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] xl:gap-8">
         <ul className="space-y-4" aria-label="Selected artworks">
           {items.map((item) => (
@@ -496,9 +540,24 @@ export function CartView() {
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-[#62645F]">Artwork subtotal</dt>
                 <dd className="text-right font-medium text-[#171917]">
-                  {hasUnpriced ? "Price on request" : formatUsd(subtotalCents)}
+                  {hasUnpriced ? "Price on request" : formatUsd(listSubtotalCents)}
                 </dd>
               </div>
+              {savingsCents > 0 ? (
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-[#62645F]">
+                    {evaluation?.appliedDiscounts[0]?.label || "Acquisition benefit"}
+                  </dt>
+                  <dd className="text-right font-medium text-[#103F38]">−{formatUsd(savingsCents)}</dd>
+                </div>
+              ) : null}
+              {evaluation?.appliedBenefits?.length ? (
+                <div className="space-y-1 text-[13px] text-[#62645F]">
+                  {evaluation.appliedBenefits.map((b) => (
+                    <p key={b.kind}>{b.label}</p>
+                  ))}
+                </div>
+              ) : null}
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-[#62645F]">Shipping</dt>
                 <dd className="text-right font-medium text-[#171917]">Arranged after payment</dd>

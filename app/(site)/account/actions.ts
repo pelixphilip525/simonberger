@@ -36,10 +36,17 @@ export async function updateProfile(formData: FormData): Promise<{ ok: boolean; 
   const session = await requireUser();
   const hasName = formData.has("name");
   const hasPhone = formData.has("phone");
+  const hasBirthday = formData.has("birthMonth") || formData.has("birthDay");
   const name = cleanText(String(formData.get("name") || ""), 80);
   const phone = cleanText(String(formData.get("phone") || ""), 40);
   const password = String(formData.get("password") || "");
-  const data: { name?: string; phone?: string | null; passwordHash?: string } = {};
+  const data: {
+    name?: string;
+    phone?: string | null;
+    passwordHash?: string;
+    birthMonth?: number | null;
+    birthDay?: number | null;
+  } = {};
 
   if (hasName) {
     if (name.length < 2) return { ok: false, error: "Please enter a name of at least 2 characters." };
@@ -47,6 +54,30 @@ export async function updateProfile(formData: FormData): Promise<{ ok: boolean; 
   }
   if (hasPhone) {
     data.phone = phone || null;
+  }
+  if (hasBirthday) {
+    const monthRaw = String(formData.get("birthMonth") || "").trim();
+    const dayRaw = String(formData.get("birthDay") || "").trim();
+    if (!monthRaw && !dayRaw) {
+      data.birthMonth = null;
+      data.birthDay = null;
+    } else {
+      const month = Number(monthRaw);
+      const day = Number(dayRaw);
+      if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(day) || day < 1 || day > 31) {
+        return { ok: false, error: "Enter a valid birthday month (1–12) and day (1–31), or clear both." };
+      }
+      // Prevent gaming: only allow setting birthday once unless clearing.
+      const current = await prisma.user.findUnique({
+        where: { id: session.id },
+        select: { birthMonth: true, birthDay: true },
+      });
+      if (current?.birthMonth && current?.birthDay && (current.birthMonth !== month || current.birthDay !== day)) {
+        return { ok: false, error: "Birthday can only be set once. Contact the studio to correct it." };
+      }
+      data.birthMonth = month;
+      data.birthDay = day;
+    }
   }
   if (password) {
     if (password.length < 10 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {

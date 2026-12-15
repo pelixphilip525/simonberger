@@ -394,6 +394,45 @@ async function markPaid(
     metadata: { txHash: payment.txHash, receivedUnits: check.receivedUnits },
   });
 
+  if (payment.orderId) {
+    try {
+      const order = await prisma.order.findUnique({
+        where: { id: payment.orderId },
+        include: { promotionSnapshot: true },
+      });
+      if (order?.promotionSnapshot) {
+        const snap = order.promotionSnapshot;
+        const appliedDiscounts = (snap.appliedDiscounts as Array<{
+          promotionId: string;
+          promotionType: string;
+          savingsCents: number;
+        }>) || [];
+        const appliedBenefits = (snap.appliedBenefits as Array<{ kind: string; promotionId?: string }>) || [];
+        const original = snap.originalAmounts as { subtotal?: number };
+        const { finalizeOrderPromotions } = await import("@/lib/acquisition-benefits");
+        await finalizeOrderPromotions({
+          orderId: order.id,
+          userId: order.userId,
+          snapshotId: snap.id,
+          appliedDiscounts,
+          appliedBenefits,
+          originalSubtotalCents: original.subtotal ?? order.subtotalCents,
+        });
+      } else if (order) {
+        const { finalizeOrderPromotions } = await import("@/lib/acquisition-benefits");
+        await finalizeOrderPromotions({
+          orderId: order.id,
+          userId: order.userId,
+          appliedDiscounts: [],
+          appliedBenefits: [],
+          originalSubtotalCents: order.subtotalCents,
+        });
+      }
+    } catch {
+      // Promotion finalization must not block payment confirmation.
+    }
+  }
+
   const fresh = await prisma.payment.findUnique({
     where: { id: paymentId },
     include: { order: true, commission: true },

@@ -11142,3 +11142,354 @@ a.work-actions__wish {
     transition: none !important;
   }
 }
+
+/* ——— Acquisition Benefits ——— */
+:root {
+  --announce-h: 0px;
+}
+
+.announce-bar {
+  position: relative;
+  z-index: calc(var(--z-header) + 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 40px;
+  background: #103f38;
+  color: #ffffff;
+  text-align: center;
+}
+
+.announce-bar__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-gallery-sans), system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: inherit;
+  text-decoration: none;
+}
+
+.announce-bar__icon,
+.announce-bar__arrow {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.announce-bar__close {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.announce-bar__close:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.acq-home {
+  background: #f5f0eb;
+  padding-block: clamp(48px, 6vw, 80px);
+}
+
+.acq-home__inner {
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: var(--page-pad-x);
+}
+
+.acq-home__kicker {
+  margin: 0 0 12px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #103f38;
+}
+
+.acq-home__title {
+  margin: 0 0 12px;
+  font-family: var(--font-gallery-serif), Georgia, serif;
+  font-size: clamp(32px, 4vw, 48px);
+  font-weight: 500;
+  color: #171917;
+}
+
+.acq-home__lede {
+  margin: 0 0 28px;
+  max-width: 40rem;
+  font-size: 15px;
+  line-height: 1.7;
+  color: #454945;
+}
+
+.acq-home__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+
+@media (min-width: 700px) {
+  .acq-home__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .acq-home__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.acq-home__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  padding: 24px;
+  border: 1px solid #dedad4;
+  border-radius: 14px;
+  background: #faf7f3;
+}
+
+.acq-home__icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  background: #e7ece4;
+  color: #103f38;
+}
+
+.acq-home__card-title {
+  margin: 0;
+  font-family: var(--font-gallery-serif), Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  color: #171917;
+}
+
+.acq-home__discount {
+  margin: 0;
+  font-family: var(--font-gallery-serif), Georgia, serif;
+  font-size: 32px;
+  font-weight: 500;
+  color: #103f38;
+}
+
+.acq-home__card-text {
+  margin: 0;
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #62645f;
+}
+
+.acq-home__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #103f38;
+  text-decoration: none;
+}
+
+.acq-home__footer {
+  margin-top: 28px;
+  text-align: center;
+}
+
+.acq-home__all {
+  font-size: 14px;
+  font-weight: 600;
+  color: #103f38;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.acq-progress {
+  padding: 20px 24px;
+  border: 1px solid #dedad4;
+  border-radius: 14px;
+  background: #faf7f3;
+}
+
+.acq-progress__kicker {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #103f38;
+}
+
+.acq-progress__message {
+  margin: 0 0 14px;
+  font-family: var(--font-gallery-serif), Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  color: #171917;
+}
+
+.acq-progress__milestones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acq-progress__milestones li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fcfaf7;
+  border: 1px solid #dedad4;
+  font-size: 13px;
+  color: #62645f;
+}
+
+.acq-progress__milestones li.is-unlocked {
+  border-color: #d5ddd2;
+  background: #e9ede6;
+  color: #171917;
+}
+
+.acq-progress__count {
+  font-family: var(--font-gallery-serif), Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+  color: #103f38;
+}
+
+.acq-progress__hint {
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #62645f;
+}
+
+.acq-page__personal,
+.acq-page__signin {
+  margin: 0 0 28px;
+  padding: 16px 20px;
+  border: 1px solid #dedad4;
+  border-radius: 12px;
+  background: #e9ede6;
+  font-size: 14px;
+  color: #454945;
+}
+
+.acq-page__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .acq-page__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.acq-page__card {
+  padding: 20px;
+  border: 1px solid #dedad4;
+  border-radius: 14px;
+  background: #faf7f3;
+}
+
+.acq-page__card.is-live {
+  border-color: #d5ddd2;
+  background: #e9ede6;
+}
+
+.acq-page__status {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #103f38;
+}
+
+.acq-page__title {
+  margin: 0 0 8px;
+  font-family: var(--font-gallery-serif), Georgia, serif;
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.acq-page__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #62645f;
+}
+
+.acq-page__value {
+  margin: 12px 0 0;
+  font-family: var(--font-gallery-serif), Georgia, serif;
+  font-size: 20px;
+  color: #103f38;
+}
+
+.acq-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.acq-benefit-card {
+  padding: 20px;
+  border: 1px solid #dedad4;
+  border-radius: 14px;
+  background: #faf7f3;
+}
+
+.acq-benefit-card h2 {
+  margin: 10px 0 6px;
+  font-family: var(--font-gallery-serif), Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.acq-benefit-card .status {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #103f38;
+}
+
+.acq-benefit-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #62645f;
+}
+
+@media (max-width: 640px) {
+  .acq-progress__milestones {
+    grid-template-columns: 1fr;
+  }
+}

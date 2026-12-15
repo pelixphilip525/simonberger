@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { AccountProfileForms } from "@/components/account-profile-forms";
 
 export const dynamic = "force-dynamic";
@@ -6,6 +7,10 @@ export const metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
   const session = await requireUser();
+  const user = await prisma.user.findUnique({
+    where: { id: session.id },
+    select: { birthMonth: true, birthDay: true },
+  });
 
   return (
     <div className="account-overview">
@@ -23,6 +28,8 @@ export default async function ProfilePage() {
         email={session.email}
         initialPhone={session.phone || ""}
         initialAvatarUrl={session.avatarUrl}
+        initialBirthMonth={user?.birthMonth ?? null}
+        initialBirthDay={user?.birthDay ?? null}
       />
     </div>
   );

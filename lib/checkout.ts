@@ -110,7 +110,7 @@ export async function quoteOrder(input: {
     throw new Error("That delivery method is not offered for this country.");
   }
 
-  let subtotal = 0;
+  let listSubtotal = 0;
   const lines = [];
   for (const item of cart.items) {
     const product = item.product;
@@ -123,14 +123,10 @@ export async function quoteOrder(input: {
       product.priceCents > 0;
     if (!purchasable) throw new Error(`${product.title} is not currently for sale.`);
     if (product.isUnique && item.quantity !== 1) throw new Error(`${product.title} is a unique work.`);
-    subtotal += (product.priceCents || 0) * item.quantity;
+    listSubtotal += (product.priceCents || 0) * item.quantity;
     lines.push({ item, product });
   }
 
-  const rule = await prisma.taxRule.findFirst({
-    where: { country: input.country.toUpperCase(), active: true },
-  });
-  const taxCents = rule ? Math.round((subtotal * rule.rateBps) / 10000) : 0;
   // Prefer an explicit method price; otherwise calculate freight from Switzerland.
   let shippingCents = method.priceCents;
   if (shippingCents == null) {
@@ -147,9 +143,51 @@ export async function quoteOrder(input: {
     );
     shippingCents = quote.shippingCents;
   }
+
+  const { evaluateAcquisitionBenefits, saveEvaluationSnapshot } = await import("@/lib/acquisition-benefits");
+  const evaluation = await evaluateAcquisitionBenefits({
+    userId: input.userId,
+    shippingCents,
+    country: input.country,
+    lines: lines.map((line) => ({
+      productId: line.product.id,
+      quantity: line.item.quantity,
+      unitPriceCents: line.product.priceCents || 0,
+      title: line.product.title,
+      isUnique: line.product.isUnique,
+      minPriceCents: line.product.minPriceCents,
+      maxDiscountPct: line.product.maxDiscountPct,
+    })),
+  });
+
+  const subtotal = evaluation.subtotalAfterDiscountCents;
+  const finalShipping = evaluation.finalShippingCents ?? shippingCents;
+  const rule = await prisma.taxRule.findFirst({
+    where: { country: input.country.toUpperCase(), active: true },
+  });
+  const taxCents = rule ? Math.round((subtotal * rule.rateBps) / 10000) : 0;
   const hasUnpriced = lines.some((line) => line.product.priceCents == null);
-  const totalCents = shippingCents == null || hasUnpriced ? null : subtotal + shippingCents + taxCents;
-  return { cart, method, lines, subtotal, taxCents, shippingCents, totalCents, rule };
+  const totalCents = finalShipping == null || hasUnpriced ? null : subtotal + finalShipping + taxCents;
+
+  const snapshot = await saveEvaluationSnapshot({
+    userId: input.userId,
+    cartId: cart.id,
+    evaluation: { ...evaluation, taxCents, payableCents: totalCents },
+  });
+
+  return {
+    cart,
+    method,
+    lines,
+    subtotal,
+    listSubtotal,
+    taxCents,
+    shippingCents: finalShipping,
+    totalCents,
+    rule,
+    evaluation,
+    promotionSnapshotId: snapshot.id,
+  };
 }
 
 export async function placeOrder(input: {
@@ -211,15 +249,19 @@ export async function placeOrder(input: {
         address: input.address,
         customerNote: input.customerNote || "",
         idempotencyKey: input.idempotencyKey,
+        promotionSnapshotId: quote.promotionSnapshotId,
         items: {
-          create: quote.lines.map((line) => ({
-            productId: line.product.id,
-            title: line.product.title,
-            slug: line.product.slug,
-            imageKey: line.product.images[0]?.storageKey || null,
-            unitPriceCents: line.product.priceCents,
-            quantity: line.item.quantity,
-          })),
+          create: quote.lines.map((line) => {
+            const priced = quote.evaluation.lines.find((l) => l.productId === line.product.id);
+            return {
+              productId: line.product.id,
+              title: line.product.title,
+              slug: line.product.slug,
+              imageKey: line.product.images[0]?.storageKey || null,
+              unitPriceCents: priced?.finalUnitCents ?? line.product.priceCents,
+              quantity: line.item.quantity,
+            };
+          }),
         },
         events: { create: { toStatus: "RECEIVED", note: "Order placed." } },
       },

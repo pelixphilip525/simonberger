@@ -32,6 +32,7 @@ export default async function DeskLayout({ children }: { children: React.ReactNo
       items: [
         { href: "/admin/commissions", label: "Commissions", icon: "filePen", badge: counts.newCommissions },
         { href: "/admin/pricing", label: "Commission pricing", icon: "sliders" },
+        { href: "/admin/promotions", label: "Promotions & Benefits", icon: "gift" },
         { href: "/admin/payments", label: "Payments", icon: "shieldCheck", badge: counts.pendingDeposits + counts.latePayments },
         { href: "/admin/wallets", label: "Wallets", icon: "wallet" },
       ],

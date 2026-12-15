@@ -11,6 +11,7 @@ const INQUIRY_OPTIONS = [
   "General inquiry",
   "Artwork acquisition",
   "Bespoke commission",
+  "Art Ambassador Application",
   "Exhibition inquiry",
   "Gallery or institutional collaboration",
   "Press or media inquiry",

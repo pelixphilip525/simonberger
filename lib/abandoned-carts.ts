@@ -127,5 +127,35 @@ async function sweepAbandonedCarts() {
       where: { id: { in: items.map((item) => item.id) } },
       data: { abandonNotifiedAt: now },
     });
+
+    // Cart recovery entitlement (DRAFT promotions stay inactive; entitlement waits for ACTIVE campaign).
+    try {
+      const settings = await prisma.promotionSettings.findUnique({ where: { id: "default" } });
+      const cooldownDays = settings?.cartRecoveryCooldownDays ?? 30;
+      const since = new Date(Date.now() - cooldownDays * DAY_MS);
+      const recent = await prisma.customerEntitlement.findFirst({
+        where: {
+          userId,
+          benefitType: "CART_RECOVERY",
+          createdAt: { gte: since },
+        },
+      });
+      if (!recent) {
+        const promo = await prisma.promotion.findFirst({ where: { promotionType: "CART_RECOVERY" } });
+        await prisma.customerEntitlement.create({
+          data: {
+            userId,
+            promotionId: promo?.id,
+            benefitType: "CART_RECOVERY",
+            sourceType: "CART",
+            benefitValue: promo?.discountValue ?? 5,
+            status: "AVAILABLE",
+            expiresAt: new Date(Date.now() + 7 * DAY_MS),
+          },
+        });
+      }
+    } catch {
+      // Non-fatal — studio notification already sent.
+    }
   }
 }

@@ -10,16 +10,22 @@ export function AccountProfileForms({
   initialName,
   email,
   initialPhone,
+  initialBirthMonth,
+  initialBirthDay,
 }: {
   initialName: string;
   email: string;
   initialPhone: string;
   initialAvatarUrl?: string | null;
+  initialBirthMonth?: number | null;
+  initialBirthDay?: number | null;
 }) {
   const ui = useUi();
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState(initialPhone);
+  const [birthMonth, setBirthMonth] = useState(initialBirthMonth ? String(initialBirthMonth) : "");
+  const [birthDay, setBirthDay] = useState(initialBirthDay ? String(initialBirthDay) : "");
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState("");
 
@@ -36,10 +42,13 @@ export function AccountProfileForms({
     const data = new FormData();
     data.set("name", name);
     data.set("phone", phone);
+    data.set("birthMonth", birthMonth);
+    data.set("birthDay", birthDay);
     try {
       const result = await updateProfile(data);
       if (result.ok) {
         ui.setNotice("Personal details saved.", "normal");
+        router.refresh();
       } else {
         setProfileError(result.error || "Could not update personal details.");
       }
@@ -126,6 +135,43 @@ export function AccountProfileForms({
                   className="account-input account-input--with-icon"
                 />
               </div>
+            </div>
+
+            <div className="account-field">
+              <label htmlFor="profile-birth-month" className="account-label">
+                Birthday month
+              </label>
+              <input
+                id="profile-birth-month"
+                name="birthMonth"
+                type="number"
+                min={1}
+                max={12}
+                placeholder="1–12 (optional)"
+                value={birthMonth}
+                onChange={(event) => setBirthMonth(event.target.value)}
+                disabled={savingProfile || Boolean(initialBirthMonth && initialBirthDay)}
+                className="account-input"
+              />
+            </div>
+
+            <div className="account-field">
+              <label htmlFor="profile-birth-day" className="account-label">
+                Birthday day
+              </label>
+              <input
+                id="profile-birth-day"
+                name="birthDay"
+                type="number"
+                min={1}
+                max={31}
+                placeholder="1–31 (optional)"
+                value={birthDay}
+                onChange={(event) => setBirthDay(event.target.value)}
+                disabled={savingProfile || Boolean(initialBirthMonth && initialBirthDay)}
+                className="account-input"
+              />
+              <p className="mt-1 text-xs text-[#62645F]">Used only for the birthday acquisition privilege. Year not required.</p>
             </div>
 
             <div className="account-field account-field--full">
