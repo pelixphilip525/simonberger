@@ -30,34 +30,30 @@ const collectionLines: Record<string, string> = {
   "limited-works": "Editions, when the studio enters them",
 };
 
-const commissionCards = [
+const commissionSteps = [
   {
-    label: "01 — Inspiration",
+    number: "01",
+    icon: "image" as const,
     title: "Share Your Vision",
-    text: "Share a photograph, personal story, or meaningful inspiration for your commissioned artwork.",
-    src: "/images/commissions/inspiration.jpg",
-    alt: "Hand holding a black-and-white reference portrait on a studio worktable",
+    text: "Begin with a photograph, memory or personal inspiration.",
   },
   {
-    label: "02 — Composition",
+    number: "02",
+    icon: "slidersHorizontal" as const,
     title: "Define the Artwork",
-    text: "Explore the composition, scale, format and presentation of your bespoke piece.",
-    src: "/images/commissions/composition.jpg",
-    alt: "Portrait studies arranged at different scales on a planning sheet",
+    text: "Explore your preferred material, scale and presentation.",
   },
   {
-    label: "03 — Proposal",
+    number: "03",
+    icon: "fileCheck" as const,
     title: "Review Your Proposal",
-    text: "Review your personalized proposal, artwork specifications and quotation before proceeding.",
-    src: "/images/commissions/proposal.jpg",
-    alt: "Artist fracturing laminated glass with a hammer in the studio",
+    text: "Receive a personalized proposal and quotation.",
   },
   {
-    label: "04 — Realization",
+    number: "04",
+    icon: "packageCheck" as const,
     title: "Creation & Delivery",
     text: "Your vision takes shape in glass, with delivery arrangements coordinated for the completed artwork.",
-    src: "/images/commissions/realization.jpg",
-    alt: "Finished framed glass portrait carefully lifted from protective packaging",
   },
 ];
 
@@ -123,6 +119,9 @@ export default async function HomePage() {
   const asideImage = sphere?.images[0]
     ? { src: mediaUrl(sphere.images[0].storageKey), alt: "Sphere, a glass sculpture" }
     : { src: mediaUrl("archive/WORKS/Jupiter_web.jpg"), alt: "Jupiter, a glass portrait" };
+  const asideCaption = sphere
+    ? `Glass Sculpture · ${sphere.title}`
+    : "Glass Sculpture · Studio Collection";
   // Static public files — App Router /media streams drop Content-Length and break mobile video/poster
   const wall = "/videos/hero-poster.png";
   const heroVideo = "/videos/hero.mp4";
@@ -218,54 +217,91 @@ export default async function HomePage() {
       <section className="commission-feature">
         <div className="commission-feature__inner">
           <div className="commission-feature__editorial">
-            <p className="commission-feature__kicker">Custom Commissions</p>
-            <h2 className="commission-feature__title">Your Portrait in Glass</h2>
-            <p className="commission-feature__lede">A personal story, transformed into a singular work of art.</p>
-            <p className="commission-feature__intro">
-              Commission a bespoke glass artwork inspired by a meaningful photograph, a cherished memory, or your own
-              creative vision. Discover how your inspiration becomes a distinctive artistic expression through light,
-              texture and fractured glass.
-            </p>
-
-            <div className="commission-journey">
-              <div className="commission-journey__head">
-                <h3 className="commission-journey__title">Commission Journey</h3>
-              </div>
-              <ol className="commission-journey__list">
-                {commissionCards.map((card) => (
-                  <li key={card.label} className="commission-journey__item">
-                    <div className="commission-journey__rail" aria-hidden>
-                      <span className="commission-journey__badge">{card.label.slice(0, 2)}</span>
-                    </div>
-                    <article className="commission-journey__card">
-                      <div className="commission-journey__media">
-                        <ProgressiveImage
-                          src={card.src}
-                          alt={card.alt}
-                          loading="lazy"
-                          sizes="(min-width: 900px) 12vw, 140px"
-                        />
-                      </div>
-                      <div className="commission-journey__body">
-                        <h4 className="commission-journey__card-title">{card.title}</h4>
-                        <p className="commission-journey__card-text">{card.text}</p>
-                      </div>
-                    </article>
-                  </li>
-                ))}
-              </ol>
+            <div className="commission-feature__intro-block">
+              <p className="commission-feature__kicker">Custom Commissions</p>
+              <h2 className="commission-feature__title">Your Portrait in Glass</h2>
+              <p className="commission-feature__lede">Some memories deserve more than a photograph.</p>
+              <p className="commission-feature__intro">
+                Transform a meaningful photograph, a cherished memory or someone important to you into an original work
+                of art. Through carefully controlled impact, Simon Berger reveals a new form of expression within glass
+                — one that changes with light, distance and perspective.
+              </p>
+              <p className="commission-feature__intro commission-feature__intro--follow">
+                Discover the possibility of creating an artwork that carries your own story.
+              </p>
             </div>
 
             <div className="commission-feature__cta">
               <Link href="/commissions/new" className="commission-feature__button">
-                Start a Commission
-                <Icon name="arrow" className="commission-feature__button-icon" />
+                Start Your Commission
+                <Icon name="arrowRight" className="commission-feature__button-icon" />
               </Link>
+              <p className="commission-feature__reassure">
+                <Icon name="shieldCheck" className="commission-feature__reassure-icon" />
+                <span>Share your vision. Receive a personalized proposal before committing.</span>
+              </p>
+            </div>
+
+            <div className="commission-journey">
+              <div className="commission-journey__head">
+                <h3 className="commission-journey__title">Your Commission Journey</h3>
+              </div>
+              <ol className="commission-journey__list">
+                {commissionSteps.map((step) => (
+                  <li key={step.number} className="commission-journey__item">
+                    <span className="commission-journey__icon" aria-hidden>
+                      <Icon name={step.icon} className="commission-journey__glyph" />
+                    </span>
+                    <div className="commission-journey__body">
+                      <h4 className="commission-journey__card-title">{step.title}</h4>
+                      <p className="commission-journey__card-text">{step.text}</p>
+                    </div>
+                    <span className="commission-journey__number" aria-hidden>
+                      {step.number}
+                    </span>
+                  </li>
+                ))}
+              </ol>
             </div>
           </div>
 
           <div className="commission-feature__aside">
-            <ProgressiveImage src={asideImage.src} alt={asideImage.alt} loading="lazy" />
+            <figure className="commission-feature__figure">
+              <div className="commission-feature__media">
+                <ProgressiveImage src={asideImage.src} alt={asideImage.alt} loading="lazy" sizes="(min-width: 900px) 42vw, 100vw" />
+              </div>
+              <figcaption className="commission-feature__caption">{asideCaption}</figcaption>
+            </figure>
+
+            <div className="commission-feature__story">
+              <p className="commission-feature__story-kicker">A Work Uniquely Yours</p>
+              <h3 className="commission-feature__story-title">Your Story. An Original Work of Art.</h3>
+              <p className="commission-feature__story-text">
+                Through light, texture and fractured glass, personal inspiration becomes a distinctive artistic
+                expression.
+              </p>
+              <Link href="/commissions" className="commission-feature__story-link">
+                Discover the Possibilities
+                <Icon name="arrowRight" className="commission-feature__story-icon" />
+              </Link>
+            </div>
+
+            <div className="commission-feature__benefits">
+              <div className="commission-feature__benefit">
+                <Icon name="fingerprint" className="commission-feature__benefit-icon" />
+                <div>
+                  <p className="commission-feature__benefit-title">Personal Expression</p>
+                  <p className="commission-feature__benefit-text">Inspired by your story.</p>
+                </div>
+              </div>
+              <div className="commission-feature__benefit">
+                <Icon name="messageCircle" className="commission-feature__benefit-icon" />
+                <div>
+                  <p className="commission-feature__benefit-title">Individual Consultation</p>
+                  <p className="commission-feature__benefit-text">A personalized proposal.</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
