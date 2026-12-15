@@ -113,7 +113,7 @@ export default async function HomePage() {
   ];
   const images = aboutImages();
   const asideImage = {
-    src: mediaUrl("archive/WORKS/Jupiter_web.jpg"),
+    src: mediaUrl("archive/WORKS/Jupiter_portrait_crop.jpg"),
     alt: "Jupiter, a glass portrait formed by fractured laminated glass",
   };
   const asideCaption = "Glass Portrait · Jupiter";
