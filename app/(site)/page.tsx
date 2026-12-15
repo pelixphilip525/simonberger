@@ -274,7 +274,6 @@ export default async function HomePage() {
             </figure>
 
             <div className="commission-feature__story">
-              <p className="commission-feature__story-kicker">A Work Uniquely Yours</p>
               <h3 className="commission-feature__story-title">Your Story. An Original Work of Art.</h3>
               <p className="commission-feature__story-text">
                 Through light, texture and fractured glass, personal inspiration becomes a distinctive artistic
