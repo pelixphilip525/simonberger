@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { sweepAbandonedCartsNow } from "@/lib/abandoned-carts";
-import { extractClientIp, recordVisitorLocation, resolveArea } from "@/lib/user-locations";
+import { extractClientIp, isPrivateOrLocalIp, recordVisitorLocation, resolveArea } from "@/lib/user-locations";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +21,11 @@ export async function POST(request: Request) {
   await sweepAbandonedCartsNow().catch(() => undefined);
 
   const ip = extractClientIp(request.headers);
+  // Do not store or look up visits from this machine / private networks.
+  if (isPrivateOrLocalIp(ip)) {
+    return NextResponse.json({ ok: true, skipped: "local" });
+  }
+
   const geo = await resolveArea(ip, request.headers);
 
   try {

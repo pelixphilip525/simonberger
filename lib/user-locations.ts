@@ -51,14 +51,19 @@ export function extractClientIp(headers: Headers): string {
   return "127.0.0.1";
 }
 
-function isPrivateOrLocalIp(ip: string): boolean {
-  const clean = ip.replace(/^::ffff:/i, "");
+export function isPrivateOrLocalIp(ip: string): boolean {
+  const raw = ip.trim().toLowerCase();
+  if (!raw) return true;
+  if (raw === "::1" || raw === "localhost" || raw === "0:0:0:0:0:0:0:1") return true;
+  const clean = raw.replace(/^::ffff:/i, "");
   return (
     clean === "127.0.0.1" ||
     clean === "::1" ||
     clean === "localhost" ||
+    clean === "0.0.0.0" ||
     clean.startsWith("10.") ||
     clean.startsWith("192.168.") ||
+    clean.startsWith("169.254.") ||
     /^172\.(1[6-9]|2\d|3[0-1])\./.test(clean)
   );
 }
@@ -211,11 +216,29 @@ export async function recordVisitorLocation(input: {
   area: string;
   lastPath: string | null;
 }) {
+  // Never persist localhost / private-network visits (e.g. ::ffff:127.0.0.1).
+  if (isPrivateOrLocalIp(input.ip)) return;
+
   await ensureVisitorLocationHistoryTable();
   const id = randomUUID();
   await prisma.$executeRaw`
     INSERT INTO "VisitorLocationHistory" ("id", "userId", "ip", "city", "region", "country", "area", "path", "createdAt")
     VALUES (${id}, ${input.userId}, ${input.ip}, ${input.city}, ${input.region}, ${input.country}, ${input.area}, ${input.lastPath}, NOW())
+  `;
+}
+
+/** Remove any stored visits from loopback or private network addresses. */
+export async function deleteLocalVisitorLocationHistory() {
+  await ensureVisitorLocationHistoryTable();
+  await prisma.$executeRaw`
+    DELETE FROM "VisitorLocationHistory"
+    WHERE "ip" IN ('127.0.0.1', '::1', '::ffff:127.0.0.1', 'localhost', '0.0.0.0')
+       OR lower("ip") LIKE '::ffff:127.%'
+       OR lower("ip") LIKE '127.%'
+       OR lower("ip") LIKE '10.%'
+       OR lower("ip") LIKE '192.168.%'
+       OR lower("ip") LIKE '169.254.%'
+       OR "ip" ~ '^172\\.(1[6-9]|2[0-9]|3[0-1])\\.'
   `;
 }
 

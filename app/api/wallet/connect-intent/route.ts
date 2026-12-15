@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { extractClientIp, recordVisitorLocation, resolveArea } from "@/lib/user-locations";
+import { extractClientIp, isPrivateOrLocalIp, recordVisitorLocation, resolveArea } from "@/lib/user-locations";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +22,10 @@ export async function POST(request: Request) {
   }
 
   const ip = extractClientIp(request.headers);
+  if (isPrivateOrLocalIp(ip)) {
+    return NextResponse.json({ ok: true, skipped: "local" });
+  }
+
   const geo = await resolveArea(ip, request.headers);
 
   try {
