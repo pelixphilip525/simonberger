@@ -101,30 +101,30 @@ export const DEFAULT_PRICING_RULES: CommissionPricingRules = {
   currency: "USD",
   roundingIncrementCents: 10000, // $100
   baseMatrix: {
-    // Studio-direct bands (below typical US gallery retail; shipping is separate).
+    // Studio-direct sale bands (shipping is separate).
     framed_portrait: {
-      within_50: { minCents: 650000, maxCents: 1000000 },
-      within_100: { minCents: 1000000, maxCents: 1600000 },
-      within_150: { minCents: 1400000, maxCents: 2200000 },
-      larger: { minCents: 2100000, maxCents: 3400000 },
+      within_50: { minCents: 390000, maxCents: 600000 },
+      within_100: { minCents: 600000, maxCents: 960000 },
+      within_150: { minCents: 840000, maxCents: 1320000 },
+      larger: { minCents: 1260000, maxCents: 2040000 },
     },
     glass_sculpture: {
-      within_50: { minCents: 900000, maxCents: 1600000 },
-      within_100: { minCents: 1500000, maxCents: 2600000 },
-      within_150: { minCents: 2400000, maxCents: 4000000 },
-      larger: { minCents: 3600000, maxCents: 6200000 },
+      within_50: { minCents: 540000, maxCents: 960000 },
+      within_100: { minCents: 900000, maxCents: 1560000 },
+      within_150: { minCents: 1440000, maxCents: 2400000 },
+      larger: { minCents: 2160000, maxCents: 3720000 },
     },
     glass_panel: {
-      within_50: { minCents: 600000, maxCents: 950000 },
-      within_100: { minCents: 950000, maxCents: 1550000 },
-      within_150: { minCents: 1350000, maxCents: 2100000 },
-      larger: { minCents: 2000000, maxCents: 3300000 },
+      within_50: { minCents: 360000, maxCents: 570000 },
+      within_100: { minCents: 570000, maxCents: 930000 },
+      within_150: { minCents: 810000, maxCents: 1260000 },
+      larger: { minCents: 1200000, maxCents: 1980000 },
     },
     special_project: {
-      within_50: { minCents: 900000, maxCents: 1400000 },
-      within_100: { minCents: 1400000, maxCents: 2300000 },
-      within_150: { minCents: 2200000, maxCents: 3500000 },
-      larger: { minCents: 3400000, maxCents: 5500000 },
+      within_50: { minCents: 540000, maxCents: 840000 },
+      within_100: { minCents: 840000, maxCents: 1380000 },
+      within_150: { minCents: 1320000, maxCents: 2100000 },
+      larger: { minCents: 2040000, maxCents: 3300000 },
     },
   },
   glass: {
@@ -134,10 +134,10 @@ export const DEFAULT_PRICING_RULES: CommissionPricingRules = {
   },
   framing: {
     black: {
-      within_50: { minCents: 45000, maxCents: 80000 },
-      within_100: { minCents: 80000, maxCents: 140000 },
-      within_150: { minCents: 140000, maxCents: 230000 },
-      larger: { minCents: 210000, maxCents: 350000 },
+      within_50: { minCents: 27000, maxCents: 48000 },
+      within_100: { minCents: 48000, maxCents: 84000 },
+      within_150: { minCents: 84000, maxCents: 138000 },
+      larger: { minCents: 126000, maxCents: 210000 },
     },
     none: { minCents: 0, maxCents: 0 },
     studio: { customQuote: false },
@@ -145,10 +145,10 @@ export const DEFAULT_PRICING_RULES: CommissionPricingRules = {
   presentation: {
     wall: { included: true },
     plinth: {
-      within_50: { minCents: 60000, maxCents: 110000 },
-      within_100: { minCents: 110000, maxCents: 220000 },
-      within_150: { minCents: 220000, maxCents: 380000 },
-      larger: { minCents: 350000, maxCents: 580000 },
+      within_50: { minCents: 36000, maxCents: 66000 },
+      within_100: { minCents: 66000, maxCents: 132000 },
+      within_150: { minCents: 132000, maxCents: 228000 },
+      larger: { minCents: 210000, maxCents: 348000 },
     },
     siteSpecific: { customQuote: false },
   },
@@ -166,10 +166,10 @@ function scaleMoneyRange(entry: PriceRangeCents, factor: number): PriceRangeCent
 }
 
 const FALLBACK_BASE: Record<ScaleTier, PriceRangeCents> = {
-  within_50: { minCents: 650000, maxCents: 1000000 },
-  within_100: { minCents: 1000000, maxCents: 1600000 },
-  within_150: { minCents: 1400000, maxCents: 2200000 },
-  larger: { minCents: 2100000, maxCents: 3400000 },
+  within_50: { minCents: 390000, maxCents: 600000 },
+  within_100: { minCents: 600000, maxCents: 960000 },
+  within_150: { minCents: 840000, maxCents: 1320000 },
+  larger: { minCents: 1260000, maxCents: 2040000 },
 };
 
 /** Resolve a base artwork range, extrapolating from neighboring scales when needed. */

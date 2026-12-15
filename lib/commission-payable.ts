@@ -73,7 +73,7 @@ export async function computeCommissionPayable(input: {
     shippingLabel = shipping.label;
     zoneLabel = shipping.zoneLabel;
   } catch {
-    shippingCents = 45_000; // Europe base fallback
+    shippingCents = 27_000; // Europe base fallback
     shippingLabel = "Crated freight from Switzerland";
     zoneLabel = "Europe";
   }
