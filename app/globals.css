@@ -9677,6 +9677,158 @@ a.work-actions__wish {
   animation: page-skeleton-shimmer 1.2s ease-in-out infinite;
 }
 
+.page-transition-skeleton__media--square {
+  aspect-ratio: 1 / 1;
+}
+
+.page-transition-skeleton__media--photo {
+  aspect-ratio: 4 / 3;
+}
+
+.page-transition-skeleton__covers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .page-transition-skeleton__covers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.page-transition-skeleton__cover {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eae6e1 0%, #f4f0ea 50%, #eae6e1 100%);
+  background-size: 200% 100%;
+  animation: page-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+.page-transition-skeleton__split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .page-transition-skeleton__split {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 3rem;
+  }
+}
+
+.page-transition-skeleton__portrait {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eae6e1 0%, #f4f0ea 50%, #eae6e1 100%);
+  background-size: 200% 100%;
+  animation: page-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+.page-transition-skeleton__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 0.5rem;
+}
+
+.page-transition-skeleton__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+}
+
+@media (min-width: 960px) {
+  .page-transition-skeleton__form {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    gap: 3rem;
+  }
+}
+
+.page-transition-skeleton__form-copy,
+.page-transition-skeleton__form-fields,
+.page-transition-skeleton__editorial {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.page-transition-skeleton__field {
+  display: block;
+  height: 48px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eae6e1 0%, #f4f0ea 50%, #eae6e1 100%);
+  background-size: 200% 100%;
+  animation: page-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+.page-transition-skeleton__journey {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 42rem;
+}
+
+.page-transition-skeleton__step {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
+
+.page-transition-skeleton__step-media {
+  width: 88px;
+  height: 88px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eae6e1 0%, #f4f0ea 50%, #eae6e1 100%);
+  background-size: 200% 100%;
+  animation: page-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+.page-transition-skeleton__step-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.page-transition-skeleton__gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem 1rem;
+}
+
+@media (min-width: 700px) {
+  .page-transition-skeleton__gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .page-transition-skeleton__gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.page-transition-skeleton__figure {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.page-transition-skeleton__band {
+  width: 100%;
+  height: 160px;
+  margin-top: 1.5rem;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eae6e1 0%, #f4f0ea 50%, #eae6e1 100%);
+  background-size: 200% 100%;
+  animation: page-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
 @keyframes page-skeleton-shimmer {
   0% {
     background-position: 100% 0;
@@ -9688,7 +9840,12 @@ a.work-actions__wish {
 
 @media (prefers-reduced-motion: reduce) {
   .page-transition-skeleton__line,
-  .page-transition-skeleton__media {
+  .page-transition-skeleton__media,
+  .page-transition-skeleton__cover,
+  .page-transition-skeleton__portrait,
+  .page-transition-skeleton__field,
+  .page-transition-skeleton__step-media,
+  .page-transition-skeleton__band {
     animation: none;
   }
 }
