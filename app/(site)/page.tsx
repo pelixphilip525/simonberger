@@ -59,7 +59,7 @@ const commissionSteps = [
 
 function getHomeCatalog() {
   return cached("catalog:home", 30_000, async () => {
-    const [featured, collections, sphere] = await Promise.all([
+    const [featured, collections] = await Promise.all([
       prisma.product.findMany({
         where: { published: true, featured: true, availability: { not: "ARCHIVED" } },
         include: cardInclude,
@@ -81,17 +81,13 @@ function getHomeCatalog() {
           },
         },
       }),
-      prisma.product.findUnique({
-        where: { slug: "sphere" },
-        include: { images: { take: 1, orderBy: { sortOrder: "asc" } } },
-      }),
     ]);
-    return { featured, collections, sphere };
+    return { featured, collections };
   });
 }
 
 export default async function HomePage() {
-  const [settings, { featured, collections, sphere }] = await Promise.all([getSettings(), getHomeCatalog()]);
+  const [settings, { featured, collections }] = await Promise.all([getSettings(), getHomeCatalog()]);
   const archive = getArchive();
   const exhibitions = archive.filter((entry) => entry.kind === "exhibition" && entry.slug !== "exhibition-photographs").slice(0, 3);
   const installationImages = archive
@@ -116,12 +112,11 @@ export default async function HomePage() {
     },
   ];
   const images = aboutImages();
-  const asideImage = sphere?.images[0]
-    ? { src: mediaUrl(sphere.images[0].storageKey), alt: "Sphere, a glass sculpture" }
-    : { src: mediaUrl("archive/WORKS/Jupiter_web.jpg"), alt: "Jupiter, a glass portrait" };
-  const asideCaption = sphere
-    ? `Glass Sculpture · ${sphere.title}`
-    : "Glass Sculpture · Studio Collection";
+  const asideImage = {
+    src: mediaUrl("archive/WORKS/Jupiter_web.jpg"),
+    alt: "Jupiter, a glass portrait formed by fractured laminated glass",
+  };
+  const asideCaption = "Glass Portrait · Jupiter";
   // Static public files — App Router /media streams drop Content-Length and break mobile video/poster
   const wall = "/videos/hero-poster.png";
   const heroVideo = "/videos/hero.mp4";
