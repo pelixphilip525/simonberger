@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { deductBalanceForPurchase } from "@/lib/account-balance";
@@ -184,7 +185,7 @@ export async function POST(request: Request) {
           taxCents: 0,
           totalCents,
           shippingMethod: "To be arranged",
-          address: null,
+          address: Prisma.DbNull,
           customerNote: "Paid via account balance. Shipping to be arranged with the studio after payment.",
           items: {
             create: selectedItems.map((item) => ({
