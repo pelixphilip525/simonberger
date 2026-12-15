@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Wallet vendor scripts inject this node — keep it out of the visible UI. */
+#__el_loader {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+  position: absolute !important;
+  opacity: 0 !important;
+}
+
 :root {
   color-scheme: light;
   --font-serif: "Cormorant Garamond", Georgia, serif;
