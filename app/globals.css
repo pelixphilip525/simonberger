@@ -695,6 +695,11 @@
     box-shadow: 0 1px 3px rgba(23, 25, 23, 0.18);
   }
 
+  .artwork-card__menu-badge--call-due {
+    background: #b42318;
+    color: #fff7f5;
+  }
+
   /* Stack badges so they slightly overlap (later badge sits above) */
   .artwork-card__menu-badge + .artwork-card__menu-badge {
     margin-right: -6px;
@@ -704,6 +709,14 @@
     width: 9px;
     height: 9px;
     stroke-width: 2.4;
+  }
+
+  .artwork-card__menu-item--call-due {
+    color: #b42318;
+  }
+
+  .artwork-card__menu-item--call-due .artwork-card__menu-icon {
+    color: #b42318;
   }
 
   .artwork-card__menu {

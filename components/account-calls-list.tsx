@@ -126,6 +126,7 @@ export function AccountCallsList({ initialCalls }: { initialCalls: CollectorCall
         }
         known.current = new Map(next.map((call) => [call.id, call.status]));
         setCalls(next);
+        await ui.refreshCalls().catch(() => undefined);
       } catch {
         // Ignore transient errors while polling.
       } finally {
@@ -160,6 +161,7 @@ export function AccountCallsList({ initialCalls }: { initialCalls: CollectorCall
           c.id === id ? { ...c, status: "CANCELLED", updatedAt: new Date().toISOString() } : c,
         ),
       );
+      await ui.refreshCalls();
       ui.setNotice("Call request cancelled.", "normal");
     } catch (reason) {
       ui.setNotice(reason instanceof Error ? reason.message : "Could not cancel call.", "error");

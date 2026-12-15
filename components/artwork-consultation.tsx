@@ -171,6 +171,7 @@ export function ArtworkConsultation({
         body: JSON.stringify(callPayload("BALANCE")),
       });
       await ui.refreshBalance();
+      await ui.refreshCalls();
       setPayDialogOpen(false);
       setCallBooked(true);
       setNotes("");
@@ -215,6 +216,7 @@ export function ArtworkConsultation({
       setWalletNetworkChosen(false);
       setCallBooked(true);
       setNotes("");
+      await ui.refreshCalls();
       ui.setNotice("Your private call is now reserved.", "normal");
     } catch (reason) {
       const err = reason instanceof Error ? reason.message : "Could not reserve call.";

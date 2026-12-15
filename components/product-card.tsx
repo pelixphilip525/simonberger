@@ -23,6 +23,7 @@ export function ProductCard({
   const menuTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wished = ui.wished(product.id);
   const inCart = ui.inCart(product.id);
+  const callMark = ui.callForProduct(product.id);
   const { medium, frame } = splitMaterial(product.material);
   const priceLabel =
     product.priceCents != null && product.availability !== "SOLD"
@@ -230,19 +231,39 @@ export function ProductCard({
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 aria-label={
-                  wished && inCart
-                    ? "More actions — saved in favorites and in basket"
-                    : wished
-                      ? "More actions — saved in favorites"
-                      : inCart
-                        ? "More actions — in basket"
-                        : "More actions"
+                  [
+                    "More actions",
+                    wished ? "saved in favorites" : null,
+                    inCart ? "in basket" : null,
+                    callMark
+                      ? callMark.dueToday
+                        ? "call reserved for today"
+                        : "call reserved"
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" — ")
                 }
                 onClick={() => setMenuOpen((open) => !open)}
               >
                 <Icon name="more" />
-                {(wished || inCart) && (
+                {(wished || inCart || callMark) && (
                   <span className="artwork-card__menu-badges" aria-hidden>
+                    {callMark ? (
+                      <span
+                        className={cn(
+                          "artwork-card__menu-badge",
+                          callMark.dueToday && "artwork-card__menu-badge--call-due",
+                        )}
+                        title={
+                          callMark.dueToday
+                            ? `Call scheduled for today · ${callMark.preferredTime}`
+                            : `Call reserved · ${callMark.preferredDate} ${callMark.preferredTime}`
+                        }
+                      >
+                        <Icon name="phone" />
+                      </span>
+                    ) : null}
                     {wished ? (
                       <span className="artwork-card__menu-badge" title="Saved in favorites">
                         <Icon name="heart" className="fill-current" />
@@ -310,6 +331,24 @@ export function ProductCard({
                   <Icon name="sliders" className="artwork-card__menu-icon" />
                   <span>Customize this work</span>
                 </Link>
+                {callMark ? (
+                  <Link
+                    href="/account/calls"
+                    role="menuitem"
+                    className={cn(
+                      "artwork-card__menu-item is-active",
+                      callMark.dueToday && "artwork-card__menu-item--call-due",
+                    )}
+                    tabIndex={menuOpen ? 0 : -1}
+                  >
+                    <Icon name="phone" className="artwork-card__menu-icon" />
+                    <span>
+                      {callMark.dueToday
+                        ? `Call today · ${callMark.preferredTime}`
+                        : `Call reserved · ${callMark.preferredDate}`}
+                    </span>
+                  </Link>
+                ) : null}
               </div>
             </div>
           )}

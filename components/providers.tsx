@@ -39,6 +39,15 @@ export type CartLine = {
 
 export type CartStatus = "loading" | "ready" | "error";
 
+export type ProductCallMark = {
+  id: string;
+  preferredDate: string;
+  preferredTime: string;
+  status: string;
+  /** True when the reserved slot falls on today's calendar date. */
+  dueToday: boolean;
+};
+
 type UiValue = {
   user: PublicUser | null;
   setUser: (user: PublicUser | null) => void;
@@ -59,10 +68,21 @@ type UiValue = {
   wished: (id: string) => boolean;
   toggleWish: (id: string) => Promise<void>;
   addToCart: (productId: string) => Promise<void>;
+  /** Open call reservation for a product, if the signed-in collector has one. */
+  callForProduct: (productId: string) => ProductCallMark | null;
+  refreshCalls: () => Promise<void>;
   requireAuth: (actionLabel?: string) => boolean;
   notice: string | null;
   setNotice: (value: string | null, tone?: NoticeTone) => void;
 };
+
+function localTodayYmd() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 const UiContext = createContext<UiValue | null>(null);
 const WISH_KEY = "sb_wishlist";
@@ -80,6 +100,7 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
     [cartItems],
   );
   const [wishes, setWishes] = useState<string[]>([]);
+  const [productCalls, setProductCalls] = useState<Record<string, ProductCallMark>>({});
   const [notice, setNoticeState] = useState<string | null>(null);
   const [noticeTone, setNoticeTone] = useState<NoticeTone>("normal");
   const [noticeKey, setNoticeKey] = useState(0);
@@ -215,6 +236,49 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
     refreshBalance().catch(() => undefined);
   }, [user, refreshBalance]);
 
+  const refreshCalls = useCallback(async () => {
+    if (!user) {
+      setProductCalls({});
+      return;
+    }
+    try {
+      const data = await api<{
+        calls: {
+          id: string;
+          productId: string | null;
+          preferredDate: string;
+          preferredTime: string;
+          status: string;
+        }[];
+      }>("/api/calls");
+      const today = localTodayYmd();
+      const next: Record<string, ProductCallMark> = {};
+      for (const call of data.calls || []) {
+        if (!call.productId) continue;
+        if (call.status !== "REQUESTED" && call.status !== "CONFIRMED") continue;
+        const mark: ProductCallMark = {
+          id: call.id,
+          preferredDate: call.preferredDate,
+          preferredTime: call.preferredTime,
+          status: call.status,
+          dueToday: call.preferredDate === today,
+        };
+        const existing = next[call.productId];
+        // Prefer a due-today slot; otherwise keep the soonest date already stored.
+        if (!existing || (mark.dueToday && !existing.dueToday) || mark.preferredDate < existing.preferredDate) {
+          next[call.productId] = mark;
+        }
+      }
+      setProductCalls(next);
+    } catch {
+      // Keep prior marks on transient failure
+    }
+  }, [user]);
+
+  useEffect(() => {
+    refreshCalls().catch(() => undefined);
+  }, [user, refreshCalls]);
+
   const value = useMemo<UiValue>(() => {
     const requireAuth = (actionLabel?: string) => {
       if (user) return true;
@@ -247,6 +311,8 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
       setNotice,
       requireAuth,
       wished: (id) => wishes.includes(id),
+      callForProduct: (productId) => productCalls[productId] || null,
+      refreshCalls,
       toggleWish: async (id) => {
         if (!requireAuth("save favorites")) return;
         const removing = wishes.includes(id);
@@ -277,6 +343,8 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
     removeFromCart,
     updateCartQuantity,
     wishes,
+    productCalls,
+    refreshCalls,
     notice,
     setNotice,
     router,
