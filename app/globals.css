@@ -808,6 +808,14 @@
     flex-shrink: 0;
   }
 
+  /* Long titles such as "Femme sans bracelet" need a slightly smaller size
+     once the card content box can no longer hold the 30px title on one line. */
+  @container artwork-card (max-width: 286px) {
+    .artwork-card__title {
+      font-size: 28px;
+    }
+  }
+
   /* CQ uses the content box; ~259px ≈ 299px card with 20px padding */
   @container artwork-card (max-width: 259px) {
     .artwork-card__title {
