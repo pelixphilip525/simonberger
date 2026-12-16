@@ -14,7 +14,8 @@ const FEEDBACK: Record<string, BuyerFeedback> = {
       "From across the room the profile reads as a single, quiet presence, and up close the fractures carry the beard and hair with extraordinary precision.",
       "Light from the west window changes the face through the afternoon, which is why we hung it where the day can move across the glass.",
       "The studio answered every question about hanging and care before the work was installed.",
-      "We have lived with it for several months, and it still feels newly discovered each morning. Thank you for a work that settles the room so gracefully.",
+      "We have lived with it for several months, and it still feels newly discovered each morning.",
+      "Thank you for a work that settles the room so gracefully.",
     ],
   },
   cat: {
@@ -36,7 +37,8 @@ const FEEDBACK: Record<string, BuyerFeedback> = {
       "The face appears slowly as the eye adjusts, which is exactly the experience I hoped for when I first saw the archive photograph.",
       "Packing and transit were handled with unusual care, and the work arrived without a mark on the surface.",
       "A short call with the studio clarified how far the glass should sit from a strong lamp.",
-      "I return to it often in the evening, when the fractures catch a low light. It is a gentle presence to end the day with.",
+      "I return to it often in the evening, when the fractures catch a low light.",
+      "It is a gentle presence to end the day with.",
     ],
   },
   sphere: {
@@ -58,7 +60,8 @@ const FEEDBACK: Record<string, BuyerFeedback> = {
       "The rising form is readable at a glance, while the surrounding fractures keep the block from feeling decorative.",
       "The crate, the stand, and the written care notes arrived together, which made the first week simple.",
       "I asked whether a side light would be kinder than a ceiling spot, and the reply was practical and precise.",
-      "Months later the sculpture still feels both solid and unexpectedly delicate. Thank you for such careful stewardship of the work.",
+      "Months later the sculpture still feels both solid and unexpectedly delicate.",
+      "Thank you for such careful stewardship of the work.",
     ],
   },
   "untitled-567": {
@@ -91,7 +94,8 @@ const FEEDBACK: Record<string, BuyerFeedback> = {
       "The likeness resolves at a short distance, then opens into fracture when I sit closer.",
       "Customs and crating were explained in advance, and the work reached me without delay or damage.",
       "The studio also confirmed that the glass should not be placed above a radiator.",
-      "I find myself pausing in front of it at the end of the day. It is a calm way to close the evening.",
+      "I find myself pausing in front of it at the end of the day.",
+      "It is a calm way to close the evening.",
     ],
   },
   "zaha-hadid": {
@@ -102,7 +106,8 @@ const FEEDBACK: Record<string, BuyerFeedback> = {
       "The features are carried by impact rather than drawn line, which keeps the likeness from becoming merely descriptive.",
       "Communication before purchase was clear about availability, price, and the time needed to crate the work.",
       "Installation took less time than expected because the hanging points were prepared.",
-      "Friends who know the architect’s buildings recognise the presence before they read the title. I am grateful for that quiet recognition.",
+      "Friends who know the architect’s buildings recognise the presence before they read the title.",
+      "I am grateful for that quiet recognition.",
     ],
   },
   "untitled-hofa-01": {

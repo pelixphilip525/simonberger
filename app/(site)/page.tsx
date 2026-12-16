@@ -67,7 +67,7 @@ const HOME_WORK_SLUGS = [
   "untitled-q8g6",
   "untitled-y7n5",
   "untitled-556",
-  "portrait-de-femme",
+  "femme-sans-bracelet",
 ] as const;
 
 function getHomeCatalog() {

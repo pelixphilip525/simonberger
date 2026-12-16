@@ -11844,7 +11844,7 @@ a.work-actions__wish {
   display: flex;
   flex-direction: column;
   width: min(1140px, calc(100vw - 20px));
-  max-height: min(720px, calc(100dvh - 36px));
+  max-height: calc(100dvh - 24px);
   min-height: 0;
   overflow: hidden;
   border: 1px solid rgba(222, 218, 212, 0.9);
@@ -11983,8 +11983,7 @@ a.work-actions__wish {
 
 .home-ad-modal__banner {
   width: 100%;
-  aspect-ratio: 16 / 10;
-  max-height: 420px;
+  aspect-ratio: 1024 / 682;
   overflow: hidden;
   background: #f3efe9;
 }
@@ -11993,7 +11992,7 @@ a.work-actions__wish {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   object-position: center;
 }
 
@@ -12112,7 +12111,7 @@ a.work-actions__wish {
 
   .home-ad-modal__panel {
     width: min(1140px, calc(100vw - 32px));
-    max-height: min(700px, calc(100dvh - 56px));
+    max-height: calc(100dvh - 40px);
   }
 
   .home-ad-modal__layout {
@@ -12147,7 +12146,7 @@ a.work-actions__wish {
   }
 
   .home-ad-modal__banner {
-    aspect-ratio: 3 / 2;
+    aspect-ratio: 1024 / 682;
     max-height: none;
     flex: 0 0 auto;
   }
