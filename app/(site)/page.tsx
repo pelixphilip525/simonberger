@@ -14,6 +14,7 @@ import { Button, SectionHeading } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { ProgressiveImage } from "@/components/progressive-image";
 import { AcquisitionBenefitsSection } from "@/components/acquisition-benefits-section";
+import { HomeAdModal } from "@/components/home-ad-modal";
 
 export const dynamic = "force-dynamic";
 
@@ -124,6 +125,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <HomeAdModal />
       <HeroSlider image={{ src: wall, alt: "A framed glass portrait hanging on a sunlit wall" }} video={heroVideo}>
         <h1 className="whitespace-pre-line font-serif text-[clamp(2.85rem,4.8vw,4.85rem)] font-medium leading-[0.94] text-white">
           {settings.homepage.heroTitle}

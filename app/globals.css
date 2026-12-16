@@ -11730,3 +11730,408 @@ a.work-actions__wish {
     grid-template-columns: 1fr;
   }
 }
+
+/* Homepage advertising modal */
+.home-ad-modal {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) + 10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.home-ad-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(23, 25, 23, 0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  animation: home-ad-fade 280ms ease both;
+}
+
+.home-ad-modal__panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(900px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgba(222, 218, 212, 0.9);
+  border-radius: 16px;
+  background: #faf7f3;
+  box-shadow: 0 24px 64px rgba(16, 24, 20, 0.28);
+  animation: home-ad-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.home-ad-modal.is-closing .home-ad-modal__backdrop {
+  animation: home-ad-fade-out 200ms ease both;
+}
+
+.home-ad-modal.is-closing .home-ad-modal__panel {
+  animation: home-ad-exit 200ms ease both;
+}
+
+.home-ad-modal__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(250, 247, 243, 0.92);
+  color: #171917;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.home-ad-modal__close:hover,
+.home-ad-modal__close:focus-visible {
+  background: #e9ede6;
+  color: #103f38;
+}
+
+.home-ad-modal__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.home-ad-modal__menu {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin-right: 56px;
+  padding: 14px 8px 12px 14px;
+  border-bottom: 1px solid #dedad4;
+  background: #f5f0eb;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.home-ad-modal__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  min-width: 168px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: #454945;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.home-ad-modal__item:hover {
+  background: #e9ede6;
+  color: #103f38;
+}
+
+.home-ad-modal__item.is-active {
+  border-color: #103f38;
+  background: #103f38;
+  color: #ffffff;
+}
+
+.home-ad-modal__item:focus-visible {
+  outline: 2px solid #103f38;
+  outline-offset: 2px;
+}
+
+.home-ad-modal__item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: rgba(16, 63, 56, 0.08);
+  color: inherit;
+}
+
+.home-ad-modal__item.is-active .home-ad-modal__item-icon {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.home-ad-modal__item-title {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-gallery-sans), var(--font-sans), system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.home-ad-modal__item-arrow {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.home-ad-modal__content {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.home-ad-modal__stage {
+  display: flex;
+  flex-direction: column;
+  animation: home-ad-content 280ms ease both;
+}
+
+.home-ad-modal__banner {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #eae6e1;
+}
+
+.home-ad-modal__banner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-ad-modal__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 20px 8px;
+}
+
+.home-ad-modal__kicker {
+  margin: 0;
+  font-family: var(--font-gallery-sans), var(--font-sans), system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: #103f38;
+}
+
+.home-ad-modal__title {
+  margin: 0;
+  font-family: var(--font-gallery-serif), Georgia, serif;
+  font-size: clamp(1.6rem, 1.3rem + 1vw, 2.15rem);
+  font-weight: 500;
+  line-height: 1.15;
+  color: #171917;
+}
+
+.home-ad-modal__desc {
+  margin: 0;
+  max-width: 36rem;
+  font-family: var(--font-gallery-sans), var(--font-sans), system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #62645f;
+}
+
+.home-ad-modal__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 18px;
+  border-radius: 8px;
+  background: #103f38;
+  color: #ffffff;
+  font-family: var(--font-gallery-sans), var(--font-sans), system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 180ms ease;
+}
+
+.home-ad-modal__cta:hover,
+.home-ad-modal__cta:focus-visible {
+  background: #0b302a;
+}
+
+.home-ad-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+  padding: 12px 16px 16px;
+  border-top: 1px solid #dedad4;
+  background: #faf7f3;
+}
+
+.home-ad-modal__remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: #454945;
+  font-family: var(--font-gallery-sans), var(--font-sans), system-ui, sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.home-ad-modal__remember input {
+  width: 16px;
+  height: 16px;
+  accent-color: #103f38;
+}
+
+.home-ad-modal__later {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #d7d2cc;
+  border-radius: 8px;
+  background: transparent;
+  color: #103f38;
+  font-family: var(--font-gallery-sans), var(--font-sans), system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.home-ad-modal__later:hover,
+.home-ad-modal__later:focus-visible {
+  border-color: #103f38;
+  background: #e9ede6;
+}
+
+@media (min-width: 860px) {
+  .home-ad-modal {
+    padding: 24px;
+  }
+
+  .home-ad-modal__panel {
+    width: min(900px, calc(100vw - 48px));
+    max-height: calc(100dvh - 48px);
+  }
+
+  .home-ad-modal__layout {
+    grid-template-columns: 30% 70%;
+    min-height: 0;
+  }
+
+  .home-ad-modal__menu {
+    flex-direction: column;
+    gap: 6px;
+    margin-right: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 52px 14px 16px;
+    border-bottom: 0;
+    border-right: 1px solid #dedad4;
+  }
+
+  .home-ad-modal__item {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .home-ad-modal__content {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .home-ad-modal__stage {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .home-ad-modal__banner {
+    aspect-ratio: 16 / 8;
+    max-height: min(280px, 38dvh);
+    flex: 0 0 auto;
+  }
+
+  .home-ad-modal__copy {
+    padding: 22px 28px 8px;
+  }
+
+  .home-ad-modal__footer {
+    padding: 12px 20px 16px 18px;
+  }
+}
+
+@keyframes home-ad-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes home-ad-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes home-ad-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes home-ad-exit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes home-ad-content {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-ad-modal__backdrop,
+  .home-ad-modal__panel,
+  .home-ad-modal__stage,
+  .home-ad-modal.is-closing .home-ad-modal__backdrop,
+  .home-ad-modal.is-closing .home-ad-modal__panel {
+    animation: none;
+  }
+}
