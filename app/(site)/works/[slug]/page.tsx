@@ -71,7 +71,7 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
   const listed = hasListedPrice(product);
   const { medium, frame } = splitMaterial(product.material);
   const priceText =
-    listed && product.priceCents != null
+    product.priceCents != null && product.priceCents > 0
       ? formatUsd(product.priceCents)
       : product.availability === "SOLD"
         ? "Sold"
@@ -170,7 +170,9 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
                 Feedback
               </p>
               <blockquote className="work-feedback__quote">
-                <p>{feedback.text}</p>
+                {feedback.sentences.map((sentence) => (
+                  <p key={sentence}>{sentence}</p>
+                ))}
               </blockquote>
               <p className="work-feedback__by">
                 {feedback.collector}

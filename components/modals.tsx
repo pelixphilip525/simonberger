@@ -195,7 +195,7 @@ function SearchOverlay() {
               <span>
                 <span className="block font-serif text-2xl">{product.title}</span>
                 <span className="text-sm text-stone">
-                  {product.priceCents != null && product.availability !== "SOLD"
+                  {product.priceCents != null && product.priceCents > 0
                     ? formatUsd(product.priceCents)
                     : "Price on request"}
                 </span>
@@ -232,7 +232,7 @@ function QuickView({ slug }: { slug: string }) {
             <p className="text-sm text-stone">{[product.category, product.material, product.dimensions].filter(Boolean).join(" · ")}</p>
             <p className="mt-3 text-sm leading-relaxed">{product.description}</p>
             <p className="mt-4">
-              {product.priceCents != null && product.availability !== "SOLD"
+              {product.priceCents != null && product.priceCents > 0
                 ? formatUsd(product.priceCents)
                 : "Price on request"}
             </p>
@@ -288,7 +288,7 @@ function Preview({
   const ui = useUi();
   const { medium, frame } = splitMaterial(material ?? null);
   const priceLabel =
-    priceCents != null && availability !== "SOLD"
+    priceCents != null && priceCents > 0
       ? formatUsd(priceCents)
       : availabilityLine(availability || "ON_REQUEST");
 

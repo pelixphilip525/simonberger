@@ -59,14 +59,23 @@ const commissionSteps = [
   },
 ];
 
+const HOME_WORK_SLUGS = [
+  "jupiter",
+  "vulcanus",
+  "neptune",
+  "untitled-h9j2",
+  "untitled-q8g6",
+  "untitled-y7n5",
+  "untitled-556",
+  "portrait-de-femme",
+] as const;
+
 function getHomeCatalog() {
-  return cached("catalog:home", 30_000, async () => {
-    const [featured, collections] = await Promise.all([
+  return cached("catalog:home:portraits", 30_000, async () => {
+    const [rows, collections] = await Promise.all([
       prisma.product.findMany({
-        where: { published: true, availability: { not: "ARCHIVED" } },
+        where: { published: true, slug: { in: [...HOME_WORK_SLUGS] }, availability: { not: "ARCHIVED" } },
         include: cardInclude,
-        orderBy: { sortOrder: "asc" },
-        take: 8,
       }),
       prisma.collection.findMany({
         where: { published: true },
@@ -84,6 +93,8 @@ function getHomeCatalog() {
         },
       }),
     ]);
+    const order = new Map<string, number>(HOME_WORK_SLUGS.map((slug, index) => [slug, index]));
+    const featured = rows.sort((a, b) => (order.get(a.slug) ?? 99) - (order.get(b.slug) ?? 99));
     return { featured, collections };
   });
 }

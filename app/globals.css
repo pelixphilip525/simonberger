@@ -7267,6 +7267,9 @@
 }
 
 .work-feedback__quote {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   margin: 0;
 }
 
@@ -7275,8 +7278,50 @@
   font-family: var(--font-gallery-serif), Georgia, serif;
   font-size: 16px;
   font-style: italic;
-  line-height: 1.7;
+  line-height: 1.65;
   color: #171917;
+}
+
+.home-ad-reopen {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: calc(var(--z-header) + 8);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 16px 0 14px;
+  border: 1px solid #103f38;
+  border-radius: 6px;
+  background: #103f38;
+  color: #ffffff;
+  box-shadow: 0 10px 28px rgba(16, 24, 20, 0.18);
+  font-family: var(--font-gallery-sans), var(--font-sans), system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.home-ad-reopen:hover,
+.home-ad-reopen:focus-visible {
+  background: #0b302a;
+}
+
+.home-ad-reopen:focus-visible {
+  outline: 2px solid #103f38;
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .home-ad-reopen {
+    right: 12px;
+    bottom: 12px;
+    min-height: 44px;
+    padding: 0 13px;
+  }
 }
 
 .work-feedback__by {
@@ -11798,8 +11843,8 @@ a.work-actions__wish {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  width: min(1020px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
+  width: min(1140px, calc(100vw - 20px));
+  max-height: min(720px, calc(100dvh - 36px));
   min-height: 0;
   overflow: hidden;
   border: 1px solid rgba(222, 218, 212, 0.9);
@@ -11938,7 +11983,8 @@ a.work-actions__wish {
 
 .home-ad-modal__banner {
   width: 100%;
-  aspect-ratio: 3 / 2;
+  aspect-ratio: 16 / 10;
+  max-height: 420px;
   overflow: hidden;
   background: #f3efe9;
 }
@@ -12065,8 +12111,8 @@ a.work-actions__wish {
   }
 
   .home-ad-modal__panel {
-    width: min(1020px, calc(100vw - 40px));
-    max-height: calc(100dvh - 40px);
+    width: min(1140px, calc(100vw - 32px));
+    max-height: min(700px, calc(100dvh - 56px));
   }
 
   .home-ad-modal__layout {

@@ -26,7 +26,7 @@ export function ProductCard({
   const callMark = ui.callForProduct(product.id);
   const { medium, frame } = splitMaterial(product.material);
   const priceLabel =
-    product.priceCents != null && product.availability !== "SOLD"
+    product.priceCents != null && product.priceCents > 0
       ? formatUsd(product.priceCents)
       : availabilityLine(product.availability);
   const sold = product.availability === "SOLD";

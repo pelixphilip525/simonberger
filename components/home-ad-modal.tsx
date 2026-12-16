@@ -84,6 +84,7 @@ export function HomeAdModal({ ads = HOME_ADS }: { ads?: HomeAd[] }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [hideToday, setHideToday] = useState(false);
   const [contentKey, setContentKey] = useState(0);
+  const [launcherVisible, setLauncherVisible] = useState(false);
 
   const ownerRef = useRef<symbol>(Symbol("home-ad-modal"));
   const active = ads[activeIndex] ?? ads[0];
@@ -93,7 +94,9 @@ export function HomeAdModal({ ads = HOME_ADS }: { ads?: HomeAd[] }) {
   }, []);
 
   useEffect(() => {
-    if (!mounted || ads.length === 0 || wasDismissedToday()) return;
+    if (!mounted || ads.length === 0) return;
+    setLauncherVisible(true);
+    if (wasDismissedToday()) return;
     if (modalOwner && modalOwner !== ownerRef.current) return;
     modalOwner = ownerRef.current;
 
@@ -103,6 +106,7 @@ export function HomeAdModal({ ads = HOME_ADS }: { ads?: HomeAd[] }) {
         if (wasDismissedToday()) return;
         if (modalOwner !== ownerRef.current) return;
         setOpen(true);
+        setLauncherVisible(false);
       }, HOME_AD_DELAY_MS);
     });
 
@@ -113,12 +117,19 @@ export function HomeAdModal({ ads = HOME_ADS }: { ads?: HomeAd[] }) {
     };
   }, [ads.length, mounted]);
 
+  const openModal = useCallback(() => {
+    setClosing(false);
+    setOpen(true);
+    setLauncherVisible(false);
+  }, []);
+
   const closeModal = useCallback(() => {
     if (hideToday) persistDismissToday();
     setClosing(true);
     window.setTimeout(() => {
       setOpen(false);
       setClosing(false);
+      setLauncherVisible(true);
     }, 220);
   }, [hideToday]);
 
@@ -184,9 +195,24 @@ export function HomeAdModal({ ads = HOME_ADS }: { ads?: HomeAd[] }) {
     }
   }
 
-  if (!mounted || !open || !active) return null;
+  if (!mounted || !active) return null;
 
-  return createPortal(
+  const launcher =
+    launcherVisible && !open
+      ? createPortal(
+          <button type="button" className="home-ad-reopen" onClick={openModal} aria-label="View advertisements again">
+            <Icon name="gift" className="h-4 w-4" />
+            <span>View offers</span>
+          </button>,
+          document.body,
+        )
+      : null;
+
+  if (!open) return launcher;
+
+  return (
+    <>
+      {createPortal(
     <div className={`home-ad-modal${closing ? " is-closing" : ""}`} data-home-ad-modal="instance">
       <button type="button" className="home-ad-modal__backdrop" aria-label="Close advertisement" onClick={closeModal} />
       <div
@@ -276,6 +302,8 @@ export function HomeAdModal({ ads = HOME_ADS }: { ads?: HomeAd[] }) {
         </div>
       </div>
     </div>,
-    document.body,
+        document.body,
+      )}
+    </>
   );
 }
