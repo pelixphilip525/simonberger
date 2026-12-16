@@ -12229,6 +12229,188 @@ a.work-actions__wish {
   }
 }
 
+.account-page-skeleton__block {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #eae6e1 0%, #f4f0ea 50%, #eae6e1 100%);
+  background-size: 200% 100%;
+  animation: page-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+.account-page-skeleton__title {
+  width: min(280px, 70%);
+  height: 42px;
+  margin-bottom: 12px;
+}
+
+.account-page-skeleton__lede,
+.account-page-skeleton__line {
+  width: min(520px, 100%);
+  height: 14px;
+  margin-top: 10px;
+}
+
+.account-page-skeleton__line--short {
+  width: min(280px, 62%);
+}
+
+.account-page-skeleton__card {
+  padding: 22px;
+}
+
+.account-page-skeleton__card-title {
+  width: 180px;
+  height: 22px;
+  margin-bottom: 8px;
+}
+
+.account-page-skeleton__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 18px;
+}
+
+@media (min-width: 720px) {
+  .account-page-skeleton__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.account-page-skeleton__label {
+  width: 38%;
+  height: 12px;
+  margin-bottom: 8px;
+}
+
+.account-page-skeleton__input {
+  width: 100%;
+  height: 44px;
+  border-radius: 8px;
+}
+
+.account-page-skeleton__button {
+  width: 160px;
+  height: 42px;
+  margin-top: 18px;
+  border-radius: 8px;
+}
+
+.account-page-skeleton__stat {
+  pointer-events: none;
+}
+
+.account-page-skeleton__stat-icon,
+.account-page-skeleton__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  flex: 0 0 auto;
+}
+
+.account-page-skeleton__stat-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.account-page-skeleton__stat-value {
+  width: 36px;
+  height: 18px;
+}
+
+.account-page-skeleton__stat-label {
+  width: 84px;
+  height: 12px;
+}
+
+.account-page-skeleton__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.account-page-skeleton__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #dedad4;
+}
+
+.account-page-skeleton__row-main {
+  width: min(280px, 62%);
+  height: 16px;
+}
+
+.account-page-skeleton__row-side {
+  width: 72px;
+  height: 14px;
+}
+
+.account-page-skeleton__benefit {
+  min-height: 168px;
+}
+
+.account-page-skeleton__status {
+  width: 140px;
+  height: 12px;
+  margin-top: 10px;
+}
+
+.account-page-skeleton__amount {
+  width: 180px;
+  height: 36px;
+  margin-top: 14px;
+}
+
+.account-page-skeleton__address-grid {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+@media (min-width: 720px) {
+  .account-page-skeleton__address-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.account-page-skeleton__address {
+  padding: 16px;
+  border: 1px solid #dedad4;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.route-page-skeleton__work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 24px;
+}
+
+@media (min-width: 1024px) {
+  .route-page-skeleton__work {
+    grid-template-columns: minmax(0, 0.54fr) minmax(0, 0.46fr);
+    gap: 44px;
+  }
+}
+
+.route-page-skeleton__media {
+  min-height: 420px;
+  border-radius: 12px;
+}
+
+.route-page-skeleton__auth {
+  width: min(440px, 100%);
+  padding: 28px 24px 32px;
+}
+
 @keyframes home-ad-content {
   from {
     opacity: 0;

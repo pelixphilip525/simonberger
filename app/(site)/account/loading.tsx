@@ -1,5 +1,9 @@
-import { PageTransitionSkeleton } from "@/components/page-transition-skeleton";
+"use client";
+
+import { usePathname } from "next/navigation";
+import { AccountPageSkeleton } from "@/components/account-page-skeleton";
 
 export default function AccountLoading() {
-  return <PageTransitionSkeleton kicker="Account" title="Your Account" variant="editorial" />;
+  const pathname = usePathname() || "/account";
+  return <AccountPageSkeleton pathname={pathname} />;
 }

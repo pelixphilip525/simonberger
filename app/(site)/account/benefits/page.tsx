@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { AccountPageSkeleton } from "@/components/account-page-skeleton";
 import { formatUsd } from "@/lib/utils";
 
 type BenefitsPayload = {
@@ -62,7 +63,7 @@ export default function AccountBenefitsPage() {
   }
 
   if (!data) {
-    return <p className="text-sm text-[#62645F]">Loading your benefits…</p>;
+    return <AccountPageSkeleton pathname="/account/benefits" />;
   }
 
   return (

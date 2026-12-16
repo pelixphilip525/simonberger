@@ -256,7 +256,7 @@ export function HomeAdModal({ ads = HOME_ADS, signedIn = false }: { ads?: HomeAd
                         <span className="home-ad-modal__item-icon" aria-hidden>
                           <Icon name={ad.icon} className="h-[18px] w-[18px]" />
                         </span>
-                        <span className="home-ad-modal__item-title">{ad.title}</span>
+                        <span className="home-ad-modal__item-title">{ad.menuTitle}</span>
                         <Icon name="chevronRight" className="home-ad-modal__item-arrow h-4 w-4" />
                       </button>
                     );
