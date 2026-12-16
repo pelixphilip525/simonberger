@@ -1,38 +1,32 @@
-import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { effectivePromotionStatus } from "@/lib/acquisition-benefits";
-import { Icon } from "@/components/icons";
-import { PageHero } from "@/components/ui";
+import { BENEFIT_CARD_BY_TYPE, BENEFIT_CARD_CONFIG } from "@/lib/acquisition-benefit-cards";
+import { PREFERENTIAL_OFFER_BY_TYPE, offerAction } from "@/lib/preferential-offers";
 import {
-  PREFERENTIAL_OFFERS,
-  PREFERENTIAL_OFFER_BY_TYPE,
-  offerAction,
-} from "@/lib/preferential-offers";
+  BenefitsHero,
+  CollectionCallToAction,
+  FeaturedBenefitCard,
+  PersonalizedBenefitsBanner,
+  SecondaryBenefitCard,
+  toBenefitCardModel,
+} from "@/components/acquisition-benefits-view";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Acquisition Benefits" };
 
 export default async function AcquisitionBenefitsPage() {
   const session = await getSession();
+  const signedIn = Boolean(session);
   const now = new Date();
   const promos = await prisma.promotion.findMany({
     orderBy: [{ priority: "desc" }, { name: "asc" }],
   });
+  const byType = new Map(promos.map((promo) => [promo.promotionType, promo]));
 
-  const featuredTypes = new Set(PREFERENTIAL_OFFERS.map((offer) => offer.promotionType));
-  const featured = PREFERENTIAL_OFFERS.map((offer) => promos.find((promo) => promo.promotionType === offer.promotionType)).filter(
-    (promo): promo is (typeof promos)[number] => Boolean(promo),
-  );
-  const remaining = promos.filter((promo) => !featuredTypes.has(promo.promotionType));
-  const ordered = [...featured, ...remaining];
-
-  let personal: {
-    firstAcquisitionEligible: boolean;
-    streakDays: number;
-    entitlements: number;
-  } | null = null;
-
+  let firstAcquisitionEligible = false;
+  let streakDays = 0;
+  let entitlementCount = 0;
   if (session) {
     const [paidCount, streak, entitlements] = await Promise.all([
       prisma.order.count({ where: { userId: session.id, paymentStatus: "PAID" } }),
@@ -44,78 +38,91 @@ export default async function AcquisitionBenefitsPage() {
         where: { userId: session.id, status: { in: ["AVAILABLE", "RESERVED"] } },
       }),
     ]);
-    personal = {
-      firstAcquisitionEligible: paidCount === 0,
-      streakDays: streak?.consecutiveDays ?? 0,
-      entitlements,
-    };
+    firstAcquisitionEligible = paidCount === 0;
+    streakDays = streak?.consecutiveDays ?? 0;
+    entitlementCount = entitlements;
   }
 
+  const firstPromo = byType.get("FIRST_ACQUISITION");
+  const firstAcquisitionLive = firstPromo
+    ? effectivePromotionStatus(firstPromo.status, now, firstPromo.startAt, firstPromo.endAt) === "ACTIVE"
+    : false;
+
+  const cards = BENEFIT_CARD_CONFIG.flatMap((config) => {
+    const promo = byType.get(config.promotionType);
+    if (!promo) {
+      return [
+        toBenefitCardModel({
+          id: config.promotionType,
+          config,
+          effective: "DRAFT",
+          storedStatus: "DRAFT",
+          discountType: "NONE",
+          discountValue: 0,
+          signedIn,
+          href: null,
+        }),
+      ];
+    }
+    const effective = effectivePromotionStatus(promo.status, now, promo.startAt, promo.endAt);
+    const offer = PREFERENTIAL_OFFER_BY_TYPE[promo.promotionType];
+    const action = offer ? offerAction(offer, signedIn) : null;
+    const rules =
+      promo.benefitRules && typeof promo.benefitRules === "object" && !Array.isArray(promo.benefitRules)
+        ? (promo.benefitRules as { complimentaryShipping?: boolean })
+        : {};
+    return [
+      toBenefitCardModel({
+        id: promo.id,
+        config: BENEFIT_CARD_BY_TYPE[config.promotionType],
+        effective,
+        storedStatus: promo.status,
+        discountType: promo.discountType,
+        discountValue: promo.discountValue,
+        signedIn,
+        href: action?.href || null,
+        complimentaryShipping: Boolean(rules.complimentaryShipping),
+        progressNote:
+          session && promo.promotionType === "SEVEN_DAY_CHECKIN"
+            ? `Your current streak is ${streakDays} consecutive day${streakDays === 1 ? "" : "s"}.`
+            : null,
+      }),
+    ];
+  });
+
+  const featured = cards.filter((card) => card.config.kind === "featured");
+  const secondary = cards.filter((card) => card.config.kind === "secondary");
+
   return (
-    <div className="page-shell py-[var(--section-y)]">
-      <PageHero
-        kicker="Acquisition Benefits"
-        title="Privileges Designed for Collectors"
-        text="Thoughtfully considered opportunities to begin, deepen, and personalize your collection — without a complicated membership."
-      />
-
-      {personal ? (
-        <div className="acq-page__personal">
+    <div className="acq-benefit-page">
+      <div className="acq-benefit-shell">
+        <BenefitsHero />
+        <PersonalizedBenefitsBanner
+          signedIn={signedIn}
+          firstAcquisitionEligible={firstAcquisitionEligible}
+          firstAcquisitionLive={firstAcquisitionLive}
+          streakDays={streakDays}
+          entitlementCount={entitlementCount}
+        />
+        <section className="acq-feature-grid" aria-label="Featured acquisition benefits">
+          {featured.map((card) => (
+            <FeaturedBenefitCard key={card.id} card={card} />
+          ))}
+        </section>
+        <section className="acq-more" aria-labelledby="acq-more-title">
+          <h2 id="acq-more-title">More privileges to look forward to</h2>
           <p>
-            {personal.firstAcquisitionEligible
-              ? "You may be eligible for the First Acquisition privilege when published."
-              : "Welcome back — your collection history is recognized."}
+            {secondary.some((card) => card.statusKey === "available")
+              ? "Additional collector privileges are shown with their current availability."
+              : "Future benefits are not currently available."}
           </p>
-          <p>
-            Seven Days of Art streak: {personal.streakDays} day{personal.streakDays === 1 ? "" : "s"}. Active rewards:{" "}
-            {personal.entitlements}.
-          </p>
-          <Link href="/account/benefits" className="text-sm font-semibold text-[#103F38]">
-            View My Benefits →
-          </Link>
-        </div>
-      ) : (
-        <p className="acq-page__signin">
-          <Link href="/login?next=/acquisition-benefits" className="font-semibold text-[#103F38]">
-            Sign in
-          </Link>{" "}
-          to see personalized eligibility. Public offers never invent discounts for guests.
-        </p>
-      )}
-
-      <div className="acq-page__grid">
-        {ordered.map((promo) => {
-          const effective = effectivePromotionStatus(promo.status, now, promo.startAt, promo.endAt);
-          const live = effective === "ACTIVE";
-          const offer = PREFERENTIAL_OFFER_BY_TYPE[promo.promotionType];
-          const action = offer ? offerAction(offer, Boolean(session)) : null;
-          return (
-            <article key={promo.id} className={`acq-page__card ${live ? "is-live" : ""}`}>
-              <p className="acq-page__status">{live ? "Available" : promo.status === "DRAFT" ? "Coming soon" : effective}</p>
-              <h2 className="acq-page__title">{offer?.title || promo.customerTitle || promo.name}</h2>
-              <p className="acq-page__text">{offer?.description || promo.customerDescription || promo.description}</p>
-              {promo.discountType === "PERCENT" && promo.discountValue > 0 ? (
-                <p className="acq-page__value">{promo.discountValue}% when eligible</p>
-              ) : null}
-              {action ? (
-                <Link href={action.href} className="acq-page__card-action">
-                  {action.buttonText}
-                  <Icon name="arrowRight" className="h-4 w-4" />
-                </Link>
-              ) : null}
-            </article>
-          );
-        })}
-      </div>
-
-      <div className="acq-page__actions">
-        <Link href="/works" className="cm-btn cm-btn--primary">
-          Explore Works
-          <Icon name="arrowRight" className="h-4 w-4" />
-        </Link>
-        <Link href="/commissions" className="cm-btn cm-btn--ghost">
-          Commission an Artwork
-        </Link>
+          <div className="acq-secondary-grid">
+            {secondary.map((card) => (
+              <SecondaryBenefitCard key={card.id} card={card} />
+            ))}
+          </div>
+        </section>
+        <CollectionCallToAction />
       </div>
     </div>
   );
