@@ -11759,8 +11759,8 @@ a.work-actions__wish {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  width: min(900px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
+  width: min(1020px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
   min-height: 0;
   overflow: hidden;
   border: 1px solid rgba(222, 218, 212, 0.9);
@@ -11828,8 +11828,8 @@ a.work-actions__wish {
   align-items: center;
   gap: 10px;
   flex: 0 0 auto;
-  min-width: 168px;
-  padding: 10px 12px;
+  min-width: 176px;
+  padding: 11px 12px;
   border: 1px solid transparent;
   border-radius: 12px;
   background: transparent;
@@ -11899,16 +11899,17 @@ a.work-actions__wish {
 
 .home-ad-modal__banner {
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 3 / 2;
   overflow: hidden;
-  background: #eae6e1;
+  background: #f3efe9;
 }
 
 .home-ad-modal__banner img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
 }
 
 .home-ad-modal__copy {
@@ -12025,8 +12026,8 @@ a.work-actions__wish {
   }
 
   .home-ad-modal__panel {
-    width: min(900px, calc(100vw - 48px));
-    max-height: calc(100dvh - 48px);
+    width: min(1020px, calc(100vw - 40px));
+    max-height: calc(100dvh - 40px);
   }
 
   .home-ad-modal__layout {
@@ -12061,13 +12062,13 @@ a.work-actions__wish {
   }
 
   .home-ad-modal__banner {
-    aspect-ratio: 16 / 8;
-    max-height: min(280px, 38dvh);
+    aspect-ratio: 3 / 2;
+    max-height: none;
     flex: 0 0 auto;
   }
 
   .home-ad-modal__copy {
-    padding: 22px 28px 8px;
+    padding: 18px 28px 10px;
   }
 
   .home-ad-modal__footer {

@@ -12,70 +12,70 @@ export type HomeAd = {
 /** Configurable homepage advertisements. Edit this list to change the modal. */
 export const HOME_ADS: HomeAd[] = [
   {
+    id: "seven-days",
+    title: "Seven Days of Art",
+    icon: "calendarCheck",
+    bannerImage: "/home-ads/seven-days.jpg",
+    bannerAlt: "Visit for 7 consecutive days to unlock 5% off, valid on day 7",
+    description:
+      "Return for seven consecutive days and unlock 5% off, valid on day 7. A new streak can be completed to earn the reward again.",
+    buttonText: "See the streak reward",
+    href: "/acquisition-benefits",
+  },
+  {
+    id: "first-purchase",
+    title: "First Purchase",
+    icon: "shoppingBag",
+    bannerImage: "/home-ads/first-purchase.jpg",
+    bannerAlt: "30% off and free shipping on your first eligible purchase",
+    description:
+      "Your first eligible purchase includes 30% off and complimentary shipping, carefully crated for delivery.",
+    buttonText: "Explore the collection",
+    href: "/works",
+  },
+  {
+    id: "art-ambassador",
+    title: "Art Ambassador",
+    icon: "handshake",
+    bannerImage: "/home-ads/art-ambassador.jpg",
+    bannerAlt: "Earn 10% off by introducing new customers or recommending the studio online",
+    description:
+      "Introduce new customers through purchases, call reservations, or commission orders, or recommend the studio online. The program is subject to studio approval.",
+    buttonText: "View ambassador benefits",
+    href: "/acquisition-benefits",
+  },
+  {
     id: "christmas-exclusive",
     title: "Christmas Exclusive",
     icon: "gift",
-    bannerImage: "/media/archive/WORKS/Jupiter_portrait_crop.jpg",
-    bannerAlt: "Jupiter, a glass portrait formed by fractured laminated glass",
+    bannerImage: "/home-ads/christmas.jpg",
+    bannerAlt: "Up to 40% off selected original glass artworks for Christmas",
     description:
-      "A seasonal invitation to selected works from the studio archive — original glass portraits, ready to be collected.",
-    buttonText: "Explore selected works",
+      "Celebrate Christmas with original glass art. Up to 40% off is available on selected artworks.",
+    buttonText: "View selected artworks",
     href: "/works",
   },
   {
-    id: "first-acquisition",
-    title: "First Acquisition",
-    icon: "shoppingBag",
-    bannerImage: "/media/archive/WORKS/catalogue/portrait-de-femme.jpg",
-    bannerAlt: "Portrait de femme, a glass portrait",
+    id: "second-purchase",
+    title: "Second Purchase",
+    icon: "repeat",
+    bannerImage: "/home-ads/second-purchase.jpg",
+    bannerAlt: "15% off your second eligible purchase within 60 days of your first acquisition",
     description:
-      "Begin a collection with an original work. The studio guides each first acquisition with clear pricing, crating, and delivery.",
-    buttonText: "View the collection",
-    href: "/works",
-  },
-  {
-    id: "custom-commission",
-    title: "Custom Commission",
-    icon: "pen",
-    bannerImage: "/videos/hero-poster.png",
-    bannerAlt: "A framed glass portrait hanging on a sunlit wall",
-    description:
-      "Transform a photograph, memory, or person into an original glass portrait developed from your own story.",
-    buttonText: "Start a commission",
-    href: "/commissions/new",
-  },
-  {
-    id: "selected-works",
-    title: "Selected Works",
-    icon: "image",
-    bannerImage: "/media/archive/WORKS/catalogue/femme-sans-bracelet.jpg",
-    bannerAlt: "Femme sans bracelet, a glass portrait",
-    description:
-      "Discover featured portraits and sculptural works, each formed by controlled impact on laminated glass.",
-    buttonText: "Browse selected works",
-    href: "/works",
-  },
-  {
-    id: "curated-collections",
-    title: "Curated Collections",
-    icon: "layers",
-    bannerImage: "/media/archive/WORKS/NOA_Simon-Berger_Tower_150-50-20cm_%C2%A9Joerg-Haefeli_web.jpg",
-    bannerAlt: "Tower, a glass panel from the studio archive",
-    description:
-      "Explore portraits, sculptures, installations, and limited works grouped by the language of each collection.",
-    buttonText: "View collections",
-    href: "/collections",
-  },
-  {
-    id: "acquisition-benefits",
-    title: "Collector Privileges",
-    icon: "sparkles",
-    bannerImage: "/media/archive/WORKS/catalogue/m-eugene-carriere.jpg",
-    bannerAlt: "M. Eugène Carrière, a glass portrait",
-    description:
-      "Thoughtfully considered acquisition benefits for collectors — designed to bring extraordinary glass works closer.",
+      "After your first acquisition, a second eligible purchase within 60 days is offered at 15% off.",
     buttonText: "See acquisition benefits",
     href: "/acquisition-benefits",
+  },
+  {
+    id: "collect-more",
+    title: "Collect More",
+    icon: "layers",
+    bannerImage: "/home-ads/collect-more.jpg",
+    bannerAlt: "Buy 2 artworks for collector services, or buy 3 or more for 10% off",
+    description:
+      "Two artworks include a free call reservation, waived eligible customization fees, and priority delivery consideration. Three or more also include 10% off.",
+    buttonText: "Browse artworks",
+    href: "/works",
   },
 ];
 
