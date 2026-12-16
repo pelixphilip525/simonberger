@@ -7248,6 +7248,45 @@
   color: #454945;
 }
 
+.work-feedback {
+  margin: 0 0 24px;
+  padding: 18px 18px 16px;
+  border: 1px solid #dedad4;
+  border-radius: 6px;
+  background: #faf7f3;
+}
+
+.work-feedback__kicker {
+  margin: 0 0 10px;
+  font-family: var(--font-gallery-sans), var(--font-sans), system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: #103f38;
+}
+
+.work-feedback__quote {
+  margin: 0;
+}
+
+.work-feedback__quote p {
+  margin: 0;
+  font-family: var(--font-gallery-serif), Georgia, serif;
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.7;
+  color: #171917;
+}
+
+.work-feedback__by {
+  margin: 12px 0 0;
+  font-family: var(--font-gallery-sans), var(--font-sans), system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #62645f;
+}
+
 /* Artwork details table */
 .work-specs {
   margin-top: 22px;

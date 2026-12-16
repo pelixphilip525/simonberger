@@ -164,6 +164,22 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
           <p className="work-detail__price">{priceText}</p>
           <p className="work-detail__desc">{product.description}</p>
 
+          {feedback ? (
+            <aside className="work-feedback" aria-labelledby="work-feedback-heading">
+              <p className="work-feedback__kicker" id="work-feedback-heading">
+                Feedback
+              </p>
+              <blockquote className="work-feedback__quote">
+                <p>{feedback.text}</p>
+              </blockquote>
+              <p className="work-feedback__by">
+                {feedback.collector}
+                <span aria-hidden> · </span>
+                {feedback.place}
+              </p>
+            </aside>
+          ) : null}
+
           <hr className="work-detail__divider" />
 
           <section className="work-specs" aria-labelledby="work-specs-heading">
