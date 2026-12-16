@@ -18,6 +18,7 @@ export type PublicUser = {
   name: string;
   role: string;
   phone: string | null;
+  avatarUrl?: string | null;
   emailVerified: boolean;
 };
 

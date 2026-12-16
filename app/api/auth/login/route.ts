@@ -32,6 +32,7 @@ export async function POST(request: Request) {
         name: user.name,
         role: user.role,
         phone: user.phone,
+        avatarUrl: user.avatarUrl ?? null,
         emailVerified: true,
       },
     });

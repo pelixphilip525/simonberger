@@ -1,17 +1,24 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { AccountShell } from "@/components/account-shell";
 
 export const dynamic = "force-dynamic";
 
-export default async function AccountLayout({ children }: { children: React.ReactNode }) {
+async function AccountAccess() {
   const session = await getSession();
   if (!session) redirect("/login?next=/account");
+  return null;
+}
 
+export default function AccountLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AccountShell name={session.name} email={session.email} avatarUrl={session.avatarUrl} logoutAction={logout}>
-      {children}
-    </AccountShell>
+    <>
+      <Suspense fallback={null}>
+        <AccountAccess />
+      </Suspense>
+      <AccountShell logoutAction={logout}>{children}</AccountShell>
+    </>
   );
 }
 

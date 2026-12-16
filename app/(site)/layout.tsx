@@ -36,6 +36,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         name: session.name,
         role: session.role,
         phone: session.phone,
+        avatarUrl: session.avatarUrl,
         emailVerified: session.emailVerified,
       }
     : null;

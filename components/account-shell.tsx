@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
@@ -35,26 +35,27 @@ function getInitials(name: string) {
 }
 
 export function AccountShell({
-  name,
-  email,
-  avatarUrl,
   logoutAction,
   children,
 }: {
-  name: string;
-  email: string;
-  avatarUrl?: string | null;
   logoutAction: () => Promise<void>;
   children: React.ReactNode;
 }) {
   const pathname = usePathname() || "/account";
   const router = useRouter();
   const ui = useUi();
+  const name = ui.user?.name || "Collector";
+  const email = ui.user?.email || "";
+  const avatarUrl = ui.user?.avatarUrl ?? null;
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [currentAvatar, setCurrentAvatar] = useState<string | null>(avatarUrl ?? null);
+  const [currentAvatar, setCurrentAvatar] = useState<string | null>(avatarUrl);
   const [uploading, setUploading] = useState(false);
   const subLabel = PAGE_LABELS[pathname];
   const initials = getInitials(name);
+
+  useEffect(() => {
+    setCurrentAvatar(avatarUrl);
+  }, [avatarUrl]);
 
   async function onAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];

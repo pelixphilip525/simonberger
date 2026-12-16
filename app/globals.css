@@ -12059,7 +12059,7 @@ a.work-actions__wish {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  align-self: flex-start;
+  align-self: flex-end;
   min-height: 44px;
   margin-top: 6px;
   padding: 0 18px;
@@ -12083,7 +12083,7 @@ a.work-actions__wish {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin: 8px 14px 0;
+  margin: 8px 14px 18px;
   min-height: 44px;
   padding: 8px 12px;
   border-radius: 6px;
@@ -12179,13 +12179,13 @@ a.work-actions__wish {
 
   .home-ad-modal__benefits {
     flex: 0 0 auto;
-    margin: 4px 14px 0;
+    margin: 0 14px 6px;
   }
 
   .home-ad-modal__remember {
     flex: 0 0 auto;
     margin: auto 14px 16px;
-    padding-top: 10px;
+    padding-top: 22px;
   }
 }
 
