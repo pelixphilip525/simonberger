@@ -102,7 +102,7 @@ export function FeaturedBenefitCard({ card }: { card: BenefitCardModel }) {
 export function SecondaryBenefitCard({ card }: { card: BenefitCardModel }) {
   const { config } = card;
   return (
-    <article className="acq-secondary">
+    <article className={`acq-secondary acq-secondary--${config.promotionType.toLowerCase()}`}>
       <BenefitStatus statusKey={card.statusKey} label={card.statusLabel} />
       <div className="acq-secondary__heading">
         <span className="acq-secondary__icon" style={{ background: config.theme.iconBg, color: config.theme.iconColor }} aria-hidden>
