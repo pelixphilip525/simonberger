@@ -1,8 +1,9 @@
 export default function AcquisitionBenefitsLoading() {
   return (
     <div className="acq-benefit-page" aria-busy="true" aria-live="polite">
-      <div className="acq-benefit-shell">
-        <section className="acq-hero">
+      <section className="acq-hero">
+        <div className="acq-hero__veil" aria-hidden />
+        <div className="acq-benefit-shell acq-hero__inner">
           <div className="acq-hero__copy">
             <p className="acq-hero__eyebrow">
               <span>Exceptional acquisition opportunities</span>
@@ -12,8 +13,9 @@ export default function AcquisitionBenefitsLoading() {
               Discover thoughtfully considered privileges designed to bring extraordinary art closer to you.
             </p>
           </div>
-          <div className="acq-hero__media acq-hero__media--loading" aria-hidden />
-        </section>
+        </div>
+      </section>
+      <div className="acq-benefit-shell">
         <div className="acq-personal acq-personal--loading" aria-hidden>
           <span className="account-page-skeleton__block acq-personal__icon" />
           <span className="account-page-skeleton__block account-page-skeleton__line" />

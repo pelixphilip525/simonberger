@@ -81,7 +81,8 @@ export default async function AcquisitionBenefitsPage() {
         discountValue: promo.discountValue,
         signedIn,
         href: action?.href || null,
-        complimentaryShipping: Boolean(rules.complimentaryShipping),
+          complimentaryShipping: Boolean(rules.complimentaryShipping),
+          conditions: promo.customerDescription || promo.description || null,
         progressNote:
           session && promo.promotionType === "SEVEN_DAY_CHECKIN"
             ? `Your current streak is ${streakDays} consecutive day${streakDays === 1 ? "" : "s"}.`
@@ -95,8 +96,8 @@ export default async function AcquisitionBenefitsPage() {
 
   return (
     <div className="acq-benefit-page">
+      <BenefitsHero />
       <div className="acq-benefit-shell">
-        <BenefitsHero />
         <PersonalizedBenefitsBanner
           signedIn={signedIn}
           firstAcquisitionEligible={firstAcquisitionEligible}

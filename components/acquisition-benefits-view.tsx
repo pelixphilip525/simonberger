@@ -15,6 +15,7 @@ export type BenefitCardModel = {
   statusLabel: string;
   discount: { value: string; suffix: string } | null;
   description: string;
+  conditions: string | null;
   href: string | null;
   actionLabel: string | null;
   progressNote: string | null;
@@ -61,8 +62,12 @@ export function BenefitArtworkImage({
 
 export function FeaturedBenefitCard({ card }: { card: BenefitCardModel }) {
   const { config } = card;
+  const wide = config.promotionType === "SECOND_ACQUISITION" || config.promotionType === "MULTI_ARTWORK_ACQUISITION";
   return (
-    <article className="acq-feature" style={{ ["--acq-wash" as string]: config.theme.wash }}>
+    <article
+      className={`acq-feature acq-feature--${config.promotionType.toLowerCase()}${wide ? " acq-feature--wide" : ""}`}
+      style={{ ["--acq-wash" as string]: config.theme.wash }}
+    >
       <div className="acq-feature__copy">
         <BenefitStatus statusKey={card.statusKey} label={card.statusLabel} />
         <div className="acq-feature__heading">
@@ -74,6 +79,12 @@ export function FeaturedBenefitCard({ card }: { card: BenefitCardModel }) {
         {card.discount ? <BenefitDiscountBadge discount={card.discount} theme={config.theme} /> : null}
         <p className="acq-feature__text">{card.description}</p>
         {card.progressNote ? <p className="acq-feature__progress">{card.progressNote}</p> : null}
+        {card.conditions ? (
+          <details className="acq-feature__conditions">
+            <summary>Full conditions</summary>
+            <p>{card.conditions}</p>
+          </details>
+        ) : null}
         {card.href && card.actionLabel ? (
           <Link href={card.href} className="acq-feature__action">
             {card.actionLabel}
@@ -99,7 +110,9 @@ export function SecondaryBenefitCard({ card }: { card: BenefitCardModel }) {
         </span>
         <div>
           <h3>{config.title}</h3>
-          <p>{card.description}</p>
+          <p className="acq-secondary__label" style={{ background: config.theme.pillBg, color: config.theme.pillColor }}>
+            {card.description}
+          </p>
         </div>
       </div>
       <div className="acq-secondary__media" style={{ background: config.theme.wash }}>
@@ -112,21 +125,22 @@ export function SecondaryBenefitCard({ card }: { card: BenefitCardModel }) {
 export function BenefitsHero() {
   return (
     <section className="acq-hero" aria-labelledby="acq-hero-title">
-      <div className="acq-hero__copy">
-        <p className="acq-hero__eyebrow">
-          <span>Exceptional acquisition opportunities</span>
-        </p>
-        <h1 id="acq-hero-title">More Reasons to Make It Yours.</h1>
-        <p className="acq-hero__lede">
-          Discover thoughtfully considered privileges designed to bring extraordinary art closer to you.
-        </p>
-      </div>
-      <div className="acq-hero__media">
-        <BenefitArtworkImage
-          src="/acquisition-benefits/hero.webp"
-          alt="A turquoise Half-Sphere glass sculpture by Simon Berger on an ivory pedestal"
-          priority
-        />
+      <BenefitArtworkImage
+        src="/acquisition-benefits/00-hero.webp"
+        alt="A turquoise Half-Sphere glass sculpture by Simon Berger on an ivory pedestal"
+        priority
+      />
+      <div className="acq-hero__veil" aria-hidden />
+      <div className="acq-benefit-shell acq-hero__inner">
+        <div className="acq-hero__copy">
+          <p className="acq-hero__eyebrow">
+            <span>Exceptional acquisition opportunities</span>
+          </p>
+          <h1 id="acq-hero-title">More Reasons to Make It Yours.</h1>
+          <p className="acq-hero__lede">
+            Discover thoughtfully considered privileges designed to bring extraordinary art closer to you.
+          </p>
+        </div>
       </div>
     </section>
   );
@@ -200,6 +214,7 @@ export function toBenefitCardModel(input: {
   href: string | null;
   complimentaryShipping?: boolean;
   progressNote?: string | null;
+  conditions?: string | null;
 }): BenefitCardModel {
   const status = benefitStatusLabel(input.effective, input.storedStatus);
   const live = input.effective === "ACTIVE";
@@ -236,6 +251,7 @@ export function toBenefitCardModel(input: {
       Boolean(input.complimentaryShipping),
     ),
     description,
+    conditions: input.conditions || null,
     href: live && actionLabel ? input.href : null,
     actionLabel: live ? actionLabel : null,
     progressNote: input.progressNote || null,
