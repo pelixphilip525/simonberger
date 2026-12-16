@@ -63,9 +63,10 @@ export function BenefitArtworkImage({
 export function FeaturedBenefitCard({ card }: { card: BenefitCardModel }) {
   const { config } = card;
   const wide = config.promotionType === "SECOND_ACQUISITION" || config.promotionType === "MULTI_ARTWORK_ACQUISITION";
+  const scene = wide || config.promotionType === "SEVEN_DAY_CHECKIN" || config.promotionType === "ART_AMBASSADOR";
   return (
     <article
-      className={`acq-feature acq-feature--${config.promotionType.toLowerCase()}${wide ? " acq-feature--wide" : ""}`}
+      className={`acq-feature acq-feature--${config.promotionType.toLowerCase()}${wide ? " acq-feature--wide" : ""}${scene ? " acq-feature--scene" : ""}`}
       style={{ ["--acq-wash" as string]: config.theme.wash }}
     >
       <div className="acq-feature__copy">

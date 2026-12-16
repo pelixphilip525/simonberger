@@ -304,24 +304,24 @@ export function featuredBenefitDescription(
 ) {
   if (discountValue <= 0) return fallback;
   if (promotionType === "CHRISTMAS_ACQUISITION") {
-    return `Enjoy up to ${discountValue}% off selected glass artworks this Christmas. Discover an extraordinary gift or bring a remarkable work of art into your home.`;
+    return `Enjoy up to ${discountValue}% off selected glass artworks this Christmas.`;
   }
   if (promotionType === "FIRST_ACQUISITION") {
     return complimentaryShipping
-      ? `Enjoy ${discountValue}% off your first eligible purchase, together with complimentary shipping. Begin your collection with an extraordinary original glass artwork.`
-      : `Enjoy ${discountValue}% off your first eligible purchase. Begin your collection with an extraordinary original glass artwork.`;
+      ? `Enjoy ${discountValue}% off your first eligible purchase with complimentary shipping.`
+      : `Enjoy ${discountValue}% off your first eligible purchase.`;
   }
   if (promotionType === "SECOND_ACQUISITION") {
-    return `Enjoy ${discountValue}% off your second eligible purchase within 60 days of your first acquisition.`;
+    return `Enjoy ${discountValue}% off your second eligible purchase within 60 days.`;
   }
   if (promotionType === "MULTI_ARTWORK_ACQUISITION") {
-    return `Purchase two or more eligible works to receive complimentary call reservations, approved customization fee waivers, and priority delivery consideration. Purchase three or more to unlock a ${discountValue}% collection discount.`;
+    return `Two or more eligible works: complimentary call reservations, approved customization fee waivers and priority delivery consideration. Three or more: ${discountValue}% off.`;
   }
   if (promotionType === "SEVEN_DAY_CHECKIN") {
-    return `Visit while signed in for seven consecutive days to enjoy ${discountValue}% off on the seventh day. Begin another seven-day cycle to earn the reward again.`;
+    return `Visit while signed in for seven consecutive days to enjoy ${discountValue}% off on the seventh day. Begin another seven-day cycle to earn another reward.`;
   }
   if (promotionType === "ART_AMBASSADOR") {
-    return `Introduce new collectors to Simon Berger's glass art. Qualifying referrals and orders may earn a ${discountValue}% acquisition discount, subject to studio approval.`;
+    return `Qualifying referrals and orders can earn a ${discountValue}% discount, subject to studio approval.`;
   }
   return fallback;
 }

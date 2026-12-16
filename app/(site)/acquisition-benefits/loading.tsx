@@ -2,6 +2,7 @@ export default function AcquisitionBenefitsLoading() {
   return (
     <div className="acq-benefit-page" aria-busy="true" aria-live="polite">
       <section className="acq-hero">
+        <img src="/acquisition-benefits/00-hero.webp" alt="" />
         <div className="acq-hero__veil" aria-hidden />
         <div className="acq-benefit-shell acq-hero__inner">
           <div className="acq-hero__copy">
