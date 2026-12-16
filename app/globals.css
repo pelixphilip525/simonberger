@@ -3373,20 +3373,26 @@
   width: 100%;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid #d7d2cc;
+  border: 1px solid #103f38;
   border-radius: 8px;
-  background: transparent;
+  background: #e9ede6;
   color: #103f38;
   font-family: var(--font-gallery-sans), var(--font-sans), system-ui, sans-serif;
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 160ms ease, border-color 160ms ease;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
 .cm-draft-btn:hover:not(:disabled) {
-  border-color: #103f38;
-  background: #e9ede6;
+  border-color: #0b302a;
+  background: #dfe8e1;
+  color: #0b302a;
+}
+
+.cm-draft-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .cm-sidebar__status {
