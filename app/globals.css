@@ -12482,7 +12482,7 @@ body:has(.acq-benefit-page) footer {
 }
 
 .acq-benefit-shell {
-  width: min(1480px, calc(100% - 2 * clamp(16px, 3vw, 43px)));
+  width: min(1500px, calc(100vw - 2 * clamp(32px, 3vw, 43px)));
   margin-inline: auto;
   padding: 28px 0 36px;
 }
@@ -12503,7 +12503,7 @@ body:has(.acq-benefit-page) footer {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 68% 56%;
+  object-position: 74% 52%;
 }
 
 .acq-hero__veil {
@@ -12520,7 +12520,7 @@ body:has(.acq-benefit-page) footer {
 }
 
 .acq-hero__copy {
-  width: min(64%, 42rem);
+  width: min(72%, 60rem);
   min-width: 0;
 }
 
@@ -12556,7 +12556,7 @@ body:has(.acq-benefit-page) footer {
 
 .acq-hero__lede {
   margin: 18px 0 0;
-  max-width: 34rem;
+  max-width: 46rem;
   color: #45484c;
   font-size: 16px;
   line-height: 1.6;
@@ -12683,13 +12683,13 @@ body:has(.acq-benefit-page) footer {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  width: 64%;
+  width: 100%;
   min-width: 0;
-  padding: 22px 10px 22px 22px;
+  padding: 22px 20px 20px 22px;
 }
 
 .acq-feature--wide .acq-feature__copy {
-  width: 58%;
+  width: 100%;
 }
 
 .acq-status {
@@ -12730,7 +12730,8 @@ body:has(.acq-benefit-page) footer {
 }
 
 .acq-feature__heading {
-  min-height: 78px;
+  width: min(100%, 78%);
+  min-height: 72px;
 }
 
 .acq-secondary__heading > div {
@@ -12784,6 +12785,21 @@ body:has(.acq-benefit-page) footer {
 .acq-pill span {
   font-size: 13px;
   font-weight: 600;
+}
+
+.acq-feature__text,
+.acq-feature__progress,
+.acq-feature__conditions,
+.acq-feature__action {
+  max-width: 56%;
+}
+
+.acq-feature--wide .acq-feature__text,
+.acq-feature--wide .acq-feature__progress,
+.acq-feature--wide .acq-feature__conditions,
+.acq-feature--wide .acq-feature__action,
+.acq-feature--wide .acq-pill {
+  max-width: 46%;
 }
 
 .acq-feature__text,
@@ -12850,15 +12866,15 @@ body:has(.acq-benefit-page) footer {
   right: 0;
   bottom: 0;
   z-index: 0;
-  width: 40%;
+  width: 44%;
   height: 100%;
   overflow: hidden;
   background: var(--acq-wash, #f1ede7);
-  clip-path: ellipse(100% 100% at 100% 100%);
+  clip-path: ellipse(112% 104% at 100% 100%);
 }
 
 .acq-feature--wide .acq-feature__media {
-  width: 48%;
+  width: 54%;
 }
 
 .acq-feature__media img,
@@ -12872,29 +12888,34 @@ body:has(.acq-benefit-page) footer {
   right: 0;
   bottom: 0;
   width: 100%;
-  height: 68%;
+  height: auto;
+  aspect-ratio: 1 / 1;
   object-fit: contain;
-  object-position: right bottom;
+  object-position: center bottom;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 14%);
   transition: transform 400ms ease;
 }
 
-.acq-feature--christmas_acquisition .acq-feature__media img,
-.acq-feature--seven_day_checkin .acq-feature__media img {
-  object-position: 70% bottom;
+.acq-feature--christmas_acquisition .acq-feature__media img {
+  object-position: 58% bottom;
 }
 
 .acq-feature--first_acquisition .acq-feature__media img {
   object-position: center bottom;
 }
 
+.acq-feature--seven_day_checkin .acq-feature__media img {
+  object-position: 54% bottom;
+}
+
 .acq-feature--wide .acq-feature__media img {
-  width: 112%;
-  height: 62%;
-  object-position: center bottom;
+  width: 100%;
+  object-position: center 78%;
 }
 
 .acq-feature--art_ambassador .acq-feature__media img {
-  object-position: 62% bottom;
+  object-position: 60% bottom;
 }
 
 .acq-feature:hover .acq-feature__media img,
@@ -13057,7 +13078,11 @@ body:has(.acq-benefit-page) footer {
   }
 
   .acq-feature__copy {
-    padding: 20px 8px 20px 20px;
+    padding: 20px 16px 18px 20px;
+  }
+
+  .acq-feature__heading {
+    width: min(100%, 82%);
   }
 }
 
@@ -13085,17 +13110,28 @@ body:has(.acq-benefit-page) footer {
   }
 
   .acq-hero__copy {
-    width: min(62%, 36rem);
+    width: min(62%, 38rem);
   }
 
-  .acq-feature__copy,
-  .acq-feature--wide .acq-feature__copy {
-    width: 62%;
+  .acq-feature__heading {
+    width: min(100%, 20rem);
+  }
+
+  .acq-feature__text,
+  .acq-feature__progress,
+  .acq-feature__conditions,
+  .acq-feature__action,
+  .acq-feature--wide .acq-feature__text,
+  .acq-feature--wide .acq-feature__progress,
+  .acq-feature--wide .acq-feature__conditions,
+  .acq-feature--wide .acq-feature__action,
+  .acq-feature--wide .acq-pill {
+    max-width: 58%;
   }
 
   .acq-feature__media,
   .acq-feature--wide .acq-feature__media {
-    width: 42%;
+    width: 46%;
   }
 }
 
@@ -13103,6 +13139,10 @@ body:has(.acq-benefit-page) footer {
   .acq-benefit-shell {
     width: calc(100% - 36px);
     padding: 18px 0 28px;
+  }
+
+  .acq-hero__copy {
+    width: 100%;
   }
 
   .acq-hero {
@@ -13168,6 +13208,20 @@ body:has(.acq-benefit-page) footer {
     padding: 20px 18px 8px;
   }
 
+  .acq-feature__heading,
+  .acq-feature__text,
+  .acq-feature__progress,
+  .acq-feature__conditions,
+  .acq-feature__action,
+  .acq-feature--wide .acq-feature__text,
+  .acq-feature--wide .acq-feature__progress,
+  .acq-feature--wide .acq-feature__conditions,
+  .acq-feature--wide .acq-feature__action,
+  .acq-feature--wide .acq-pill {
+    width: 100%;
+    max-width: 100%;
+  }
+
   .acq-feature__heading {
     min-height: 0;
   }
@@ -13190,8 +13244,11 @@ body:has(.acq-benefit-page) footer {
     inset: 0;
     width: 100%;
     height: 100%;
+    aspect-ratio: auto;
     object-fit: contain;
     object-position: center;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .acq-pill strong {
