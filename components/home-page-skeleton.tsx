@@ -38,7 +38,7 @@ export function HomePageSkeleton() {
           <span className="home-page-skeleton__line home-page-skeleton__line--section-title" />
         </div>
         <div className="home-page-skeleton__grid">
-          {Array.from({ length: 4 }, (_, index) => (
+          {Array.from({ length: 8 }, (_, index) => (
             <div key={index} className="home-page-skeleton__card">
               <div className="home-page-skeleton__media" />
               <span className="home-page-skeleton__line home-page-skeleton__line--md" />
