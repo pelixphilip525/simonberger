@@ -200,12 +200,12 @@ export function HomeAdModal({ ads = HOME_ADS }: { ads?: HomeAd[] }) {
   const launcher =
     launcherVisible && !open
       ? createPortal(
-          <button type="button" className="home-ad-reopen" onClick={openModal} aria-label="View advertisements again">
-            <Icon name="gift" className="h-4 w-4" />
-            <span>View offers</span>
-          </button>,
-          document.body,
-        )
+        <button type="button" className="home-ad-reopen" onClick={openModal} aria-label="View advertisements again">
+          <Icon name="gift" className="h-4 w-4" />
+          <span>View offers</span>
+        </button>,
+        document.body,
+      )
       : null;
 
   if (!open) return launcher;
@@ -213,95 +213,95 @@ export function HomeAdModal({ ads = HOME_ADS }: { ads?: HomeAd[] }) {
   return (
     <>
       {createPortal(
-    <div className={`home-ad-modal${closing ? " is-closing" : ""}`} data-home-ad-modal="instance">
-      <button type="button" className="home-ad-modal__backdrop" aria-label="Close advertisement" onClick={closeModal} />
-      <div
-        ref={panelRef}
-        className="home-ad-modal__panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onKeyDown={onPanelKeyDown}
-      >
-        <button type="button" className="home-ad-modal__close" aria-label="Close" onClick={closeModal}>
-          <Icon name="close" className="h-5 w-5" />
-        </button>
-
-        <div className="home-ad-modal__layout">
+        <div className={`home-ad-modal${closing ? " is-closing" : ""}`} data-home-ad-modal="instance">
+          <button type="button" className="home-ad-modal__backdrop" aria-label="Close advertisement" onClick={closeModal} />
           <div
-            className="home-ad-modal__menu"
-            role="tablist"
-            aria-label="Promotions"
-            aria-orientation="vertical"
-            onKeyDown={onMenuKeyDown}
+            ref={panelRef}
+            className="home-ad-modal__panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            onKeyDown={onPanelKeyDown}
           >
-            {ads.map((ad, index) => {
-              const selected = index === activeIndex;
-              return (
-                <button
-                  key={ad.id}
-                  ref={(node) => {
-                    tabRefs.current[index] = node;
-                  }}
-                  type="button"
-                  role="tab"
-                  id={`home-ad-tab-${ad.id}`}
-                  aria-selected={selected}
-                  aria-controls="home-ad-panel"
-                  tabIndex={selected ? 0 : -1}
-                  className={`home-ad-modal__item${selected ? " is-active" : ""}`}
-                  onClick={() => selectAd(index)}
+            <button type="button" className="home-ad-modal__close" aria-label="Close" onClick={closeModal}>
+              <Icon name="close" className="h-5 w-5" />
+            </button>
+
+            <div className="home-ad-modal__layout">
+              <div className="home-ad-modal__sidebar">
+                <div
+                  className="home-ad-modal__menu"
+                  role="tablist"
+                  aria-label="Promotions"
+                  aria-orientation="vertical"
+                  onKeyDown={onMenuKeyDown}
                 >
-                  <span className="home-ad-modal__item-icon" aria-hidden>
-                    <Icon name={ad.icon} className="h-[18px] w-[18px]" />
-                  </span>
-                  <span className="home-ad-modal__item-title">{ad.title}</span>
-                  <Icon name="chevronRight" className="home-ad-modal__item-arrow h-4 w-4" />
-                </button>
-              );
-            })}
-          </div>
+                  {ads.map((ad, index) => {
+                    const selected = index === activeIndex;
+                    return (
+                      <button
+                        key={ad.id}
+                        ref={(node) => {
+                          tabRefs.current[index] = node;
+                        }}
+                        type="button"
+                        role="tab"
+                        id={`home-ad-tab-${ad.id}`}
+                        aria-selected={selected}
+                        aria-controls="home-ad-panel"
+                        tabIndex={selected ? 0 : -1}
+                        className={`home-ad-modal__item${selected ? " is-active" : ""}`}
+                        onClick={() => selectAd(index)}
+                      >
+                        <span className="home-ad-modal__item-icon" aria-hidden>
+                          <Icon name={ad.icon} className="h-[18px] w-[18px]" />
+                        </span>
+                        <span className="home-ad-modal__item-title">{ad.title}</span>
+                        <Icon name="chevronRight" className="home-ad-modal__item-arrow h-4 w-4" />
+                      </button>
+                    );
+                  })}
+                  <Link href="/acquisition-benefits" className="home-ad-modal__benefits" onClick={closeModal}>
+                    All Preferential Conditions
+                    <Icon name="arrowRight" className="h-4 w-4" />
+                  </Link>
+                </div>
 
-          <div
-            id="home-ad-panel"
-            className="home-ad-modal__content"
-            role="tabpanel"
-            aria-labelledby={`home-ad-tab-${active.id}`}
-          >
-            <div key={contentKey} className="home-ad-modal__stage">
-              <div className="home-ad-modal__banner">
-                <img src={active.bannerImage} alt={active.bannerAlt} />
+                <label className="home-ad-modal__remember">
+                  <input
+                    type="checkbox"
+                    checked={hideToday}
+                    onChange={(event) => setHideToday(event.target.checked)}
+                  />
+                  <span>Don&apos;t show again today</span>
+                </label>
               </div>
-              <div className="home-ad-modal__copy">
-                <p className="home-ad-modal__kicker">Studio invitation</p>
-                <h2 id={titleId} className="home-ad-modal__title">
-                  {active.title}
-                </h2>
-                <p className="home-ad-modal__desc">{active.description}</p>
-                <Link href={active.href} className="home-ad-modal__cta" onClick={closeModal}>
-                  {active.buttonText}
-                  <Icon name="arrowRight" className="h-4 w-4" />
-                </Link>
+
+              <div
+                id="home-ad-panel"
+                className="home-ad-modal__content"
+                role="tabpanel"
+                aria-labelledby={`home-ad-tab-${active.id}`}
+              >
+                <div key={contentKey} className="home-ad-modal__stage">
+                  <div className="home-ad-modal__banner">
+                    <img src={active.bannerImage} alt={active.bannerAlt} />
+                  </div>
+                  <div className="home-ad-modal__copy">
+                    <h2 id={titleId} className="home-ad-modal__title">
+                      {active.title}
+                    </h2>
+                    <p className="home-ad-modal__desc">{active.description}</p>
+                    <Link href={active.href} className="home-ad-modal__cta" onClick={closeModal}>
+                      {active.buttonText}
+                      <Icon name="arrowRight" className="h-4 w-4" />
+                    </Link>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-
-        <div className="home-ad-modal__footer">
-          <label className="home-ad-modal__remember">
-            <input
-              type="checkbox"
-              checked={hideToday}
-              onChange={(event) => setHideToday(event.target.checked)}
-            />
-            <span>Don&apos;t show again today</span>
-          </label>
-          <button type="button" className="home-ad-modal__later" onClick={closeModal}>
-            Maybe Later
-          </button>
-        </div>
-      </div>
-    </div>,
+        </div>,
         document.body,
       )}
     </>
