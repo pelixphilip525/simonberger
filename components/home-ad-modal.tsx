@@ -74,7 +74,7 @@ function whenPageFullyLoaded(callback: () => void) {
   return () => window.removeEventListener("load", onLoad);
 }
 
-export function HomeAdModal({ ads = HOME_ADS }: { ads?: HomeAd[] }) {
+export function HomeAdModal({ ads = HOME_ADS, signedIn = false }: { ads?: HomeAd[]; signedIn?: boolean }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -261,11 +261,13 @@ export function HomeAdModal({ ads = HOME_ADS }: { ads?: HomeAd[] }) {
                       </button>
                     );
                   })}
-                  <Link href="/acquisition-benefits" className="home-ad-modal__benefits" onClick={closeModal}>
-                    All Preferential Conditions
-                    <Icon name="arrowRight" className="h-4 w-4" />
-                  </Link>
+
                 </div>
+
+                <Link href="/acquisition-benefits" className="home-ad-modal__benefits" onClick={closeModal}>
+                  All Preferential Conditions
+                  <Icon name="arrowRight" className="h-4 w-4" />
+                </Link>
 
                 <label className="home-ad-modal__remember">
                   <input
@@ -292,8 +294,12 @@ export function HomeAdModal({ ads = HOME_ADS }: { ads?: HomeAd[] }) {
                       {active.title}
                     </h2>
                     <p className="home-ad-modal__desc">{active.description}</p>
-                    <Link href={active.href} className="home-ad-modal__cta" onClick={closeModal}>
-                      {active.buttonText}
+                    <Link
+                      href={!signedIn && active.guestHref ? active.guestHref : active.href}
+                      className="home-ad-modal__cta"
+                      onClick={closeModal}
+                    >
+                      {!signedIn && active.guestButtonText ? active.guestButtonText : active.buttonText}
                       <Icon name="arrowRight" className="h-4 w-4" />
                     </Link>
                   </div>

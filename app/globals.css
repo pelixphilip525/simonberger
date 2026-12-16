@@ -11774,6 +11774,23 @@ a.work-actions__wish {
   color: #103f38;
 }
 
+.acq-page__card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #103f38;
+  text-decoration: none;
+}
+
+.acq-page__card-action:hover,
+.acq-page__card-action:focus-visible {
+  color: #0b302a;
+}
+
 .acq-page__actions {
   display: flex;
   flex-wrap: wrap;
