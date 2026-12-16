@@ -10,6 +10,7 @@ import { Icon } from "@/components/icons";
 import { ProductGrid } from "@/components/product-card";
 import { PurchaseActions } from "@/components/purchase-actions";
 import { ArtworkConsultation } from "@/components/artwork-consultation";
+import { buyerFeedbackFor } from "@/lib/buyer-feedback";
 import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
@@ -77,6 +78,8 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
         : "Price on request";
   const shippingText =
     product.shippingNotes?.trim() || "Shipping is calculated at checkout for your destination. Collection by appointment can be arranged.";
+  const sold = product.availability === "SOLD";
+  const feedback = sold ? buyerFeedbackFor(product.slug, product.title) : null;
 
   const jsonLd = {
     "@context": "https://schema.org",

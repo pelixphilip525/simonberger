@@ -63,10 +63,10 @@ function getHomeCatalog() {
   return cached("catalog:home", 30_000, async () => {
     const [featured, collections] = await Promise.all([
       prisma.product.findMany({
-        where: { published: true, featured: true, availability: { not: "ARCHIVED" } },
+        where: { published: true, availability: { not: "ARCHIVED" } },
         include: cardInclude,
         orderBy: { sortOrder: "asc" },
-        take: 4,
+        take: 8,
       }),
       prisma.collection.findMany({
         where: { published: true },
