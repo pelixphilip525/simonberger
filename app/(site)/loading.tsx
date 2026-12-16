@@ -1,6 +1,6 @@
-import { PageTransitionSkeleton } from "@/components/page-transition-skeleton";
+import { HomePageSkeleton } from "@/components/home-page-skeleton";
 
-/** Default fallback for routes without their own loading.tsx — text layout only. */
+/** Homepage (and any site route without its own loading.tsx). */
 export default function SiteLoading() {
-  return <PageTransitionSkeleton variant="editorial" />;
+  return <HomePageSkeleton />;
 }

@@ -6,7 +6,7 @@
 export type PageSkeletonVariant = "editorial" | "catalog" | "covers" | "split" | "form" | "journey" | "gallery";
 
 export function PageTransitionSkeleton({
-  title = "Loading",
+  title,
   kicker = "Studio",
   variant = "editorial",
   lede,
@@ -23,10 +23,11 @@ export function PageTransitionSkeleton({
           <span>{kicker}</span>
           <span className="page-hero__rule" aria-hidden />
         </p>
-        <h1 className="page-hero__title">{title}</h1>
+        {title ? <h1 className="page-hero__title">{title}</h1> : null}
         {lede ? <p className="page-hero__text">{lede}</p> : null}
         {!lede ? (
           <div className="page-transition-skeleton__lines" aria-hidden>
+            <span className="page-transition-skeleton__line page-transition-skeleton__line--title" />
             <span className="page-transition-skeleton__line page-transition-skeleton__line--lg" />
             <span className="page-transition-skeleton__line" />
           </div>
