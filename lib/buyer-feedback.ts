@@ -121,6 +121,18 @@ const FEEDBACK: Record<string, BuyerFeedback> = {
       "It is the piece I would choose again, and I am glad it now belongs to this room.",
     ],
   },
+  "femme-sans-bracelet": {
+    collector: "Camille A.",
+    place: "Paris",
+    sentences: [
+      "Femme sans bracelet hangs in a quiet bedroom, and the unadorned wrist keeps the portrait from becoming decorative.",
+      "The face gathers slowly through the fractures, which is the reserve I hoped for after seeing the catalogue photograph.",
+      "The work arrived without a frame, as listed, and the glass was clear and unmarked after a carefully packed journey.",
+      "The studio confirmed the hanging height and asked that a side lamp be preferred to a hard ceiling spot.",
+      "I pause in front of it at the end of the evening, when the room is still and the portrait feels newly present.",
+      "Thank you for a work that brings a gentle close to the night.",
+    ],
+  },
 };
 
 function splitSentences(text: string) {

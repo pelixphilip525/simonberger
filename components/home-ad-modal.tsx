@@ -77,13 +77,13 @@ function whenPageFullyLoaded(callback: () => void) {
 export function HomeAdModal({ ads = HOME_ADS, signedIn = false }: { ads?: HomeAd[]; signedIn?: boolean }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [hideToday, setHideToday] = useState(false);
-  const [contentKey, setContentKey] = useState(0);
   const [launcherVisible, setLauncherVisible] = useState(false);
 
   const ownerRef = useRef<symbol>(Symbol("home-ad-modal"));
@@ -160,7 +160,7 @@ export function HomeAdModal({ ads = HOME_ADS, signedIn = false }: { ads?: HomeAd
   function selectAd(index: number) {
     if (index === activeIndex || index < 0 || index >= ads.length) return;
     setActiveIndex(index);
-    setContentKey((value) => value + 1);
+    contentRef.current?.scrollTo({ top: 0 });
   }
 
   function onMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -182,7 +182,7 @@ export function HomeAdModal({ ads = HOME_ADS, signedIn = false }: { ads?: HomeAd
       ...panelRef.current.querySelectorAll<HTMLElement>(
         "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])",
       ),
-    ];
+    ].filter((node) => !node.closest("[inert]"));
     if (!nodes.length) return;
     const first = nodes[0];
     const last = nodes[nodes.length - 1];
@@ -281,28 +281,39 @@ export function HomeAdModal({ ads = HOME_ADS, signedIn = false }: { ads?: HomeAd
 
               <div
                 id="home-ad-panel"
+                ref={contentRef}
                 className="home-ad-modal__content"
                 role="tabpanel"
                 aria-labelledby={`home-ad-tab-${active.id}`}
               >
-                <div key={contentKey} className="home-ad-modal__stage">
-                  <div className="home-ad-modal__banner">
-                    <img src={active.bannerImage} alt={active.bannerAlt} />
-                  </div>
-                  <div className="home-ad-modal__copy">
-                    <h2 id={titleId} className="home-ad-modal__title">
-                      {active.title}
-                    </h2>
-                    <p className="home-ad-modal__desc">{active.description}</p>
-                    <Link
-                      href={!signedIn && active.guestHref ? active.guestHref : active.href}
-                      className="home-ad-modal__cta"
-                      onClick={closeModal}
-                    >
-                      {!signedIn && active.guestButtonText ? active.guestButtonText : active.buttonText}
-                      <Icon name="arrowRight" className="h-4 w-4" />
-                    </Link>
-                  </div>
+                <div className="home-ad-modal__stages">
+                  {ads.map((ad, index) => {
+                    const selected = index === activeIndex;
+                    const href = !signedIn && ad.guestHref ? ad.guestHref : ad.href;
+                    const buttonText = !signedIn && ad.guestButtonText ? ad.guestButtonText : ad.buttonText;
+                    return (
+                      <div
+                        key={ad.id}
+                        className={`home-ad-modal__stage${selected ? " is-active" : ""}`}
+                        aria-hidden={!selected}
+                        inert={!selected}
+                      >
+                        <div className="home-ad-modal__banner">
+                          <img src={ad.bannerImage} alt={selected ? ad.bannerAlt : ""} />
+                        </div>
+                        <div className="home-ad-modal__copy">
+                          <h2 id={selected ? titleId : undefined} className="home-ad-modal__title">
+                            {ad.title}
+                          </h2>
+                          <p className="home-ad-modal__desc">{ad.description}</p>
+                          <Link href={href} className="home-ad-modal__cta" onClick={closeModal} tabIndex={selected ? undefined : -1}>
+                            {buttonText}
+                            <Icon name="arrowRight" className="h-4 w-4" />
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>

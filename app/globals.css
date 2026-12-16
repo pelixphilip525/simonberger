@@ -11996,13 +11996,30 @@ a.work-actions__wish {
 .home-ad-modal__content {
   min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.home-ad-modal__stages {
+  display: grid;
+  align-items: stretch;
 }
 
 .home-ad-modal__stage {
   display: flex;
   flex-direction: column;
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.home-ad-modal__stage.is-active {
   animation: home-ad-content 280ms ease both;
+}
+
+.home-ad-modal__stage:not(.is-active) {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .home-ad-modal__banner {
@@ -12162,9 +12179,12 @@ a.work-actions__wish {
     flex-direction: column;
   }
 
+  .home-ad-modal__stages {
+    flex: 1 0 auto;
+  }
+
   .home-ad-modal__stage {
-    flex: 1;
-    min-height: 0;
+    min-height: min-content;
   }
 
   .home-ad-modal__banner {
@@ -12414,11 +12434,9 @@ a.work-actions__wish {
 @keyframes home-ad-content {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
