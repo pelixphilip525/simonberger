@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { formatUsd } from "@/lib/utils";
 import { PromotionsAdmin } from "@/components/admin/promotions-admin";
+import { PageHeader, btnSecondary } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Promotions & Benefits" };
@@ -22,43 +23,33 @@ export default async function AdminPromotionsPage() {
     prisma.promotionSettings.upsert({ where: { id: "default" }, create: { id: "default" }, update: {} }),
   ]);
 
-  const overview = {
-    activeCampaigns: promotions.filter((p) => p.status === "ACTIVE").length,
-    scheduledCampaigns: promotions.filter((p) => p.status === "SCHEDULED").length,
-    totalRedemptions: redemptionCount,
-    totalDiscountsCents: discountSum._sum.discountAmount || 0,
-    approvedAmbassadors: ambassadors,
-    activeEntitlements: entitlements,
-  };
+  const overview = [
+    { label: "Active campaigns", value: String(promotions.filter((p) => p.status === "ACTIVE").length) },
+    { label: "Scheduled", value: String(promotions.filter((p) => p.status === "SCHEDULED").length) },
+    { label: "Redemptions", value: String(redemptionCount) },
+    { label: "Discounts granted", value: formatUsd(discountSum._sum.discountAmount || 0) },
+    { label: "Approved ambassadors", value: String(ambassadors) },
+    { label: "Active entitlements", value: String(entitlements) },
+  ];
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#62645F]">Promotions & Benefits</p>
-          <h1 className="mt-2 font-serif text-3xl font-medium text-[#171917]">Acquisition campaigns</h1>
-          <p className="mt-2 max-w-2xl text-sm text-[#62645F]">
-            Draft programs stay inactive until you publish. Live discounts are always recalculated on the server at
-            checkout.
-          </p>
-        </div>
-        <Link href="/admin/promotions/ambassadors" className="text-sm font-semibold text-[#103F38]">
-          Art Ambassadors →
-        </Link>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Sales"
+        title="Acquisition campaigns"
+        description="Draft programs stay inactive until you publish. Live discounts are always recalculated on the server at checkout."
+        actions={
+          <Link href="/admin/promotions/ambassadors" className={btnSecondary}>
+            Art Ambassadors
+          </Link>
+        }
+      />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {[
-          ["Active campaigns", String(overview.activeCampaigns)],
-          ["Scheduled", String(overview.scheduledCampaigns)],
-          ["Redemptions", String(overview.totalRedemptions)],
-          ["Discounts granted", formatUsd(overview.totalDiscountsCents)],
-          ["Approved ambassadors", String(overview.approvedAmbassadors)],
-          ["Active entitlements", String(overview.activeEntitlements)],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-2xl border border-[#DEDAD4] bg-[#FAF7F3] px-5 py-4">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-[#62645F]">{label}</p>
-            <p className="mt-2 font-serif text-2xl font-medium text-[#171917]">{value}</p>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {overview.map((item) => (
+          <div key={item.label} className="border border-line bg-card p-5">
+            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-stone">{item.label}</p>
+            <p className="mt-3 font-serif text-4xl tabular-nums tracking-[-0.02em] text-ink">{item.value}</p>
           </div>
         ))}
       </div>
