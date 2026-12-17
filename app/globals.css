@@ -10636,7 +10636,7 @@ a.work-actions__wish {
 
 @media (max-width: 1199px) {
   .works-filter__controls {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
