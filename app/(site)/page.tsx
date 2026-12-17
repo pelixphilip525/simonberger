@@ -3,6 +3,7 @@ import { cached } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { cardInclude, toCard } from "@/lib/catalog";
+import { withCataloguePricing } from "@/lib/catalog-pricing";
 import { aboutImages, getArchive } from "@/lib/archive";
 import { mediaUrl } from "@/lib/files";
 import { ProductGrid } from "@/components/product-card";
@@ -106,6 +107,7 @@ export default async function HomePage() {
     getHomeCatalog(),
     getSession(),
   ]);
+  const featuredCards = await withCataloguePricing(featured.map(toCard), session?.id ?? null);
   const archive = getArchive();
   const exhibitions = archive.filter((entry) => entry.kind === "exhibition" && entry.slug !== "exhibition-photographs").slice(0, 3);
   const installationImages = archive
@@ -186,7 +188,7 @@ export default async function HomePage() {
               </Link>
             }
           />
-          <ProductGrid products={featured.map(toCard)} />
+          <ProductGrid products={featuredCards} />
         </div>
       </section>
 

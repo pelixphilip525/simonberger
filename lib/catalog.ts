@@ -16,6 +16,12 @@ export type Card = {
   material: string | null;
   dimensions: string | null;
   priceCents: number | null;
+  /** Catalogue-visible promotional percent, when an eligible discount applies. */
+  discountPercent: number | null;
+  /** Final unit price after the catalogue-visible promotion. */
+  discountedPriceCents: number | null;
+  maxDiscountPct: number | null;
+  minPriceCents: number | null;
   availability: string;
   purchasable: boolean;
   image: string | null;
@@ -34,6 +40,8 @@ type ProductWithRels = {
   heightCm: number | null;
   depthCm: number | null;
   priceCents: number | null;
+  maxDiscountPct?: number | null;
+  minPriceCents?: number | null;
   availability: string;
   isUnique: boolean;
   year: number | null;
@@ -54,6 +62,10 @@ export function toCard(product: ProductWithRels): Card {
     material: product.material,
     dimensions: formatDimensions(product),
     priceCents: product.priceCents,
+    discountPercent: null,
+    discountedPriceCents: null,
+    maxDiscountPct: product.maxDiscountPct ?? null,
+    minPriceCents: product.minPriceCents ?? null,
     availability: product.availability,
     purchasable: isPurchasable(product),
     image: image ? mediaUrl(image.storageKey) : null,

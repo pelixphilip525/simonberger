@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { releaseExpiredReservations } from "@/lib/checkout";
 import { cardInclude, toCard } from "@/lib/catalog";
+import { withCataloguePricing } from "@/lib/catalog-pricing";
+import { getSession } from "@/lib/auth";
 import { buildWorksOrder, buildWorksWhere, oneParam } from "@/lib/works-query";
 import { isDbConnectionError, OFFLINE_MESSAGE } from "@/lib/db-errors";
 
@@ -58,7 +60,7 @@ export async function GET(request: Request) {
     const where = buildWorksWhere(params, collectionId ? { collections: { some: { collectionId } } } : {});
     if (collectionId) delete where.category;
 
-    const [total, rows, categories] = await Promise.all([
+    const [total, rows, categories, session] = await Promise.all([
       prisma.product.count({ where }),
       prisma.product.findMany({
         where,
@@ -71,10 +73,13 @@ export async function GET(request: Request) {
         orderBy: { sortOrder: "asc" },
         select: { slug: true, name: true },
       }),
+      getSession(),
     ]);
 
+    const products = await withCataloguePricing(rows.map(toCard), session?.id ?? null);
+
     return NextResponse.json({
-      products: rows.map(toCard),
+      products,
       total,
       pages: Math.max(1, Math.ceil(total / pageSize)),
       page,

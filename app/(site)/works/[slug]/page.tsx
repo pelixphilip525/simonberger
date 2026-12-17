@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { cardInclude, toCard } from "@/lib/catalog";
+import { withCataloguePricing } from "@/lib/catalog-pricing";
+import { getSession } from "@/lib/auth";
 import { mediaUrl } from "@/lib/files";
 import { formatDimensions, formatUsd, hasListedPrice, isPurchasable } from "@/lib/utils";
 import { releaseExpiredReservations } from "@/lib/checkout";
@@ -60,19 +62,30 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
   });
   if (!product) notFound();
 
-  const related = await prisma.product.findMany({
-    where: { published: true, categoryId: product.categoryId, NOT: { id: product.id } },
-    include: cardInclude,
-    take: 4,
-  });
+  const [related, session] = await Promise.all([
+    prisma.product.findMany({
+      where: { published: true, categoryId: product.categoryId, NOT: { id: product.id } },
+      include: cardInclude,
+      take: 4,
+    }),
+    getSession(),
+  ]);
 
-  const card = toCard(product);
+  const [card] = await withCataloguePricing([toCard(product)], session?.id ?? null);
+  const relatedCards = await withCataloguePricing(related.map(toCard), session?.id ?? null);
   const purchasable = isPurchasable(product);
   const listed = hasListedPrice(product);
   const { medium, frame } = splitMaterial(product.material);
+  const displayPriceCents =
+    card.discountedPriceCents != null &&
+    card.priceCents != null &&
+    card.discountedPriceCents > 0 &&
+    card.discountedPriceCents < card.priceCents
+      ? card.discountedPriceCents
+      : product.priceCents;
   const priceText =
-    product.priceCents != null && product.priceCents > 0
-      ? formatUsd(product.priceCents)
+    displayPriceCents != null && displayPriceCents > 0
+      ? formatUsd(displayPriceCents)
       : product.availability === "SOLD"
         ? "Sold"
         : "Price on request";
@@ -90,12 +103,12 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
     image: product.images.map((image) => mediaUrl(image.storageKey)),
     ...(product.widthCm ? { width: `${product.widthCm} cm` } : {}),
     ...(product.heightCm ? { height: `${product.heightCm} cm` } : {}),
-    ...(listed && product.priceCents != null
+    ...(listed && displayPriceCents != null
       ? {
           offers: {
             "@type": "Offer",
             priceCurrency: "USD",
-            price: (product.priceCents || 0) / 100,
+            price: displayPriceCents / 100,
             availability: purchasable ? "https://schema.org/InStock" : "https://schema.org/LimitedAvailability",
           },
         }
@@ -138,7 +151,7 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
             title={product.title}
             category={product.category.name}
             material={product.material}
-            priceCents={product.priceCents}
+            priceCents={displayPriceCents}
             purchasable={purchasable}
             availability={product.availability}
             images={product.images.map((image) => ({
@@ -235,7 +248,7 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
             Explore Related Works
           </h2>
           <p className="work-related__subtitle">Discover other works from Simon Berger&apos;s collection.</p>
-          <ProductGrid products={related.map(toCard)} />
+          <ProductGrid products={relatedCards} />
         </section>
       )}
     </article>

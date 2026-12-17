@@ -25,9 +25,16 @@ export function ProductCard({
   const inCart = ui.inCart(product.id);
   const callMark = ui.callForProduct(product.id);
   const { medium, frame } = splitMaterial(product.material);
+  const hasDiscount =
+    product.priceCents != null &&
+    product.priceCents > 0 &&
+    product.discountedPriceCents != null &&
+    product.discountedPriceCents > 0 &&
+    product.discountedPriceCents < product.priceCents;
+  const displayPriceCents = hasDiscount ? product.discountedPriceCents! : product.priceCents;
   const priceLabel =
-    product.priceCents != null && product.priceCents > 0
-      ? formatUsd(product.priceCents)
+    displayPriceCents != null && displayPriceCents > 0
+      ? formatUsd(displayPriceCents)
       : availabilityLine(product.availability);
   const sold = product.availability === "SOLD";
   const canBuy = product.priceCents != null && product.availability !== "SOLD" && product.availability !== "ARCHIVED";
@@ -63,7 +70,7 @@ export function ProductCard({
       title: product.title,
       category: product.category,
       material: product.material,
-      priceCents: product.priceCents,
+      priceCents: displayPriceCents,
       purchasable: product.purchasable,
       availability: product.availability,
     });
@@ -136,15 +143,17 @@ export function ProductCard({
       </div>
 
       <div className="artwork-card__body">
-        <h3 className="artwork-card__title">
-          <Link
-            href={`/works/${product.slug}`}
-            className="transition hover:text-[#103F38] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]"
-          >
-            {product.title}
-          </Link>
-        </h3>
-        <p className="artwork-card__category">{product.category}</p>
+        <div className="artwork-card__heading">
+          <h3 className="artwork-card__title">
+            <Link
+              href={`/works/${product.slug}`}
+              className="transition hover:text-[#103F38] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]"
+            >
+              {product.title}
+            </Link>
+          </h3>
+          <p className="artwork-card__category">{product.category}</p>
+        </div>
 
         <div className="artwork-card__specs">
           <div className="artwork-card__spec">

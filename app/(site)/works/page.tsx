@@ -3,6 +3,8 @@ import { cached } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { releaseExpiredReservations } from "@/lib/checkout";
 import { cardInclude, toCard } from "@/lib/catalog";
+import { withCataloguePricing } from "@/lib/catalog-pricing";
+import { getSession } from "@/lib/auth";
 import { buildWorksOrder, buildWorksWhere, oneParam } from "@/lib/works-query";
 import { PageHero } from "@/components/ui";
 import { WorksExplorer } from "@/components/works-explorer";
@@ -48,18 +50,22 @@ async function WorksBody({
   await releaseExpiredReservations();
   const params = await searchParams;
   const page = Math.max(1, Number(oneParam(params.page) || 1));
-  const { total, rows, categories } = await getWorksCatalog(params, page);
+  const [{ total, rows, categories }, session] = await Promise.all([
+    getWorksCatalog(params, page),
+    getSession(),
+  ]);
   const pages = Math.max(1, Math.ceil(total / 12));
   const categorySlug = oneParam(params.category);
   const activeCategory = categories.find((item) => item.slug === categorySlug);
   const title = activeCategory?.name || "Works";
   const text = activeCategory?.description || defaultIntro;
+  const products = await withCataloguePricing(rows.map(toCard), session?.id ?? null);
 
   return (
     <WorksExplorer
       categories={categories}
       initial={{
-        products: rows.map(toCard),
+        products,
         total,
         pages,
         page,
