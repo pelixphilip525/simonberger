@@ -36,7 +36,16 @@ export function BenefitDiscountBadge({
     <p className="acq-pill" style={{ background: theme.pillBg, color: theme.pillColor }}>
       {discount.lead ? <span className="acq-pill__lead">{discount.lead}</span> : null}
       <strong>{discount.value}</strong>
-      {discount.suffix ? <span>{discount.suffix}</span> : null}
+      {discount.suffix ? (
+        discount.suffix.includes(" + ") ? (
+          <>
+            <span>{discount.suffix.split(" + ")[0]}</span>
+            <span className="acq-pill__note">+ {discount.suffix.split(" + ").slice(1).join(" + ")}</span>
+          </>
+        ) : (
+          <span>{discount.suffix}</span>
+        )
+      ) : null}
     </p>
   );
 }

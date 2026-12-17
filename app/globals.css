@@ -12483,7 +12483,8 @@ body:has(.acq-benefit-page) footer {
   margin-top: 0;
 }
 
-body:has(.acq-benefit-page) footer .page-shell {
+body:has(.acq-benefit-page) footer .page-shell,
+body:has(.acq-benefit-page) .header-shell {
   width: calc(100% - clamp(48px, 6vw, 96px));
   max-width: 1520px;
   padding-inline: 0;
@@ -12509,20 +12510,20 @@ body:has(.acq-benefit-page) footer .page-shell {
 
 .acq-hero > img {
   position: absolute;
-  top: 50%;
-  right: 2%;
+  right: -1%;
+  bottom: -46%;
   width: auto;
-  height: 108%;
+  height: 186%;
   max-width: none;
-  transform: translateY(-46%);
+  transform: none;
   object-fit: contain;
-  object-position: right center;
+  object-position: right bottom;
 }
 
 .acq-hero__veil {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #f5f0ea 0%, #f5f0ea 46%, rgba(245, 240, 234, 0.72) 58%, rgba(245, 240, 234, 0) 72%);
+  background: linear-gradient(90deg, #f5f0ea 0%, #f5f0ea 40%, rgba(245, 240, 234, 0.5) 54%, rgba(245, 240, 234, 0) 66%);
   pointer-events: none;
 }
 
@@ -12533,7 +12534,7 @@ body:has(.acq-benefit-page) footer .page-shell {
 }
 
 .acq-hero__copy {
-  width: min(62%, 46rem);
+  width: min(68%, 54rem);
   min-width: 0;
 }
 
@@ -12739,7 +12740,7 @@ body:has(.acq-benefit-page) footer .page-shell {
 }
 
 .acq-feature__heading {
-  width: min(100%, 82%);
+  width: 100%;
 }
 
 .acq-feature__icon {
@@ -12790,9 +12791,23 @@ body:has(.acq-benefit-page) footer .page-shell {
   font-variant-numeric: tabular-nums;
 }
 
-.acq-pill__lead,
+.acq-feature .acq-pill {
+  margin-left: 86px;
+  max-width: calc(100% - 86px);
+}
+
+.acq-pill__lead {
+  font-size: 17px;
+  font-weight: 600;
+}
+
 .acq-pill span {
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.acq-pill__note {
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -12807,7 +12822,7 @@ body:has(.acq-benefit-page) footer .page-shell {
 .acq-feature__progress,
 .acq-feature__conditions,
 .acq-feature__action {
-  max-width: 62%;
+  max-width: 54%;
 }
 
 .acq-feature__text,
@@ -12904,47 +12919,58 @@ body:has(.acq-benefit-page) footer .page-shell {
 
 .acq-feature__media img {
   position: absolute;
-  right: -4%;
-  bottom: 0;
-  width: 122%;
+  right: -2%;
+  bottom: -4%;
+  width: 152%;
   height: auto;
   aspect-ratio: 1 / 1;
   object-fit: contain;
   object-position: right bottom;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 16%), linear-gradient(90deg, transparent 0%, #000 12%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 16%), linear-gradient(90deg, transparent 0%, #000 12%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 10%), linear-gradient(90deg, transparent 0%, #000 8%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 10%), linear-gradient(90deg, transparent 0%, #000 8%);
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
 }
 
 .acq-feature--christmas_acquisition .acq-feature__media img {
   right: -8%;
-  width: 128%;
-  object-position: 62% bottom;
+  width: 158%;
+  object-position: 70% bottom;
+}
+
+.acq-feature--first_acquisition .acq-pill {
+  max-width: min(100%, 228px);
 }
 
 .acq-feature--first_acquisition .acq-feature__media img {
-  right: -2%;
-  width: 118%;
+  right: -4%;
+  bottom: -14%;
+  width: 142%;
+  object-position: 60% bottom;
 }
 
-.acq-feature--second_acquisition .acq-feature__media img,
+.acq-feature--second_acquisition .acq-feature__media img {
+  right: 2%;
+  width: 118%;
+  object-position: center bottom;
+}
+
 .acq-feature--multi_artwork_acquisition .acq-feature__media img {
-  right: 0;
-  width: 108%;
+  right: 2%;
+  width: 116%;
   object-position: center bottom;
 }
 
 .acq-feature--seven_day_checkin .acq-feature__media img {
-  right: -6%;
-  width: 124%;
-  object-position: 58% bottom;
+  right: -8%;
+  width: 154%;
+  object-position: 56% bottom;
 }
 
 .acq-feature--art_ambassador .acq-feature__media img {
-  right: -2%;
-  width: 120%;
-  object-position: 42% bottom;
+  right: 1%;
+  width: 122%;
+  object-position: left bottom;
 }
 
 .acq-more {
@@ -13061,9 +13087,18 @@ body:has(.acq-benefit-page) footer .page-shell {
   object-position: 62% 48%;
 }
 
+.acq-secondary--new_release_privilege .acq-secondary__media {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
 .acq-secondary--new_release_privilege .acq-secondary__media img {
+  width: auto;
+  height: 118%;
+  max-width: none;
   object-fit: contain;
-  object-position: center 58%;
+  object-position: center bottom;
   background: #f4f1ee;
 }
 
@@ -13098,7 +13133,9 @@ body:has(.acq-benefit-page) footer .page-shell {
 }
 
 .acq-cta__rule {
+  flex: 0 0 1px;
   width: 1px;
+  min-width: 1px;
   height: 46px;
   margin-left: auto;
   background: #b8c1c6;
@@ -13148,11 +13185,8 @@ body:has(.acq-benefit-page) footer .page-shell {
   min-height: 98px;
 }
 
-@media (min-width: 1440px) {
-  .acq-hero h1 {
-    white-space: nowrap;
-  }
-
+@media (min-width: 1280px) {
+  .acq-hero h1,
   .acq-hero__lede {
     white-space: nowrap;
   }
@@ -13168,11 +13202,20 @@ body:has(.acq-benefit-page) footer .page-shell {
     height: 64px;
   }
 
+  .acq-feature .acq-pill {
+    margin-left: 80px;
+    max-width: calc(100% - 80px);
+  }
+
   .acq-feature__text,
   .acq-feature__progress,
   .acq-feature__conditions,
   .acq-feature__action {
-    max-width: 60%;
+    max-width: 52%;
+  }
+
+  .acq-feature--first_acquisition .acq-pill {
+    max-width: min(calc(100% - 80px), 248px);
   }
 }
 
@@ -13201,7 +13244,7 @@ body:has(.acq-benefit-page) footer .page-shell {
   }
 
   .acq-feature__heading {
-    width: min(100%, 78%);
+    width: 100%;
   }
 }
 
@@ -13219,14 +13262,31 @@ body:has(.acq-benefit-page) footer .page-shell {
   }
 
   .acq-hero > img {
-    right: 0;
-    height: 100%;
+    right: -4%;
+    bottom: -24%;
+    height: 148%;
+  }
+
+  .acq-hero__copy {
+    width: min(56%, 32rem);
+  }
+
+  .acq-feature__media {
+    width: 40%;
+  }
+
+  .acq-feature__text,
+  .acq-feature__progress,
+  .acq-feature__conditions,
+  .acq-feature__action {
+    max-width: 58%;
   }
 }
 
 @media (max-width: 767px) {
   .acq-benefit-shell,
-  body:has(.acq-benefit-page) footer .page-shell {
+  body:has(.acq-benefit-page) footer .page-shell,
+  body:has(.acq-benefit-page) .header-shell {
     width: calc(100% - 36px);
   }
 
@@ -13245,12 +13305,13 @@ body:has(.acq-benefit-page) footer .page-shell {
     position: relative;
     top: auto;
     right: auto;
+    bottom: auto;
     order: 2;
     width: 100%;
-    height: 220px;
+    height: 230px;
     transform: none;
-    object-fit: cover;
-    object-position: 78% 46%;
+    object-fit: contain;
+    object-position: center bottom;
   }
 
   .acq-hero__veil {
@@ -13307,9 +13368,11 @@ body:has(.acq-benefit-page) footer .page-shell {
   .acq-feature__progress,
   .acq-feature__conditions,
   .acq-feature__action,
-  .acq-pill {
+  .acq-pill,
+  .acq-feature .acq-pill {
     width: 100%;
     max-width: 100%;
+    margin-left: 0;
   }
 
   .acq-feature h2 {
@@ -13365,7 +13428,8 @@ body:has(.acq-benefit-page) footer .page-shell {
 @media (max-width: 359px) {
   .acq-benefit-shell,
   .acq-hero__inner,
-  body:has(.acq-benefit-page) footer .page-shell {
+  body:has(.acq-benefit-page) footer .page-shell,
+  body:has(.acq-benefit-page) .header-shell {
     width: calc(100% - 32px);
   }
 
