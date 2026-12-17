@@ -140,7 +140,7 @@ export default async function HomePage() {
   const heroVideo = "/videos/hero.mp4";
 
   return (
-    <>
+    <div className="home-page">
       <HomeAdModal signedIn={Boolean(session)} />
       <HeroSlider image={{ src: wall, alt: "A framed glass portrait hanging on a sunlit wall" }} video={heroVideo}>
         <h1 className="whitespace-pre-line font-serif text-[clamp(2.85rem,4.8vw,4.85rem)] font-medium leading-[0.94] text-white">
@@ -175,20 +175,22 @@ export default async function HomePage() {
 
       <AcquisitionBenefitsSection />
 
-      <section className="page-shell py-[var(--section-y)]">
-        <SectionHeading
-          kicker="Featured works"
-          title="Selected Artworks"
-          action={
-            <Link href="/works" className="shrink-0 text-sm text-teal">
-              View All Works →
-            </Link>
-          }
-        />
-        <ProductGrid products={featured.map(toCard)} />
+      <section className="home-band home-band--cream">
+        <div className="page-shell home-band__inner">
+          <SectionHeading
+            kicker="Featured works"
+            title="Selected Artworks"
+            action={
+              <Link href="/works" className="shrink-0 text-sm text-teal">
+                View All Works →
+              </Link>
+            }
+          />
+          <ProductGrid products={featured.map(toCard)} />
+        </div>
       </section>
 
-      <section className="feature-split">
+      <section className="feature-split home-band home-band--warm">
         <div className="feature-split__inner">
           <div className="feature-split__media">
             <ProgressiveImage
@@ -226,11 +228,13 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="page-shell artist-films-home">
-        <ArtistFilmsSection films={getHomeArtistFilms()} />
+      <section className="home-band home-band--cream">
+        <div className="page-shell artist-films-home home-band__inner">
+          <ArtistFilmsSection films={getHomeArtistFilms()} />
+        </div>
       </section>
 
-      <section className="commission-feature">
+      <section className="commission-feature home-band home-band--warm">
         <div className="commission-feature__inner">
           <div className="commission-feature__editorial">
             <div className="commission-feature__intro-block">
@@ -321,50 +325,52 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="page-shell py-[var(--page-pad-x)]">
-        <SectionHeading
-          kicker="Explore by collection"
-          title="Curated Collections"
-          action={<Link href="/collections" className="shrink-0 text-sm text-teal">View All Collections →</Link>}
-        />
-        <div className="grid gap-4 md:grid-cols-2 min-[1440px]:grid-cols-4">
-          {collections.map((collection) => {
-            const productImages = collection.products
-              .map((entry) => {
-                const image = entry.product.images[0];
-                if (!image) return null;
-                return {
-                  src: mediaUrl(image.storageKey),
-                  alt: image.alt || entry.product.title,
-                };
-              })
-              .filter((image): image is { src: string; alt: string } => Boolean(image));
+      <section className="home-band home-band--ivory">
+        <div className="page-shell home-band__inner">
+          <SectionHeading
+            kicker="Explore by collection"
+            title="Curated Collections"
+            action={<Link href="/collections" className="shrink-0 text-sm text-teal">View All Collections →</Link>}
+          />
+          <div className="grid gap-4 md:grid-cols-2 min-[1440px]:grid-cols-4">
+            {collections.map((collection) => {
+              const productImages = collection.products
+                .map((entry) => {
+                  const image = entry.product.images[0];
+                  if (!image) return null;
+                  return {
+                    src: mediaUrl(image.storageKey),
+                    alt: image.alt || entry.product.title,
+                  };
+                })
+                .filter((image): image is { src: string; alt: string } => Boolean(image));
 
-            const coverImage = collection.coverKey
-              ? [{ src: mediaUrl(collection.coverKey), alt: collection.title }]
-              : [];
+              const coverImage = collection.coverKey
+                ? [{ src: mediaUrl(collection.coverKey), alt: collection.title }]
+                : [];
 
-            const slides =
-              productImages.length >= 3
-                ? productImages.slice(0, 3)
-                : collection.slug === "installations"
-                  ? installationImages
-                  : collection.slug === "limited-works"
-                    ? limitedFallback
-                    : [...productImages, ...coverImage, ...installationImages]
-                        .filter((image, index, list) => list.findIndex((item) => item.src === image.src) === index)
-                        .slice(0, 3);
+              const slides =
+                productImages.length >= 3
+                  ? productImages.slice(0, 3)
+                  : collection.slug === "installations"
+                    ? installationImages
+                    : collection.slug === "limited-works"
+                      ? limitedFallback
+                      : [...productImages, ...coverImage, ...installationImages]
+                          .filter((image, index, list) => list.findIndex((item) => item.src === image.src) === index)
+                          .slice(0, 3);
 
-            return (
-              <CollectionCard
-                key={collection.id}
-                href={`/collections/${collection.slug}`}
-                title={collection.title}
-                line={collectionLines[collection.slug]}
-                images={slides}
-              />
-            );
-          })}
+              return (
+                <CollectionCard
+                  key={collection.id}
+                  href={`/collections/${collection.slug}`}
+                  title={collection.title}
+                  line={collectionLines[collection.slug]}
+                  images={slides}
+                />
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -381,25 +387,27 @@ export default async function HomePage() {
         </div>
       </section> */}
 
-      <section className="page-shell py-[var(--page-pad-x)]">
-        <SectionHeading kicker="Selected exhibitions" title="From the Archive" action={<Link href="/exhibitions" className="shrink-0 text-sm text-teal">All exhibitions</Link>} />
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {exhibitions.map((entry) => (
-            <Link key={entry.slug} href={`/exhibitions/${entry.slug}`} className="block">
-              {entry.images[0]?.src ? (
-                <ProgressiveImage
-                  src={entry.images[0].src}
-                  alt={entry.images[0].alt || entry.title}
-                  className="aspect-[4/3] w-full object-cover"
-                  loading="lazy"
-                />
-              ) : null}
-              <h3 className="mt-3 font-serif text-2xl">{entry.title}</h3>
-              {entry.credit && <p className="mt-1 text-xs text-stone">Photograph: {entry.credit}</p>}
-            </Link>
-          ))}
+      <section className="home-band home-band--cream">
+        <div className="page-shell home-band__inner">
+          <SectionHeading kicker="Selected exhibitions" title="From the Archive" action={<Link href="/exhibitions" className="shrink-0 text-sm text-teal">All exhibitions</Link>} />
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {exhibitions.map((entry) => (
+              <Link key={entry.slug} href={`/exhibitions/${entry.slug}`} className="block">
+                {entry.images[0]?.src ? (
+                  <ProgressiveImage
+                    src={entry.images[0].src}
+                    alt={entry.images[0].alt || entry.title}
+                    className="aspect-[4/3] w-full object-cover"
+                    loading="lazy"
+                  />
+                ) : null}
+                <h3 className="mt-3 font-serif text-2xl">{entry.title}</h3>
+                {entry.credit && <p className="mt-1 text-xs text-stone">Photograph: {entry.credit}</p>}
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

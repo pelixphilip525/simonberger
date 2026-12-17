@@ -33,7 +33,7 @@ export async function AcquisitionBenefitsSection() {
   if (!cards.length) return null;
 
   return (
-    <section className="acq-home">
+    <section className="acq-home home-band home-band--ivory">
       <div className="acq-home__inner">
         <p className="acq-home__kicker">Exceptional Acquisition Opportunities</p>
         <h2 className="acq-home__title">More Reasons to Make It Yours.</h2>

@@ -866,8 +866,8 @@
   .feature-split {
     box-sizing: border-box;
     width: 100%;
-    background: #f5f0eb;
-    padding-block: 40px;
+    background: #f3efe8;
+    padding-block: var(--home-section-y, 40px);
   }
 
   .feature-split__inner {
@@ -1044,12 +1044,17 @@
     }
   }
 
+  .home-page .feature-split,
+  .home-page .commission-feature {
+    padding-block: var(--home-section-y);
+  }
+
   /* Homepage custom commissions — photographic card grid */
   .commission-feature {
     box-sizing: border-box;
     width: 100%;
-    background: #f7f5ef;
-    padding-block: 40px;
+    background: #f3efe8;
+    padding-block: var(--home-section-y, 40px);
   }
 
   .commission-feature__inner {
@@ -1598,7 +1603,7 @@
 
   /* Homepage trust bar — matches luxury sample */
   .trust-bar {
-    /* border-block: 1px solid #e5e0da; */
+    border-block: 1px solid #e5e0da;
     background: #f9f7f2;
   }
 
@@ -10899,7 +10904,7 @@ a.work-actions__wish {
    ========================================================================== */
 
 .artist-films-home {
-  padding-block: clamp(2.5rem, 5vw, 4rem);
+  padding-block: 0;
 }
 
 .artist-films-home .artist-films {
@@ -11531,9 +11536,42 @@ a.work-actions__wish {
   background: rgba(255, 255, 255, 0.1);
 }
 
+.home-page {
+  --home-section-y: clamp(3rem, 4.6vw, 4.75rem);
+}
+
+.home-band {
+  width: 100%;
+  border-top: 1px solid #e5e0da;
+}
+
+.home-band--ivory {
+  background: #f5f0eb;
+}
+
+.home-band--cream {
+  background: #f9f7f2;
+}
+
+.home-band--warm {
+  background: #f3efe8;
+}
+
+.home-band__inner {
+  padding-block: var(--home-section-y);
+}
+
+body:has(.home-page) footer {
+  margin-top: 0;
+}
+
 .acq-home {
   background: #f5f0eb;
-  padding-block: clamp(48px, 6vw, 80px);
+  padding-block: var(--home-section-y, clamp(48px, 6vw, 80px));
+}
+
+.acq-home.home-band {
+  border-top: 0;
 }
 
 .acq-home__inner {
@@ -11592,7 +11630,7 @@ a.work-actions__wish {
   min-height: 100%;
   padding: 24px;
   border: 1px solid #dedad4;
-  border-radius: 14px;
+  border-radius: 8px;
   background: #faf7f3;
 }
 
