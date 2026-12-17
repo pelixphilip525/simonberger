@@ -13,7 +13,7 @@ export type BenefitCardModel = {
   config: BenefitCardConfig;
   statusKey: "available" | "soon" | "paused";
   statusLabel: string;
-  discount: { value: string; suffix: string } | null;
+  discount: { lead?: string; value: string; suffix: string } | null;
   description: string;
   conditions: string | null;
   href: string | null;
@@ -29,14 +29,26 @@ export function BenefitDiscountBadge({
   discount,
   theme,
 }: {
-  discount: { value: string; suffix: string };
+  discount: { lead?: string; value: string; suffix: string };
   theme: BenefitCardConfig["theme"];
 }) {
   return (
     <p className="acq-pill" style={{ background: theme.pillBg, color: theme.pillColor }}>
+      {discount.lead ? <span className="acq-pill__lead">{discount.lead}</span> : null}
       <strong>{discount.value}</strong>
       {discount.suffix ? <span>{discount.suffix}</span> : null}
     </p>
+  );
+}
+
+function BenefitTitle({ title, lines }: { title: string; lines?: string[] }) {
+  if (!lines?.length) return <>{title}</>;
+  return (
+    <>
+      {lines.map((line) => (
+        <span key={line}>{line}</span>
+      ))}
+    </>
   );
 }
 
@@ -62,11 +74,9 @@ export function BenefitArtworkImage({
 
 export function FeaturedBenefitCard({ card }: { card: BenefitCardModel }) {
   const { config } = card;
-  const wide = config.promotionType === "SECOND_ACQUISITION" || config.promotionType === "MULTI_ARTWORK_ACQUISITION";
-  const scene = wide || config.promotionType === "SEVEN_DAY_CHECKIN" || config.promotionType === "ART_AMBASSADOR";
   return (
     <article
-      className={`acq-feature acq-feature--${config.promotionType.toLowerCase()}${wide ? " acq-feature--wide" : ""}${scene ? " acq-feature--scene" : ""}`}
+      className={`acq-feature acq-feature--${config.promotionType.toLowerCase()}`}
       style={{ ["--acq-wash" as string]: config.theme.wash }}
     >
       <div className="acq-feature__copy">
@@ -75,14 +85,19 @@ export function FeaturedBenefitCard({ card }: { card: BenefitCardModel }) {
           <span className="acq-feature__icon" style={{ background: config.theme.iconBg, color: config.theme.iconColor }} aria-hidden>
             <Icon name={config.theme.icon} className="acq-feature__glyph" />
           </span>
-          <h2>{config.title}</h2>
+          <h2>
+            <BenefitTitle title={config.title} lines={config.titleLines} />
+          </h2>
         </div>
         {card.discount ? <BenefitDiscountBadge discount={card.discount} theme={config.theme} /> : null}
         <p className="acq-feature__text">{card.description}</p>
         {card.progressNote ? <p className="acq-feature__progress">{card.progressNote}</p> : null}
         {card.conditions ? (
           <details className="acq-feature__conditions">
-            <summary>Full conditions</summary>
+            <summary>
+              <Icon name="chevronDown" className="acq-feature__chevron" />
+              Full conditions
+            </summary>
             <p>{card.conditions}</p>
           </details>
         ) : null}
@@ -110,7 +125,9 @@ export function SecondaryBenefitCard({ card }: { card: BenefitCardModel }) {
           <Icon name={config.theme.icon} className="acq-secondary__glyph" />
         </span>
         <div>
-          <h3>{config.title}</h3>
+          <h3>
+            <BenefitTitle title={config.title} lines={config.titleLines} />
+          </h3>
           <p className="acq-secondary__label" style={{ background: config.theme.pillBg, color: config.theme.pillColor }}>
             {card.description}
           </p>
@@ -191,6 +208,7 @@ export function CollectionCallToAction() {
   return (
     <section className="acq-cta" aria-labelledby="acq-cta-title">
       <h2 id="acq-cta-title">Find the work that speaks to you</h2>
+      <span className="acq-cta__rule" aria-hidden />
       <div className="acq-cta__actions">
         <Link href="/works" className="acq-cta__primary">
           Explore works

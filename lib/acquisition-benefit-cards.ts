@@ -11,6 +11,7 @@ export type BenefitCardConfig = {
   promotionType: string;
   kind: "featured" | "secondary";
   title: string;
+  titleLines?: string[];
   description: string;
   image: string;
   imageAlt: string;
@@ -24,6 +25,7 @@ const FEATURED: BenefitCardConfig[] = [
     promotionType: "CHRISTMAS_ACQUISITION",
     kind: "featured",
     title: "Extraordinary Art. Exceptional Christmas.",
+    titleLines: ["Extraordinary Art.", "Exceptional", "Christmas."],
     description:
       "Enjoy up to 40% off selected glass artworks this Christmas. Discover a meaningful gift or bring an extraordinary artistic expression into your own space.",
     image: "/acquisition-benefits/01-christmas.webp",
@@ -42,6 +44,7 @@ const FEATURED: BenefitCardConfig[] = [
     promotionType: "FIRST_ACQUISITION",
     kind: "featured",
     title: "Begin Your Collection with Something Extraordinary.",
+    titleLines: ["Begin Your", "Collection with", "Something", "Extraordinary."],
     description:
       "Enjoy 30% off your first eligible purchase, together with complimentary shipping. Begin your collection with an extraordinary original glass artwork.",
     image: "/acquisition-benefits/02-first-purchase.webp",
@@ -60,6 +63,7 @@ const FEATURED: BenefitCardConfig[] = [
     promotionType: "SECOND_ACQUISITION",
     kind: "featured",
     title: "Continue Your Journey of Collecting Art.",
+    titleLines: ["Continue Your", "Journey of", "Collecting Art."],
     description:
       "Enjoy 15% off your second eligible purchase within 60 days of your first acquisition. Continue developing your personal collection with another distinctive artwork.",
     image: "/acquisition-benefits/03-second-purchase.webp",
@@ -78,6 +82,7 @@ const FEATURED: BenefitCardConfig[] = [
     promotionType: "MULTI_ARTWORK_ACQUISITION",
     kind: "featured",
     title: "The More You Collect, the More You Receive.",
+    titleLines: ["The More You", "Collect, the More", "You Receive."],
     description:
       "Purchase two or more eligible artworks to receive complimentary call reservations, approved customization fee waivers, and priority delivery consideration. Purchase three or more to unlock an additional 10% collection discount.",
     image: "/acquisition-benefits/04-collect-more.webp",
@@ -96,6 +101,7 @@ const FEATURED: BenefitCardConfig[] = [
     promotionType: "SEVEN_DAY_CHECKIN",
     kind: "featured",
     title: "Seven Days. One Exceptional Reward.",
+    titleLines: ["Seven Days.", "One Exceptional", "Reward."],
     description:
       "Visit our website while signed in for seven consecutive days to unlock a 5% discount on eligible artworks on the seventh day. Begin another seven-day cycle to earn the reward again.",
     image: "/acquisition-benefits/05-seven-days.webp",
@@ -115,6 +121,7 @@ const FEATURED: BenefitCardConfig[] = [
     promotionType: "ART_AMBASSADOR",
     kind: "featured",
     title: "Share Your Passion. Unlock Exceptional Benefits.",
+    titleLines: ["Share Your Passion.", "Unlock Exceptional", "Benefits."],
     description:
       "Introduce new collectors to Simon Berger's extraordinary glass art. Qualifying referrals, purchases, call reservations, or commission orders may unlock a 10% acquisition discount, subject to studio approval.",
     image: "/acquisition-benefits/06-art-ambassador.webp",
@@ -168,6 +175,7 @@ const SECONDARY: BenefitCardConfig[] = [
     promotionType: "CART_RECOVERY",
     kind: "secondary",
     title: "Complete your acquisition",
+    titleLines: ["Complete your", "acquisition"],
     description: "5% off",
     image: "/acquisition-benefits/09-complete-acquisition.webp",
     imageAlt: "A tablet displaying the glass portrait Neptune",
@@ -232,6 +240,7 @@ const SECONDARY: BenefitCardConfig[] = [
     promotionType: "COMMISSION_UPGRADE",
     kind: "secondary",
     title: "Customization upgrade",
+    titleLines: ["Customization", "upgrade"],
     description: "Eligible upgrade",
     image: "/acquisition-benefits/13-customization-upgrade.webp",
     imageAlt: "Detail of layered turquoise glass beside a dark frame",
@@ -282,16 +291,16 @@ export function benefitDiscountLabel(
 ) {
   if (discountType !== "PERCENT" || discountValue <= 0) return null;
   if (promotionType === "CHRISTMAS_ACQUISITION") {
-    return { value: `Up to ${discountValue}%`, suffix: "OFF" };
+    return { lead: "Up to", value: `${discountValue}%`, suffix: "OFF" };
   }
   if (promotionType === "FIRST_ACQUISITION") {
     return {
-      value: `${discountValue}% OFF`,
-      suffix: complimentaryShipping ? "+ Free Shipping" : "",
+      value: `${discountValue}%`,
+      suffix: complimentaryShipping ? "OFF + Free Shipping" : "OFF",
     };
   }
   if (promotionType === "MULTI_ARTWORK_ACQUISITION") {
-    return { value: `${discountValue}% OFF`, suffix: "(3+ Artworks)" };
+    return { value: `${discountValue}%`, suffix: "OFF (3+ Artworks)" };
   }
   return { value: `${discountValue}%`, suffix: "OFF" };
 }
@@ -315,10 +324,10 @@ export function featuredBenefitDescription(
     return `Enjoy ${discountValue}% off your second eligible purchase within 60 days.`;
   }
   if (promotionType === "MULTI_ARTWORK_ACQUISITION") {
-    return `Two or more eligible works: complimentary call reservations, approved customization fee waivers and priority delivery consideration. Three or more: ${discountValue}% off.`;
+    return `Two or more eligible works: complimentary calls, approved customization fee waivers and priority delivery consideration. Three or more: ${discountValue}% off.`;
   }
   if (promotionType === "SEVEN_DAY_CHECKIN") {
-    return `Visit while signed in for seven consecutive days to enjoy ${discountValue}% off on the seventh day. Begin another seven-day cycle to earn another reward.`;
+    return `Visit while signed in for seven consecutive days to enjoy ${discountValue}% off on day seven. Begin again to earn another reward.`;
   }
   if (promotionType === "ART_AMBASSADOR") {
     return `Qualifying referrals and orders can earn a ${discountValue}% discount, subject to studio approval.`;
