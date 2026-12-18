@@ -135,14 +135,16 @@ export function ProcessGallery({
           <div className="process-figure__trigger process-figure__media">
             <video
               className="process-figure__video"
-              src={film.src}
               poster={film.poster}
               controls
               autoPlay
               playsInline
               preload="metadata"
               onEnded={() => setPlayingId((current) => (current === film.id ? null : current))}
-            />
+            >
+              {film.srcWebm ? <source src={film.srcWebm} type="video/webm" /> : null}
+              <source src={film.src} type="video/mp4" />
+            </video>
           </div>
         ) : (
           <button

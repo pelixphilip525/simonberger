@@ -10,10 +10,13 @@ export function HeroSlider({
   children,
 }: {
   image: { src: string; alt: string };
-  /** Optional looping background video. Prefer a public path like `/videos/hero.mp4`. */
-  video?: string;
+  /** Optional looping background video. Prefer WebM with an MP4 fallback. */
+  video?: string | { webm?: string; mp4: string };
   children: React.ReactNode;
 }) {
+  const videoMp4 = typeof video === "string" ? video : video?.mp4;
+  const videoWebm = typeof video === "string" ? undefined : video?.webm;
+  const videoKey = videoWebm || videoMp4;
   const { markHeroReady } = useLoadingGate();
   const [videoReady, setVideoReady] = useState(false);
   const [usePosterOnly, setUsePosterOnly] = useState(false);
@@ -33,7 +36,7 @@ export function HeroSlider({
   }, []);
 
   useEffect(() => {
-    if (!video || usePosterOnly) return;
+    if (!videoKey || usePosterOnly) return;
 
     const el = videoRef.current;
     if (!el) return;
@@ -96,9 +99,9 @@ export function HeroSlider({
       el.removeEventListener("playing", onReady);
       el.removeEventListener("error", onError);
     };
-  }, [video, usePosterOnly]);
+  }, [videoKey, usePosterOnly]);
 
-  const showVideo = Boolean(video) && !usePosterOnly;
+  const showVideo = Boolean(videoKey) && !usePosterOnly;
 
   return (
     <section
@@ -126,7 +129,8 @@ export function HeroSlider({
           poster={image.src}
           aria-hidden
         >
-          <source src={video} type="video/mp4" />
+          {videoWebm ? <source src={videoWebm} type="video/webm" /> : null}
+          {videoMp4 ? <source src={videoMp4} type="video/mp4" /> : null}
         </video>
       )}
 

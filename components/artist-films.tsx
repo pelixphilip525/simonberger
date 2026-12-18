@@ -60,14 +60,16 @@ function ArtistVideoCard({
         <div className="artist-film-card__media">
           <video
             className="artist-film-card__video"
-            src={film.src}
             poster={film.poster}
             controls
             autoPlay
             playsInline
             preload="metadata"
             onEnded={onStop}
-          />
+          >
+            {film.srcWebm ? <source src={film.srcWebm} type="video/webm" /> : null}
+            <source src={film.src} type="video/mp4" />
+          </video>
         </div>
       ) : (
         <button

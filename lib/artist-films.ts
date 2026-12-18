@@ -3,7 +3,10 @@ export type ArtistFilm = {
   category: string;
   title: string;
   description: string;
+  /** MP4 source (Safari / fallback). */
   src: string;
+  /** Optional WebM source — preferred when the browser supports it. */
+  srcWebm?: string;
   poster: string;
   posterAlt: string;
   posterPosition?: string;
@@ -19,7 +22,7 @@ export function getHomeArtistFilms(): ArtistFilm[] {
       title: "Beauty in Destruction — Live Demonstration",
       description:
         "Filmed during Simon Berger’s Beauty in Destruction solo exhibition at West Chelsea Contemporary in Austin, this demonstration follows the artist as he strikes tempered laminated glass with a hammer. Each controlled impact builds light, shadow and contour until a portrait emerges from the fractures — destruction becoming the instrument of creation before a live audience.",
-      // Hosted on GitHub Releases (file exceeds GitHub's 100MB git limit).
+      // Hosted on GitHub Releases (file exceeds GitHub's 100MB git limit). No WebM twin published yet.
       src: "https://github.com/pelixphilip525/simonberger/releases/download/v1.0.0/film-live-creation.mp4",
       poster: "/videos/film-01-poster.webp",
       posterAlt: "Simon Berger hammering laminated glass during the Beauty in Destruction live demonstration",
@@ -33,6 +36,7 @@ export function getHomeArtistFilms(): ArtistFilm[] {
       description:
         "At Mazel Galerie in Brussels, Berger performs with Artglass so the glass itself becomes the artwork. In this short performance film, the roles of support and image reverse: anti-reflective Artglass is struck, cracked and transformed into a living portrait in front of the gallery audience.",
       src: "/videos/film-mazel-gallery.mp4",
+      srcWebm: "/videos/film-mazel-gallery.webm",
       poster: "/videos/film-02-poster.webp",
       posterAlt: "Title card and performance of Simon Berger with Artglass at Mazel Galerie, Brussels",
       posterPosition: "center 45%",
@@ -45,6 +49,7 @@ export function getHomeArtistFilms(): ArtistFilm[] {
       description:
         "A closer study of Berger’s finished surfaces and exhibition presence. Moving from dense networks of cracks to the completed glass portrait in the gallery, the film shows how impact, light and viewpoint continually reshape what the viewer sees — presence held in shattered glass.",
       src: "/videos/film-simon-berger.mp4",
+      srcWebm: "/videos/film-simon-berger.webm",
       poster: "/videos/film-03-poster.webp",
       posterAlt: "Simon Berger working on a glass portrait in the studio",
       posterPosition: "center 40%",
@@ -63,6 +68,7 @@ export function getAboutArtistFilms(): ArtistFilm[] {
       description:
         "Witness a portrait emerge through controlled impacts as Simon Berger transforms glass before a live audience.",
       src: "/videos/Simon%20Berger%20Swiss%20Contemporary%20Artist%20NOA%20contemporary.mp4",
+      srcWebm: "/videos/Simon%20Berger%20Swiss%20Contemporary%20Artist%20NOA%20contemporary.webm",
       poster: "/videos/about-01-poster.webp",
       posterAlt: "Simon Berger working on a framed glass portrait during a live creation",
       posterPosition: "center 38%",
@@ -75,6 +81,7 @@ export function getAboutArtistFilms(): ArtistFilm[] {
       description:
         "Experience the energy of a live gallery performance, where artistic creation becomes a shared encounter.",
       src: "/videos/Simon%20Berger%20Swiss%20Contemporary%20Artist%20NOA%20contemporary%20(1).mp4",
+      srcWebm: "/videos/Simon%20Berger%20Swiss%20Contemporary%20Artist%20NOA%20contemporary%20(1).webm",
       poster: "/videos/about-02-poster.webp",
       posterAlt: "Overhead view of Simon Berger performing live in a gallery surrounded by visitors",
       posterPosition: "center 45%",
@@ -87,6 +94,7 @@ export function getAboutArtistFilms(): ArtistFilm[] {
       description:
         "Explore a moment of live creation, exhibition and dialogue between the artist, his works and the public.",
       src: "/videos/Simon%20Berger%20Swiss%20Contemporary%20Artist%20NOA%20contemporary%20(2).mp4",
+      srcWebm: "/videos/Simon%20Berger%20Swiss%20Contemporary%20Artist%20NOA%20contemporary%20(2).webm",
       poster: "/videos/about-03-poster.webp",
       posterAlt: "Completed fractured glass portrait on display in an exhibition space",
       posterPosition: "center 42%",

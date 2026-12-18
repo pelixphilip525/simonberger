@@ -139,7 +139,7 @@ export default async function HomePage() {
   const asideCaption = "Glass Portrait · Jupiter";
   // Static public files — App Router /media streams drop Content-Length and break mobile video/poster
   const wall = "/videos/hero-poster.webp";
-  const heroVideo = "/videos/hero.mp4";
+  const heroVideo = { webm: "/videos/hero.webm", mp4: "/videos/hero.mp4" };
 
   return (
     <div className="home-page">
