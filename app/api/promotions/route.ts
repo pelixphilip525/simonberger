@@ -97,6 +97,7 @@ export async function POST(request: Request) {
 
   const evaluation = await evaluateAcquisitionBenefits({
     userId: session?.id || null,
+    forCatalogue: !session?.id,
     lines: body.lines,
     shippingCents: body.shippingCents,
     country: body.country,

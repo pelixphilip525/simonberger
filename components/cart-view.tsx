@@ -211,12 +211,14 @@ function CartItemCard({
   removing,
   onRemove,
   onQuantityChange,
+  lineCents,
 }: {
   item: CartLine;
   selected: boolean;
   onToggleSelect: (itemId: string) => void;
   removing: boolean;
   onRemove: (item: CartLine) => void;
+  lineCents: number | null;
   onQuantityChange: (itemId: string, quantity: number) => void;
 }) {
   const { product } = item;
@@ -291,7 +293,7 @@ function CartItemCard({
             </div>
 
             <div className="shrink-0 sm:pt-0.5 sm:text-right">
-              <PriceDisplay cents={product.priceCents != null ? product.priceCents * item.quantity : null} />
+              <PriceDisplay cents={lineCents} />
             </div>
           </div>
 
@@ -361,6 +363,10 @@ export function CartView() {
         productId: item.product.id,
         quantity: item.quantity,
         unitPriceCents: item.product.priceCents || 0,
+        title: item.product.title,
+        isUnique: item.product.isUnique,
+        minPriceCents: item.product.minPriceCents,
+        maxDiscountPct: item.product.maxDiscountPct,
       }));
     if (!lines.length) {
       setEvaluation(null);
@@ -424,9 +430,29 @@ export function CartView() {
   const allSelected = items.length > 0 && selectedItems.length === items.length;
   const hasUnpriced = selectedItems.some((item) => item.product.priceCents == null);
   const hasUnavailable = selectedItems.some((item) => !item.product.purchasable);
+
+  function lineTotalCents(item: CartLine) {
+    if (item.product.priceCents == null) return null;
+    const priced = evaluation?.lines.find((line) => line.productId === item.product.id);
+    const catalogueUnit =
+      item.product.discountedPriceCents != null &&
+      item.product.discountedPriceCents > 0 &&
+      item.product.discountedPriceCents < item.product.priceCents
+        ? item.product.discountedPriceCents
+        : item.product.priceCents;
+    const unit =
+      priced && priced.finalUnitCents > 0 && priced.finalUnitCents < item.product.priceCents
+        ? priced.finalUnitCents
+        : catalogueUnit;
+    return unit * item.quantity;
+  }
+
+  const subtotalCents = hasUnpriced
+    ? null
+    : selectedItems.reduce((sum, item) => sum + (lineTotalCents(item) || 0), 0);
   const listSubtotalCents = selectedItems.reduce((sum, item) => sum + (item.product.priceCents || 0) * item.quantity, 0);
-  const subtotalCents = evaluation?.subtotalAfterDiscountCents ?? listSubtotalCents;
-  const savingsCents = evaluation?.artworkDiscountCents ?? 0;
+  const savingsCents =
+    subtotalCents != null && listSubtotalCents > subtotalCents ? listSubtotalCents - subtotalCents : 0;
 
   function toggleSelectAll() {
     if (allSelected) {
@@ -524,6 +550,7 @@ export function CartView() {
               removing={removingId === item.id}
               onRemove={handleRemove}
               onQuantityChange={handleQuantityChange}
+              lineCents={lineTotalCents(item)}
             />
           ))}
         </ul>
@@ -540,7 +567,7 @@ export function CartView() {
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-[#62645F]">Artwork subtotal</dt>
                 <dd className="text-right font-medium text-[#171917]">
-                  {hasUnpriced ? "Price on request" : formatUsd(listSubtotalCents)}
+                  {hasUnpriced || subtotalCents == null ? "Price on request" : formatUsd(subtotalCents)}
                 </dd>
               </div>
               {savingsCents > 0 ? (

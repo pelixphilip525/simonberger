@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { ensureGuestKey, getSession } from "@/lib/auth";
 import { addToCart, getOrCreateCart } from "@/lib/checkout";
 import { toCard } from "@/lib/catalog";
+import { withCataloguePricing } from "@/lib/catalog-pricing";
 import { jsonError, sameOrigin } from "@/lib/utils";
 import { sweepAbandonedCartsNow } from "@/lib/abandoned-carts";
 
@@ -19,10 +20,14 @@ export async function GET() {
   const guestKey = session ? null : await readGuestKey();
   if (!session && !guestKey) return NextResponse.json({ items: [], count: 0 });
   const cart = await getOrCreateCart(session?.id || null, guestKey);
-  const items = (cart?.items || []).map((item) => ({
+  const cards = await withCataloguePricing(
+    (cart?.items || []).map((item) => toCard(item.product)),
+    session?.id ?? null,
+  );
+  const items = (cart?.items || []).map((item, index) => ({
     id: item.id,
     quantity: item.quantity,
-    product: toCard(item.product),
+    product: cards[index],
   }));
   return NextResponse.json({ items, count: items.reduce((sum, item) => sum + item.quantity, 0) });
 }
