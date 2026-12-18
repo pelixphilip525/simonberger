@@ -27,17 +27,36 @@ const MIME: Record<string, string> = {
 
 const RASTER_EXTS = new Set([".jpg", ".jpeg", ".png"]);
 
-/** Prefer a prepared .webp sibling when one exists next to a JPEG/PNG. */
+/** Prefer a prepared .webp sibling; if a .webp path is missing, fall back to JPEG/PNG. */
 export async function resolveOptimizedImagePath(file: string) {
   const ext = path.extname(file).toLowerCase();
-  if (!RASTER_EXTS.has(ext)) return file;
-  const webp = `${file.slice(0, -ext.length)}.webp`;
-  try {
-    await access(webp);
-    return webp;
-  } catch {
-    return file;
+  if (RASTER_EXTS.has(ext)) {
+    const webp = `${file.slice(0, -ext.length)}.webp`;
+    try {
+      await access(webp);
+      return webp;
+    } catch {
+      return file;
+    }
   }
+  if (ext === ".webp") {
+    try {
+      await access(file);
+      return file;
+    } catch {
+      for (const fallbackExt of [".jpg", ".jpeg", ".png"] as const) {
+        const fallback = `${file.slice(0, -ext.length)}${fallbackExt}`;
+        try {
+          await access(fallback);
+          return fallback;
+        } catch {
+          /* try next */
+        }
+      }
+      return file;
+    }
+  }
+  return file;
 }
 
 /**
@@ -73,8 +92,10 @@ export function safeFile(bucket: Bucket, parts: string[]) {
   return target;
 }
 
+/** Public media URLs always prefer .webp for catalogue/archive image keys. */
 export function mediaUrl(storageKey: string) {
-  const parts = storageKey.split("/").filter(Boolean).map((part) => encodeURIComponent(part));
+  const optimized = storageKey.replace(/\.(jpe?g|png)$/i, ".webp");
+  const parts = optimized.split("/").filter(Boolean).map((part) => encodeURIComponent(part));
   return `/media/${parts.join("/")}`;
 }
 
