@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useUi, type CartLine } from "@/components/providers";
 import { Icon } from "@/components/icons";
 import { ProgressiveImage } from "@/components/progressive-image";
@@ -342,7 +341,6 @@ function CartItemCard({
 
 export function CartView() {
   const ui = useUi();
-  const router = useRouter();
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [unselectedIds, setUnselectedIds] = useState<Set<string>>(() => new Set());
@@ -476,7 +474,6 @@ export function CartView() {
     const wasLast = items.length === 1;
     try {
       await ui.removeFromCart(item.id);
-      router.refresh();
       requestAnimationFrame(() => {
         if (wasLast) {
           emptyHeadingRef.current?.focus();

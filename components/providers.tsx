@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { api, type PublicUser } from "@/lib/client";
 import type { Card } from "@/lib/catalog";
 
@@ -88,7 +87,6 @@ const UiContext = createContext<UiValue | null>(null);
 const WISH_KEY = "sb_wishlist";
 
 export function Providers({ user: initialUser, children }: { user: PublicUser | null; children: React.ReactNode }) {
-  const router = useRouter();
   const [user, setUser] = useState(initialUser);
   const [modal, setModal] = useState<ModalState>({ name: "none" });
   const [cartItems, setCartItems] = useState<CartLine[]>([]);
@@ -173,20 +171,40 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
 
   const removeFromCart = useCallback(
     async (itemId: string) => {
-      await api(`/api/cart/${itemId}`, { method: "DELETE" });
-      await refreshCart();
+      let previous: CartLine[] = [];
+      setCartItems((current) => {
+        previous = current;
+        return current.filter((item) => item.id !== itemId);
+      });
+      try {
+        await api(`/api/cart/${itemId}`, { method: "DELETE" });
+      } catch (reason) {
+        setCartItems(previous);
+        throw reason;
+      }
       setNotice("Artwork removed from your shopping bag.", "normal");
+      void refreshCart().catch(() => undefined);
     },
     [refreshCart, setNotice],
   );
 
   const updateCartQuantity = useCallback(
     async (itemId: string, quantity: number) => {
-      await api(`/api/cart/${itemId}`, {
-        method: "PATCH",
-        body: JSON.stringify({ quantity }),
+      let previous: CartLine[] = [];
+      setCartItems((current) => {
+        previous = current;
+        return current.map((item) => (item.id === itemId ? { ...item, quantity } : item));
       });
-      await refreshCart();
+      try {
+        await api(`/api/cart/${itemId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ quantity }),
+        });
+      } catch (reason) {
+        setCartItems(previous);
+        throw reason;
+      }
+      void refreshCart().catch(() => undefined);
     },
     [refreshCart],
   );
@@ -325,9 +343,8 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
       addToCart: async (productId) => {
         if (!requireAuth("add items to your shopping bag")) return;
         await api("/api/cart", { method: "POST", body: JSON.stringify({ productId, quantity: 1 }) });
-        await refreshCart();
         setNotice("Added to your shopping bag.", "normal");
-        router.refresh();
+        void refreshCart().catch(() => undefined);
       },
     };
   }, [
@@ -347,7 +364,6 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
     refreshCalls,
     notice,
     setNotice,
-    router,
   ]);
 
   return (

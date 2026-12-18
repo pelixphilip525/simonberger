@@ -47,5 +47,5 @@ export async function POST(request: Request) {
   } catch (error) {
     return jsonError(error instanceof Error ? error.message : "Could not update the cart.");
   }
-  return GET();
+  return NextResponse.json({ ok: true });
 }

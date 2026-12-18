@@ -325,7 +325,6 @@ async function uniqueReference(prefix: string) {
 }
 
 export async function addToCart(input: { userId: string | null; guestKey: string; productId: string; quantity: number }) {
-  await releaseExpiredReservations();
   const product = await prisma.product.findFirst({ where: { id: input.productId, published: true } });
   if (!product) throw new Error("That work is not listed.");
   if (product.availability === "SOLD" || product.availability === "ARCHIVED") {
@@ -345,5 +344,4 @@ export async function addToCart(input: { userId: string | null; guestKey: string
     create: { cartId: cart.id, productId: product.id, quantity },
     update: { quantity },
   });
-  return getOrCreateCart(input.userId, input.guestKey);
 }
