@@ -119,26 +119,26 @@ export default async function HomePage() {
     .slice(0, 3);
   const limitedFallback = [
     {
-      src: mediaUrl("archive/WORKS/NOA_Simon-Berger_Tower_150-50-20cm_©Joerg-Haefeli_web.jpg"),
+      src: mediaUrl("archive/WORKS/NOA_Simon-Berger_Tower_150-50-20cm_©Joerg-Haefeli_web.webp"),
       alt: "Tower, a glass panel",
     },
     {
-      src: mediaUrl("archive/WORKS/NOA_Simon-Berger_Tower_150-50-20cm_Detail_©Joerg-Haefeli_web.jpg"),
+      src: mediaUrl("archive/WORKS/NOA_Simon-Berger_Tower_150-50-20cm_Detail_©Joerg-Haefeli_web.webp"),
       alt: "Tower, detail of fractured glass",
     },
     {
-      src: mediaUrl("archive/ARCHITECTURAL/Simon-Berger_Four-Icons-St-Regis-Venice_2025-credits-©St-Regis-Venice_011_Web.jpg"),
+      src: mediaUrl("archive/ARCHITECTURAL/Simon-Berger_Four-Icons-St-Regis-Venice_2025-credits-©St-Regis-Venice_011_Web.webp"),
       alt: "Four Icons installation at St Regis Venice",
     },
   ];
   const images = aboutImages();
   const asideImage = {
-    src: mediaUrl("archive/WORKS/Jupiter_portrait_crop.jpg"),
+    src: mediaUrl("archive/WORKS/Jupiter_portrait_crop.webp"),
     alt: "Jupiter, a glass portrait formed by fractured laminated glass",
   };
   const asideCaption = "Glass Portrait · Jupiter";
   // Static public files — App Router /media streams drop Content-Length and break mobile video/poster
-  const wall = "/videos/hero-poster.png";
+  const wall = "/videos/hero-poster.webp";
   const heroVideo = "/videos/hero.mp4";
 
   return (

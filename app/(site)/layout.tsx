@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title,
       description: settings.homepage.heroText.replace(/\s+/g, " "),
-      images: [{ url: "/media/archive/WORKS/Jupiter_web.jpg", alt: "Jupiter, a glass portrait" }],
+      images: [{ url: "/media/archive/WORKS/Jupiter_web.webp", alt: "Jupiter, a glass portrait" }],
     },
   };
 }

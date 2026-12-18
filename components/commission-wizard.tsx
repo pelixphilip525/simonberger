@@ -889,7 +889,7 @@ export function CommissionWizard({
                       {items.map((item) => {
                         const selected = configuration[key] === item.id;
                         const photoSrc =
-                          artworkImages[item.label.toLowerCase()] || "/images/commissions/inspiration.jpg";
+                          artworkImages[item.label.toLowerCase()] || "/images/commissions/inspiration.webp";
                         return (
                           <label
                             key={item.id}

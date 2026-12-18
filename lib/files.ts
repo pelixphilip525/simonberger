@@ -1,5 +1,5 @@
 import { createReadStream } from "fs";
-import { open, readFile, stat } from "fs/promises";
+import { access, open, readFile, stat } from "fs/promises";
 import path from "path";
 import { Readable } from "stream";
 
@@ -24,6 +24,43 @@ const MIME: Record<string, string> = {
   ".doc": "application/msword",
   ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 };
+
+const RASTER_EXTS = new Set([".jpg", ".jpeg", ".png"]);
+
+/** Prefer a prepared .webp sibling when one exists next to a JPEG/PNG. */
+export async function resolveOptimizedImagePath(file: string) {
+  const ext = path.extname(file).toLowerCase();
+  if (!RASTER_EXTS.has(ext)) return file;
+  const webp = `${file.slice(0, -ext.length)}.webp`;
+  try {
+    await access(webp);
+    return webp;
+  } catch {
+    return file;
+  }
+}
+
+/**
+ * When both raster and WebP variants exist for the same stem, keep WebP only.
+ * Useful for directory listings that would otherwise double every image.
+ */
+export function preferWebpFilenames(files: string[]) {
+  const chosen = new Map<string, string>();
+  for (const file of files) {
+    const ext = path.extname(file).toLowerCase();
+    if (!RASTER_EXTS.has(ext) && ext !== ".webp") continue;
+    const stem = file.slice(0, -ext.length).toLowerCase();
+    const prev = chosen.get(stem);
+    if (!prev) {
+      chosen.set(stem, file);
+      continue;
+    }
+    if (ext === ".webp" && path.extname(prev).toLowerCase() !== ".webp") {
+      chosen.set(stem, file);
+    }
+  }
+  return [...chosen.values()];
+}
 
 /** Keep buffered media responses under this so Content-Length is reliable for <video>. */
 const MEDIA_BUFFER_MAX = 12 * 1024 * 1024;
@@ -64,9 +101,10 @@ function mediaHeaders(type: string, cache: string, extra: Record<string, string>
 }
 
 export async function streamFile(bucket: Bucket, parts: string[], cache: string, rangeHeader?: string | null) {
-  const file = safeFile(bucket, parts);
-  if (!file) return null;
+  const requested = safeFile(bucket, parts);
+  if (!requested) return null;
   try {
+    const file = await resolveOptimizedImagePath(requested);
     const info = await stat(file);
     if (!info.isFile()) return null;
     const type = MIME[path.extname(file).toLowerCase()] || "application/octet-stream";

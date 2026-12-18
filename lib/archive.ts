@@ -1,6 +1,6 @@
 import { readdirSync } from "fs";
 import path from "path";
-import { mediaUrl } from "@/lib/files";
+import { mediaUrl, preferWebpFilenames } from "@/lib/files";
 
 export type ArchiveImage = {
   src: string;
@@ -55,7 +55,7 @@ const ARCHITECTURE_TITLES: { test: RegExp; title: string; year?: string }[] = [
 
 function list(folder: string) {
   const dir = path.join(process.cwd(), "images", folder);
-  return readdirSync(dir).filter((file) => /\.(jpe?g|png|webp)$/i.test(file));
+  return preferWebpFilenames(readdirSync(dir).filter((file) => /\.(jpe?g|png|webp)$/i.test(file)));
 }
 
 export function creditFromFilename(file: string) {
@@ -172,7 +172,7 @@ export function processImages() {
 
 export function aboutImages() {
   return {
-    portrait: image("ABOUT", "NOA_Simon-Berger_Portrait_©NOA-contemporary_001_web.jpeg", "Simon Berger"),
-    materiality: image("ABOUT", "NOA_SB_BSMT_SAATCHI_Materiality_02_web.jpeg", "Working the glass"),
+    portrait: image("ABOUT", "NOA_Simon-Berger_Portrait_©NOA-contemporary_001_web.webp", "Simon Berger"),
+    materiality: image("ABOUT", "NOA_SB_BSMT_SAATCHI_Materiality_02_web.webp", "Working the glass"),
   };
 }

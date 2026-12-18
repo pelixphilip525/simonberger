@@ -15,28 +15,28 @@ const journey = [
     num: "01",
     title: "Share Your Vision",
     text: "Share a photograph, personal story, or meaningful inspiration for your commissioned artwork.",
-    src: "/images/commissions/inspiration.jpg",
+    src: "/images/commissions/inspiration.webp",
     alt: "Hand holding a black-and-white reference portrait on a studio worktable",
   },
   {
     num: "02",
     title: "Define the Artwork",
     text: "Explore the composition, scale, format and presentation of your bespoke piece.",
-    src: "/images/commissions/composition.jpg",
+    src: "/images/commissions/composition.webp",
     alt: "Portrait studies arranged at different scales on a planning sheet",
   },
   {
     num: "03",
     title: "Review Your Proposal",
     text: "Review your personalized proposal, artwork specifications and quotation before proceeding.",
-    src: "/images/commissions/proposal.jpg",
+    src: "/images/commissions/proposal.webp",
     alt: "Artist fracturing laminated glass with a hammer in the studio",
   },
   {
     num: "04",
     title: "Creation & Delivery",
     text: "Your vision takes shape in glass, with delivery arrangements coordinated for the completed artwork.",
-    src: "/images/commissions/realization.jpg",
+    src: "/images/commissions/realization.webp",
     alt: "Finished framed glass portrait carefully lifted from protective packaging",
   },
 ] as const;
@@ -48,7 +48,7 @@ export default async function CommissionsPage() {
   });
   const aside = sphere?.images[0]
     ? { src: mediaUrl(sphere.images[0].storageKey), alt: "Sphere, a glass sculpture" }
-    : { src: mediaUrl("archive/WORKS/Jupiter_web.jpg"), alt: "Jupiter, a glass portrait" };
+    : { src: mediaUrl("archive/WORKS/Jupiter_web.webp"), alt: "Jupiter, a glass portrait" };
 
   return (
     <div className="commissions-page">

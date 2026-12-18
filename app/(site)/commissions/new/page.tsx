@@ -49,12 +49,12 @@ export default async function NewCommissionPage() {
   const artworkImages: Record<string, string> = {
     "framed portrait": portraitWork?.images[0]?.storageKey
       ? mediaUrl(portraitWork.images[0].storageKey)
-      : "/images/commissions/inspiration.jpg",
+      : "/images/commissions/inspiration.webp",
     "glass sculpture": sculptureWork?.images[0]?.storageKey
       ? mediaUrl(sculptureWork.images[0].storageKey)
-      : "/images/commissions/composition.jpg",
-    "glass panel": "/images/commissions/proposal.jpg",
-    "installation or special project": "/images/commissions/realization.jpg",
+      : "/images/commissions/composition.webp",
+    "glass panel": "/images/commissions/proposal.webp",
+    "installation or special project": "/images/commissions/realization.webp",
   };
 
   const userPrefill = session

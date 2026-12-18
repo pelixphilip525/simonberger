@@ -62,10 +62,10 @@ export default async function CustomizeWorkPage({ params }: { params: Promise<{ 
   };
 
   const artworkImages: Record<string, string> = {
-    "framed portrait": sourceWork.image || "/images/commissions/inspiration.jpg",
-    "glass sculpture": sourceWork.image || "/images/commissions/composition.jpg",
-    "glass panel": sourceWork.image || "/images/commissions/proposal.jpg",
-    "installation or special project": sourceWork.image || "/images/commissions/realization.jpg",
+    "framed portrait": sourceWork.image || "/images/commissions/inspiration.webp",
+    "glass sculpture": sourceWork.image || "/images/commissions/composition.webp",
+    "glass panel": sourceWork.image || "/images/commissions/proposal.webp",
+    "installation or special project": sourceWork.image || "/images/commissions/realization.webp",
   };
 
   const userPrefill = session

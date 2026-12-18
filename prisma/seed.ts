@@ -3,6 +3,7 @@ import path from "path";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
+import { preferWebpFilenames } from "../lib/files";
 
 for (const line of readFileSync(path.join(process.cwd(), ".env"), "utf8").split(/\r?\n/)) {
   const match = line.match(/^([A-Z0-9_]+)="(.*)"$/);
@@ -167,7 +168,7 @@ const collections = [
     title: "Portraits",
     kind: "catalog",
     introduction: "Faces drawn into glass. Each portrait is a field of fractures that resolves at a distance.",
-    cover: "archive/WORKS/Jupiter_web.jpg",
+    cover: "archive/WORKS/Jupiter_web.webp",
     members: ["jupiter", "vulcanus", "neptune", "eagle", "gorilla", "cat", "untitled-h9j2", "untitled-q8g6", "untitled-y7n5"],
   },
   {
@@ -235,7 +236,7 @@ function dimensions(files: string[]) {
 }
 
 async function main() {
-  const files = readdirSync(worksDir);
+  const files = preferWebpFilenames(readdirSync(worksDir));
   const categoryIds = new Map<string, string>();
 
   for (const [slug, name, description, sortOrder] of categories) {

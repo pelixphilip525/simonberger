@@ -27,32 +27,32 @@ const AD_MENU_TITLES: Record<string, string> = {
 const AD_MEDIA: Record<string, Pick<HomeAd, "icon" | "bannerImage" | "bannerAlt">> = {
   "christmas-exclusive": {
     icon: "gift",
-    bannerImage: "/home-ads/christmas.jpg",
+    bannerImage: "/home-ads/christmas.webp",
     bannerAlt: "Extraordinary Art. Exceptional Christmas.",
   },
   "first-purchase": {
     icon: "shoppingBag",
-    bannerImage: "/home-ads/first-purchase.jpg",
+    bannerImage: "/home-ads/first-purchase.webp",
     bannerAlt: "Begin Your Collection with Something Extraordinary",
   },
   "second-purchase": {
     icon: "repeat",
-    bannerImage: "/home-ads/second-purchase.jpg",
+    bannerImage: "/home-ads/second-purchase.webp",
     bannerAlt: "Continue Your Journey of Collecting Art",
   },
   "collect-more": {
     icon: "layers",
-    bannerImage: "/home-ads/collect-more.jpg",
+    bannerImage: "/home-ads/collect-more.webp",
     bannerAlt: "The More You Collect, the More You Receive",
   },
   "seven-days": {
     icon: "calendarCheck",
-    bannerImage: "/home-ads/seven-days.jpg",
+    bannerImage: "/home-ads/seven-days.webp",
     bannerAlt: "Seven Days. One Exceptional Reward.",
   },
   "art-ambassador": {
     icon: "handshake",
-    bannerImage: "/home-ads/art-ambassador.jpg",
+    bannerImage: "/home-ads/art-ambassador.webp",
     bannerAlt: "Share Your Passion. Unlock Exceptional Benefits.",
   },
 };
