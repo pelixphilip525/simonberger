@@ -44,6 +44,11 @@ export type EvaluationInput = {
   includeDraft?: boolean;
   /** Force-include specific promotion ids (admin preview). */
   forcePromotionIds?: string[];
+  /**
+   * Catalogue display: a signed-out visitor is treated as a first-time buyer
+   * so public first-acquisition pricing can be shown. Signed-in history still applies.
+   */
+  forCatalogue?: boolean;
 };
 
 export type AppliedMonetaryDiscount = {

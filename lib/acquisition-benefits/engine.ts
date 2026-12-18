@@ -144,7 +144,8 @@ export function evaluateWithContext(input: EvaluationInput, ctx: EngineContext):
   // —— First acquisition (ORDER scope) ——
   const first = live.find((p) => p.promotionType === "FIRST_ACQUISITION");
   if (first) {
-    if (!input.userId) {
+    const catalogueGuest = Boolean(input.forCatalogue && !input.userId);
+    if (!input.userId && !catalogueGuest) {
       ineligible.push({
         promotionId: first.id,
         promotionType: first.promotionType,

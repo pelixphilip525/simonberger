@@ -50,6 +50,7 @@ export async function withCataloguePricing(
       {
         userId,
         now,
+        forCatalogue: true,
         lines: [
           {
             productId: card.id,
