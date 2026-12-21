@@ -43,7 +43,7 @@ export function CopyAddressButton({ address }: { address: string }) {
       onClick={copy}
       aria-label={copied ? "Address copied" : "Copy receiving address"}
       title={copied ? "Copied" : "Copy address"}
-      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border transition ${
+      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border transition ${
         copied
           ? "border-teal/30 bg-teal/10 text-teal"
           : "border-line bg-card text-stone hover:border-teal hover:text-teal"
