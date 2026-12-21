@@ -29,6 +29,7 @@ export default async function CollectionsPage() {
             <Link
               key={collection.id}
               href={`/collections/${collection.slug}`}
+              prefetch={false}
               className="group relative aspect-[4/5] w-full overflow-hidden bg-sand"
             >
               {src && (

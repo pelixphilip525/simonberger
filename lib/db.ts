@@ -19,8 +19,12 @@ function datasourceUrl() {
     if (serverless) {
       url.searchParams.set("connection_limit", "1");
     } else if (building) {
-      url.searchParams.set("connection_limit", "3");
+      // Local prerender still shares one process. Keep a small pool, but never
+      // leave a pool of 1 in place — that queues page queries into P2024.
+      url.searchParams.set("connection_limit", "5");
       url.searchParams.set("pool_timeout", "60");
+    } else if (url.searchParams.get("connection_limit") === "1") {
+      url.searchParams.set("connection_limit", "5");
     }
     return url.toString();
   } catch {

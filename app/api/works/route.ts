@@ -24,7 +24,8 @@ export async function GET(request: Request) {
     const page = Math.max(1, Number(oneParam(params.page) || 1));
     const pageSize = Math.min(24, Math.max(1, Number(oneParam(params.pageSize) || 12)));
     const collectionSlug = oneParam(params.collection);
-    const session = await getSession();
+    const cookie = request.headers.get("cookie") || "";
+    const session = cookie.includes("sb_session=") ? await getSession() : null;
 
     const catalog = await cached(
       `catalog:api-works:${page}:${pageSize}:${JSON.stringify(params)}`,

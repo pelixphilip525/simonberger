@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cached } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { mediaUrl } from "@/lib/files";
 import { Icon } from "@/components/icons";
@@ -43,10 +44,12 @@ const journey = [
 ] as const;
 
 export default async function CommissionsPage() {
-  const sphere = await prisma.product.findUnique({
-    where: { slug: "sphere" },
-    include: { images: { take: 1, orderBy: { sortOrder: "asc" } } },
-  });
+  const sphere = await cached("catalog:commissions:sphere", 60_000, () =>
+    prisma.product.findUnique({
+      where: { slug: "sphere" },
+      include: { images: { take: 1, orderBy: { sortOrder: "asc" } } },
+    }),
+  );
   const aside = sphere?.images[0]
     ? { src: mediaUrl(sphere.images[0].storageKey), alt: "Sphere, a glass sculpture" }
     : { src: mediaUrl("archive/WORKS/Jupiter_web.webp"), alt: "Jupiter, a glass portrait" };

@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     // Optional body
   }
 
-  await sweepAbandonedCartsNow().catch(() => undefined);
+  void sweepAbandonedCartsNow().catch(() => undefined);
 
   const ip = extractClientIp(request.headers);
   // Do not store or look up visits from this machine / private networks.

@@ -390,6 +390,7 @@ model WishlistItem {
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([userId, productId])
+  @@index([userId, createdAt])
 }
 
 model NewsletterSubscriber {

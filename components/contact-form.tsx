@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/client";
 import { Icon } from "@/components/icons";
 import { useUi } from "@/components/providers";
@@ -58,6 +59,10 @@ export function ContactForm({
   contact?: ContactSettings;
 }) {
   const ui = useUi();
+  const searchParams = useSearchParams();
+  const workSlug = searchParams.get("work");
+  const [resolvedProductId, setResolvedProductId] = useState(productId);
+  const [resolvedProductTitle, setResolvedProductTitle] = useState(productTitle);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [topic, setTopic] = useState(initialTopic);
@@ -66,6 +71,23 @@ export function ContactForm({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    if (!workSlug || productId) return;
+    let cancelled = false;
+    api<{ id: string; title: string }>(`/api/products/${encodeURIComponent(workSlug)}`)
+      .then((product) => {
+        if (cancelled) return;
+        setResolvedProductId(product.id);
+        setResolvedProductTitle(product.title);
+        setTopic((current) => current || "Artwork acquisition");
+        setMessage((current) => current || `Inquiry regarding "${product.title}": `);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [workSlug, productId]);
+
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading) return;
@@ -73,8 +95,8 @@ export function ContactForm({
     setError("");
     const form = new FormData(event.currentTarget);
     const company = String(form.get("company") || "");
-    const submittedTopic = productTitle
-      ? `${topic || "Artwork acquisition"} — ${productTitle}`
+    const submittedTopic = resolvedProductTitle
+      ? `${topic || "Artwork acquisition"} — ${resolvedProductTitle}`
       : topic || "General inquiry";
 
     try {
@@ -86,7 +108,7 @@ export function ContactForm({
           topic: submittedTopic,
           message,
           company,
-          productId,
+          productId: resolvedProductId,
         }),
       });
       setDone(true);

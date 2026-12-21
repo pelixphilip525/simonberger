@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api, type PublicUser } from "@/lib/client";
 import type { Card } from "@/lib/catalog";
+import { clearWishlistSnapshot } from "@/lib/wishlist-cache";
 
 export type ModalState =
   | { name: "none" }
@@ -65,6 +66,7 @@ type UiValue = {
   removeFromCart: (itemId: string) => Promise<void>;
   updateCartQuantity: (itemId: string, quantity: number) => Promise<void>;
   wishes: string[];
+  wishesReady: boolean;
   wished: (id: string) => boolean;
   toggleWish: (id: string) => Promise<void>;
   addToCart: (productId: string) => Promise<void>;
@@ -100,6 +102,11 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
     [cartItems],
   );
   const [wishes, setWishes] = useState<string[]>([]);
+  const [wishesReady, setWishesReady] = useState(false);
+  const wishesRef = useRef<string[]>([]);
+  const wishInflight = useRef(new Map<string, Promise<void>>());
+  const wishEpoch = useRef(0);
+  wishesRef.current = wishes;
   const [productCalls, setProductCalls] = useState<Record<string, ProductCallMark>>({});
   const [notice, setNoticeState] = useState<string | null>(null);
   const [noticeTone, setNoticeTone] = useState<NoticeTone>("normal");
@@ -236,23 +243,34 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
     if (!sessionReady) return;
     const stored = window.localStorage.getItem(WISH_KEY);
     const local = stored ? (JSON.parse(stored) as string[]) : [];
+    const epoch = ++wishEpoch.current;
+    setWishesReady(false);
     if (user) {
       api<{ ids: string[] }>("/api/wishlist")
         .then(async (data) => {
+          if (epoch !== wishEpoch.current) return;
           if (local.length) {
             const merged = await api<{ ids: string[] }>("/api/wishlist", {
               method: "POST",
               body: JSON.stringify({ ids: local, merge: true }),
             });
+            if (epoch !== wishEpoch.current) return;
             setWishes(merged.ids);
             window.localStorage.removeItem(WISH_KEY);
           } else {
             setWishes(data.ids);
           }
         })
-        .catch(() => setWishes(local));
+        .catch(() => {
+          if (epoch === wishEpoch.current) setWishes(local);
+        })
+        .finally(() => {
+          if (epoch === wishEpoch.current) setWishesReady(true);
+        });
     } else {
       setWishes(local);
+      setWishesReady(true);
+      if (!user) clearWishlistSnapshot();
     }
     refreshCart().catch(() => undefined);
   }, [user, refreshCart, sessionReady]);
@@ -346,6 +364,7 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
       removeFromCart,
       updateCartQuantity,
       wishes,
+      wishesReady,
       notice,
       setNotice,
       requireAuth,
@@ -354,12 +373,32 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
       refreshCalls,
       toggleWish: async (id) => {
         if (!requireAuth("save favorites")) return;
-        const removing = wishes.includes(id);
-        const next = removing ? wishes.filter((item) => item !== id) : [...wishes, id];
+        const pending = wishInflight.current.get(id);
+        if (pending) return pending;
+        const previous = wishesRef.current;
+        const removing = previous.includes(id);
+        const next = removing ? previous.filter((item) => item !== id) : [...previous, id];
+        wishesRef.current = next;
         setWishes(next);
-        const data = await api<{ ids: string[] }>("/api/wishlist", { method: "POST", body: JSON.stringify({ productId: id }) });
-        setWishes(data.ids);
-        setNotice(removing ? "Removed from favorites." : "Added to favorites.", "normal");
+        const task = api<{ ids: string[] }>("/api/wishlist", {
+          method: "POST",
+          body: JSON.stringify({ productId: id, intent: removing ? "remove" : "add" }),
+        })
+          .then((data) => {
+            setWishes(data.ids);
+            setNotice(removing ? "Removed from favorites." : "Added to favorites.", "normal");
+          })
+          .catch((error) => {
+            wishesRef.current = previous;
+            setWishes(previous);
+            setNotice("Unable to update your wishlist. Please try again.", "error");
+            throw error;
+          })
+          .finally(() => {
+            wishInflight.current.delete(id);
+          });
+        wishInflight.current.set(id, task);
+        return task;
       },
       addToCart: async (productId) => {
         if (!requireAuth("add items to your shopping bag")) return;
@@ -382,6 +421,7 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
     removeFromCart,
     updateCartQuantity,
     wishes,
+    wishesReady,
     productCalls,
     refreshCalls,
     notice,

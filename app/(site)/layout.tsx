@@ -9,6 +9,8 @@ import { UserLiveSync } from "@/components/user-live-sync";
 import { UserVisitTracker } from "@/components/user-visit-tracker";
 import { LoadingGateProvider } from "@/components/loading-gate";
 import { ResponsiveProvider } from "@/components/responsive-provider";
+import { RoutePrefetcher } from "@/components/route-prefetcher";
+import { RouteProgress } from "@/components/route-progress";
 import type { Metadata } from "next";
 
 const Modals = nextDynamic(() => import("@/components/modals").then((mod) => mod.Modals));
@@ -40,6 +42,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <Providers user={null}>
       <ResponsiveProvider>
         <LoadingGateProvider>
+          <RouteProgress />
+          <RoutePrefetcher />
           <AnnouncementBar initial={announcement} />
           <Header brand={settings.brand} />
           <main id="content" className="overflow-x-clip">

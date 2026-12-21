@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,7 @@ export type AdminNavGroup = {
 
 export function AdminNav({ groups }: { groups: AdminNavGroup[] }) {
   const pathname = usePathname() || "/admin";
+  const router = useRouter();
 
   // Links are not prefetched: every prefetch renders the desk layout, which runs
   // the badge counts, and prefetching all of them at once exhausts the small DB pool.
@@ -47,6 +48,8 @@ export function AdminNav({ groups }: { groups: AdminNavGroup[] }) {
                 key={item.href}
                 href={item.href}
                 prefetch={false}
+                onMouseEnter={() => router.prefetch(item.href)}
+                onFocus={() => router.prefetch(item.href)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-3 whitespace-nowrap rounded-sm px-3 py-2 text-sm transition",

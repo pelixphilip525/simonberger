@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { Card } from "@/lib/catalog";
 import { ProductGrid } from "@/components/product-card";
+import { ProductGridSkeleton } from "@/components/product-grid-skeleton";
 import { PageHero } from "@/components/ui";
 import { WorksToolbar } from "@/components/works-toolbar";
 import { cn } from "@/lib/utils";
@@ -62,6 +63,7 @@ export function WorksExplorer({
   const [page, setPage] = useState(initial.page);
   const [query, setQuery] = useState(initial.query);
   const [pending, setPending] = useState(false);
+  const [awaitingUrl, setAwaitingUrl] = useState(false);
   const [, startTransition] = useTransition();
   const requestId = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -155,13 +157,14 @@ export function WorksExplorer({
   }, [load]);
 
   useEffect(() => {
-    if (skipFirst.current) {
+    const qs = window.location.search.replace(/^\?/, "");
+    if (qs && qs !== initial.query) {
       skipFirst.current = false;
+      setAwaitingUrl(true);
+      setPending(true);
+      void load(qs, { replaceUrl: false }).finally(() => setAwaitingUrl(false));
       return;
     }
-  }, []);
-
-  useEffect(() => {
     setTitle(initial.title);
     setText(initial.text);
     setProducts(initial.products);
@@ -169,7 +172,7 @@ export function WorksExplorer({
     setPages(initial.pages);
     setPage(initial.page);
     setQuery(initial.query);
-  }, [initial]);
+  }, [initial, load]);
 
   const onSoftNavigate = useCallback(
     (next: URLSearchParams) => {
@@ -209,8 +212,8 @@ export function WorksExplorer({
         softNavigate={onSoftNavigate}
         queryString={query}
       />
-      <div className={cn("works-explorer__grid", pending && "is-pending")} aria-busy={pending || undefined}>
-        <ProductGrid products={products} />
+      <div className={cn("works-explorer__grid", pending && "is-pending")} aria-busy={pending || awaitingUrl || undefined}>
+        {awaitingUrl ? <ProductGridSkeleton count={8} /> : <ProductGrid products={products} />}
       </div>
       {pages > 1 && (
         <nav className="works-pagination" aria-label="Pagination">

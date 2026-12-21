@@ -13,8 +13,12 @@ export type DeskCounts = {
   subscribers: number;
 };
 
+const COUNTS_TTL_MS = 8_000;
+let countsCache: { value: DeskCounts; expiresAt: number } | null = null;
+
 /** Live counts used by the desk navigation badges and the overview dashboard. */
 export async function getDeskCounts(): Promise<DeskCounts> {
+  if (countsCache && countsCache.expiresAt > Date.now()) return countsCache.value;
   const [
     unreadMessages,
     callRows,
@@ -37,7 +41,7 @@ export async function getDeskCounts(): Promise<DeskCounts> {
     prisma.newsletterSubscriber.count({ where: { active: true } }),
   ]);
 
-  return {
+  const value = {
     unreadMessages,
     callRequests: callRows[0]?.n ?? 0,
     newCommissions,
@@ -48,4 +52,10 @@ export async function getDeskCounts(): Promise<DeskCounts> {
     activeWallets,
     subscribers,
   };
+  countsCache = { value, expiresAt: Date.now() + COUNTS_TTL_MS };
+  return value;
+}
+
+export function invalidateDeskCounts() {
+  countsCache = null;
 }

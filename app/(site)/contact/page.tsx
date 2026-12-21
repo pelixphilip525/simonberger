@@ -1,24 +1,29 @@
-import { prisma } from "@/lib/db";
+import { Suspense } from "react";
 import { getSettings } from "@/lib/settings";
 import { ContactForm } from "@/components/contact-form";
+import { PageTransitionSkeleton } from "@/components/page-transition-skeleton";
 
+export const revalidate = 60;
 export const preferredRegion = "sin1";
 export const metadata = {
   title: "Contact",
   description: "Connect with Simon Berger Studio for artwork acquisitions, bespoke commissions, exhibitions, or general inquiries.",
 };
 
-export default async function ContactPage({ searchParams }: { searchParams: Promise<{ work?: string }> }) {
-  const { work } = await searchParams;
+export default async function ContactPage() {
   const settings = await getSettings();
-  const product = work ? await prisma.product.findUnique({ where: { slug: work } }) : null;
-
   return (
-    <ContactForm
-      productId={product?.id}
-      productTitle={product?.title}
-      initialTopic={product ? "Artwork acquisition" : ""}
-      contact={settings.contact}
-    />
+    <Suspense
+      fallback={
+        <PageTransitionSkeleton
+          kicker="Contact"
+          title="Get in Touch"
+          lede="Connect with the studio for acquisitions, commissions, or general inquiries."
+          variant="form"
+        />
+      }
+    >
+      <ContactForm contact={settings.contact} />
+    </Suspense>
   );
 }

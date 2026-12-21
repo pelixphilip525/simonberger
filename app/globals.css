@@ -267,6 +267,35 @@
     transition: height var(--ease), padding-inline var(--ease), column-gap var(--ease);
   }
 
+  .route-progress {
+    pointer-events: none;
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 80;
+    height: 2px;
+    opacity: 0;
+    transition: opacity 120ms linear;
+  }
+
+  .route-progress.is-active {
+    opacity: 1;
+  }
+
+  .route-progress__bar {
+    display: block;
+    height: 100%;
+    width: 35%;
+    background: var(--teal);
+    transform-origin: left center;
+    animation: route-progress-slide 0.9s ease-in-out infinite;
+  }
+
+  @keyframes route-progress-slide {
+    0% { transform: translateX(-20%) scaleX(0.4); }
+    50% { transform: translateX(120%) scaleX(1); }
+    100% { transform: translateX(280%) scaleX(0.4); }
+  }
+
   .header-logo {
     height: var(--logo-h);
     max-width: var(--logo-max-w);

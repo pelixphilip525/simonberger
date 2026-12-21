@@ -142,6 +142,8 @@ export function Header({ brand }: { brand: BrandSettings }) {
               <Link
                 key={href}
                 href={href}
+                prefetch={false}
+                onPointerDown={() => router.prefetch(href)}
                 onClick={() => setMenu(false)}
                 className={cn(
                   "border-b border-line/70 py-4 font-serif text-[clamp(1.75rem,6vw,2.25rem)] leading-none",
@@ -227,6 +229,7 @@ export function Header({ brand }: { brand: BrandSettings }) {
                   prefetch={false}
                   onMouseEnter={() => router.prefetch(href)}
                   onFocus={() => router.prefetch(href)}
+                  onPointerDown={() => router.prefetch(href)}
                   tabIndex={desktop ? undefined : -1}
                   className={cn(
                     "relative shrink-0 py-1 transition-colors duration-300",

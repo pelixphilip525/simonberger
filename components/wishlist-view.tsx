@@ -6,77 +6,80 @@ import { api } from "@/lib/client";
 import { Icon } from "@/components/icons";
 import { ProductGrid } from "@/components/product-card";
 import { useUi } from "@/components/providers";
+import { readWishlistSnapshot, writeWishlistSnapshot } from "@/lib/wishlist-cache";
+import { resolveWishlistViewState } from "@/lib/wishlist-view-state";
 import type { Card } from "@/lib/catalog";
 
 type SortMode = "recent" | "oldest" | "title-asc" | "title-desc";
 
+type WishlistPayload = {
+  ids: string[];
+  products?: Card[];
+};
+
 export function WishlistView() {
-  const { wishes } = useUi();
+  const { user, sessionReady, wishes, wishesReady } = useUi();
   const [catalog, setCatalog] = useState<Record<string, Card>>({});
-  const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [sort, setSort] = useState<SortMode>("recent");
   const catalogRef = useRef(catalog);
+  const requestId = useRef(0);
   catalogRef.current = catalog;
 
-  const loadMissing = useCallback(async (ids: string[]) => {
-    setFailed(false);
-    const needed = ids.filter((id) => !catalogRef.current[id]);
-    if (needed.length) {
-      let hadError = false;
-      const cards = await Promise.all(
-        needed.map((id) =>
-          api<Card>(`/api/products/id/${id}`).catch(() => {
-            hadError = true;
-            return null;
-          }),
-        ),
-      );
-      const valid = cards.filter((item): item is Card => Boolean(item));
-      if (hadError && valid.length === 0) {
-        setFailed(true);
-        setReady(true);
-        return;
-      }
-      setCatalog((prev) => {
-        const next = { ...prev };
-        for (const card of valid) {
-          next[card.id] = card;
-        }
-        return next;
-      });
-    }
-    setReady(true);
+  const applyProducts = useCallback((products: Card[]) => {
+    setCatalog((prev) => {
+      const next = { ...prev };
+      for (const card of products) next[card.id] = card;
+      return next;
+    });
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const ids = wishes ?? [];
+  const loadWishlist = useCallback(async () => {
+    const id = ++requestId.current;
+    setFailed(false);
 
-    if (!ready && ids.length === 0) {
-      const timer = window.setTimeout(() => {
-        if (!cancelled) loadMissing([]).catch(() => undefined);
-      }, 100);
-      return () => {
-        cancelled = true;
-        window.clearTimeout(timer);
-      };
+    if (!user) {
+      const ids = wishes ?? [];
+      const needed = ids.filter((productId) => !catalogRef.current[productId]);
+      if (!needed.length) return;
+      const cards = await Promise.all(
+        needed.map((productId) => api<Card>(`/api/products/id/${productId}`).catch(() => null)),
+      );
+      if (id !== requestId.current) return;
+      const valid = cards.filter((item): item is Card => Boolean(item));
+      if (!valid.length && needed.length) {
+        setFailed(true);
+        return;
+      }
+      applyProducts(valid);
+      return;
     }
 
-    loadMissing(ids).catch(() => {
-      if (!cancelled) {
-        setFailed(true);
-        setReady(true);
-      }
-    });
+    const snapshot = readWishlistSnapshot(user.id);
+    if (snapshot?.products.length) applyProducts(snapshot.products);
 
+    try {
+      const data = await api<WishlistPayload>("/api/wishlist?view=full");
+      if (id !== requestId.current) return;
+      const products = Array.isArray(data.products) ? data.products : [];
+      applyProducts(products);
+      writeWishlistSnapshot(user.id, data.ids || [], products);
+      if ((data.ids || []).length > 0 && products.length === 0) setFailed(true);
+    } catch {
+      if (id !== requestId.current) return;
+      if (!snapshot?.products.length) setFailed(true);
+    }
+  }, [applyProducts, user, wishes]);
+
+  useEffect(() => {
+    if (!sessionReady || !wishesReady) return;
+    void loadWishlist();
     return () => {
-      cancelled = true;
+      requestId.current += 1;
     };
-  }, [wishes, ready, loadMissing]);
+  }, [sessionReady, wishesReady, wishes, loadWishlist]);
 
   const wishIds = wishes ?? [];
-
   const products = useMemo(() => {
     const base = wishIds.map((id) => catalog[id]).filter((item): item is Card => Boolean(item));
     if (sort === "recent") return [...base].reverse();
@@ -85,7 +88,15 @@ export function WishlistView() {
     return [...base].sort((a, b) => b.title.localeCompare(a.title));
   }, [wishIds, catalog, sort]);
 
-  if (!ready || (wishIds.length > 0 && products.length === 0 && !failed)) {
+  const view = resolveWishlistViewState({
+    sessionReady,
+    wishesReady,
+    wishCount: wishIds.length,
+    productCount: products.length,
+    failed,
+  });
+
+  if (view === "loading") {
     return (
       <div className="wishlist-skeletons" aria-label="Loading wishlist" aria-busy="true">
         {[0, 1, 2].map((key) => (
@@ -100,7 +111,7 @@ export function WishlistView() {
     );
   }
 
-  if (failed && products.length === 0) {
+  if (view === "error") {
     return (
       <section className="wishlist-empty" role="alert">
         <span className="wishlist-empty__icon" aria-hidden>
@@ -112,8 +123,7 @@ export function WishlistView() {
           type="button"
           className="wishlist-empty__primary"
           onClick={() => {
-            setReady(false);
-            loadMissing(wishIds).catch(() => undefined);
+            void loadWishlist();
           }}
         >
           <span>Try Again</span>
@@ -122,7 +132,7 @@ export function WishlistView() {
     );
   }
 
-  if (wishIds.length === 0 || products.length === 0) {
+  if (view === "empty") {
     return (
       <section className="wishlist-empty" aria-labelledby="wishlist-empty-heading">
         <div className="wishlist-empty__texture" aria-hidden />
