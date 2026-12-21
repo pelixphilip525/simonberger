@@ -1,0 +1,330 @@
+/* Studio desk colour theme. Rules apply only while /admin is open. */
+
+html[data-admin-theme="dark"] {
+  color-scheme: dark;
+  --tw-ring-offset-color: #121816;
+  --ivory: #121816;
+  --sand: #232c29;
+  --ink: #ece8e2;
+  --teal: #7eb8b0;
+  --line: #31403b;
+  --stone: #a8a39b;
+  --admin-bg: #121816;
+  --admin-card: #1b2320;
+  --admin-raised: #222c28;
+  --admin-muted: #2a3531;
+  --admin-ink: #ece8e2;
+  --admin-stone: #a8a39b;
+  --admin-line: #31403b;
+  --admin-teal: #8fbfb6;
+  --admin-teal-fill: #1f6a63;
+  --admin-danger: #e3a099;
+  --admin-danger-bg: #3a2422;
+  --admin-attention: #d4b483;
+  --admin-attention-bg: #3a3224;
+  --admin-success: #9dccb0;
+  --admin-success-bg: #1e3329;
+}
+
+html[data-admin-theme="dark"] body {
+  background-color: var(--admin-bg);
+  color: var(--admin-ink);
+}
+
+html[data-admin-theme="dark"] .admin-desk,
+html[data-admin-theme="dark"] .admin-login {
+  background-color: var(--admin-bg);
+  color: var(--admin-ink);
+}
+
+html[data-admin-theme="dark"] .admin-desk__aside {
+  background-color: #0e2421;
+}
+
+html[data-admin-theme="dark"] .field {
+  border-color: var(--admin-line);
+  background: var(--admin-card);
+  color: var(--admin-ink);
+}
+
+html[data-admin-theme="dark"] .field:focus {
+  border-color: var(--admin-teal);
+}
+
+html[data-admin-theme="dark"] .field:disabled {
+  background: var(--admin-muted);
+  color: var(--admin-stone);
+}
+
+html[data-admin-theme="dark"] .label {
+  color: var(--admin-stone);
+}
+
+html[data-admin-theme="dark"] .studio-toast {
+  border-color: var(--admin-line);
+  background: var(--admin-card);
+  color: var(--admin-ink);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+html[data-admin-theme="dark"] .studio-toast__text {
+  color: var(--admin-ink);
+}
+
+html[data-admin-theme="dark"] .studio-toast__close {
+  color: var(--admin-stone);
+}
+
+html[data-admin-theme="dark"] .studio-toast__close:hover {
+  background: var(--admin-muted);
+  color: var(--admin-ink);
+}
+
+html[data-admin-theme="dark"] .studio-toast__track {
+  background: var(--admin-muted);
+}
+
+/* Tailwind tokens used by the desk */
+html[data-admin-theme="dark"] .bg-ivory,
+html[data-admin-theme="dark"] .hover\:bg-ivory\/70:hover,
+html[data-admin-theme="dark"] .hover\:bg-ivory\/60:hover,
+html[data-admin-theme="dark"] .hover\:bg-ivory\/30:hover {
+  background-color: var(--admin-bg);
+}
+
+html[data-admin-theme="dark"] .bg-ivory\/60,
+html[data-admin-theme="dark"] .bg-ivory\/50,
+html[data-admin-theme="dark"] .bg-ivory\/40,
+html[data-admin-theme="dark"] .bg-ivory\/30 {
+  background-color: rgb(18 24 22 / 0.72);
+}
+
+html[data-admin-theme="dark"] .bg-card,
+html[data-admin-theme="dark"] .bg-white {
+  background-color: var(--admin-card);
+}
+
+html[data-admin-theme="dark"] .bg-sand,
+html[data-admin-theme="dark"] .bg-sand\/50,
+html[data-admin-theme="dark"] .bg-sand\/40 {
+  background-color: var(--admin-raised);
+}
+
+html[data-admin-theme="dark"] .bg-line\/60,
+html[data-admin-theme="dark"] .bg-stone\/10,
+html[data-admin-theme="dark"] .hover\:bg-stone\/20:hover {
+  background-color: var(--admin-muted);
+}
+
+html[data-admin-theme="dark"] .text-ink,
+html[data-admin-theme="dark"] .hover\:text-ink:hover {
+  color: var(--admin-ink);
+}
+
+html[data-admin-theme="dark"] .text-stone,
+html[data-admin-theme="dark"] .placeholder\:text-stone\/70::placeholder {
+  color: var(--admin-stone);
+}
+
+html[data-admin-theme="dark"] .text-teal,
+html[data-admin-theme="dark"] .hover\:text-teal:hover {
+  color: var(--admin-teal);
+}
+
+html[data-admin-theme="dark"] .border-line,
+html[data-admin-theme="dark"] .border-line\/80,
+html[data-admin-theme="dark"] .border-line\/70,
+html[data-admin-theme="dark"] .divide-line > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--admin-line);
+}
+
+html[data-admin-theme="dark"] .bg-teal,
+html[data-admin-theme="dark"] .hover\:bg-teal-2:hover {
+  background-color: var(--admin-teal-fill);
+}
+
+html[data-admin-theme="dark"] .admin-desk__aside.bg-teal {
+  background-color: #0e2421;
+}
+
+html[data-admin-theme="dark"] .bg-teal\/10,
+html[data-admin-theme="dark"] .bg-teal\/5,
+html[data-admin-theme="dark"] .hover\:bg-teal\/5:hover {
+  background-color: rgb(143 191 182 / 0.12);
+}
+
+html[data-admin-theme="dark"] .border-teal,
+html[data-admin-theme="dark"] .hover\:border-teal:hover,
+html[data-admin-theme="dark"] .hover\:border-ink:hover,
+html[data-admin-theme="dark"] .border-teal\/35,
+html[data-admin-theme="dark"] .border-teal\/30,
+html[data-admin-theme="dark"] .border-teal\/20 {
+  border-color: var(--admin-teal);
+}
+
+html[data-admin-theme="dark"] .text-line {
+  color: var(--admin-line);
+}
+
+/* Shared hardcoded desk surfaces */
+html[data-admin-theme="dark"] .bg-\[\#FAF7F3\],
+html[data-admin-theme="dark"] .bg-\[\#FCFAF7\],
+html[data-admin-theme="dark"] .bg-\[\#F5F7F2\],
+html[data-admin-theme="dark"] .bg-\[\#F0F3EA\],
+html[data-admin-theme="dark"] .bg-\[\#F0F2EC\],
+html[data-admin-theme="dark"] .bg-\[\#F3EFE8\],
+html[data-admin-theme="dark"] .hover\:bg-\[\#FAF7F3\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#F0F3EA\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#F0F2EC\]:hover {
+  background-color: var(--admin-card);
+}
+
+html[data-admin-theme="dark"] .bg-\[\#EAE6E1\],
+html[data-admin-theme="dark"] .bg-\[\#EAE6DF\],
+html[data-admin-theme="dark"] .bg-\[\#EAE6DF\]\/80,
+html[data-admin-theme="dark"] .bg-\[\#EAE6DF\]\/70,
+html[data-admin-theme="dark"] .bg-\[\#DEDAD4\],
+html[data-admin-theme="dark"] .bg-\[\#D7D2CC\],
+html[data-admin-theme="dark"] .bg-\[\#C8C3B9\],
+html[data-admin-theme="dark"] .bg-\[\#ECEAE6\],
+html[data-admin-theme="dark"] .bg-\[\#ECE7DF\],
+html[data-admin-theme="dark"] .bg-\[\#EEECE3\],
+html[data-admin-theme="dark"] .bg-\[\#F0EDE7\],
+html[data-admin-theme="dark"] .bg-\[\#F0EBE4\],
+html[data-admin-theme="dark"] .hover\:bg-\[\#EAE6DF\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#E5E2D9\]:hover {
+  background-color: var(--admin-muted);
+}
+
+html[data-admin-theme="dark"] .bg-\[\#E9EDE6\],
+html[data-admin-theme="dark"] .bg-\[\#DFE9D8\],
+html[data-admin-theme="dark"] .bg-\[\#E5EBDF\],
+html[data-admin-theme="dark"] .bg-\[\#E9EDE3\],
+html[data-admin-theme="dark"] .bg-\[\#E5E9DD\],
+html[data-admin-theme="dark"] .bg-\[\#DFEDE3\],
+html[data-admin-theme="dark"] .bg-\[\#E4EDE7\],
+html[data-admin-theme="dark"] .hover\:bg-\[\#E9EDE6\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#DCE5D6\]:hover,
+html[data-admin-theme="dark"] .group:hover .group-hover\:bg-\[\#DCE5D6\] {
+  background-color: var(--admin-success-bg);
+}
+
+html[data-admin-theme="dark"] .bg-\[\#FAF0EC\],
+html[data-admin-theme="dark"] .bg-\[\#F1E5E1\],
+html[data-admin-theme="dark"] .bg-\[\#FBF5F3\],
+html[data-admin-theme="dark"] .bg-\[\#F0E4E1\],
+html[data-admin-theme="dark"] .hover\:bg-\[\#FAF0EC\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-\[\#FBF5F3\]:hover,
+html[data-admin-theme="dark"] .hover\:bg-red-50:hover,
+html[data-admin-theme="dark"] .hover\:bg-rose-50:hover,
+html[data-admin-theme="dark"] .bg-red-50 {
+  background-color: var(--admin-danger-bg);
+}
+
+html[data-admin-theme="dark"] .bg-\[\#EDE6D8\],
+html[data-admin-theme="dark"] .bg-\[\#EFE7D9\],
+html[data-admin-theme="dark"] .bg-\[\#F2E9D8\],
+html[data-admin-theme="dark"] .bg-\[\#F6EFE1\],
+html[data-admin-theme="dark"] .bg-\[\#F6EFE1\]\/55 {
+  background-color: var(--admin-attention-bg);
+}
+
+html[data-admin-theme="dark"] .bg-emerald-50,
+html[data-admin-theme="dark"] .hover\:bg-emerald-100:hover {
+  background-color: var(--admin-success-bg);
+}
+
+html[data-admin-theme="dark"] .bg-\[\#103F38\],
+html[data-admin-theme="dark"] .hover\:bg-\[\#185349\]:hover {
+  background-color: var(--admin-teal-fill);
+}
+
+html[data-admin-theme="dark"] .bg-\[\#0B302A\],
+html[data-admin-theme="dark"] .active\:bg-\[\#0B302A\]:active {
+  background-color: #164e48;
+}
+
+/* Shared hardcoded desk text */
+html[data-admin-theme="dark"] .text-\[\#171917\],
+html[data-admin-theme="dark"] .hover\:text-\[\#171917\]:hover {
+  color: var(--admin-ink);
+}
+
+html[data-admin-theme="dark"] .text-\[\#103F38\],
+html[data-admin-theme="dark"] .hover\:text-\[\#103F38\]:hover,
+html[data-admin-theme="dark"] .hover\:text-\[\#185349\]:hover,
+html[data-admin-theme="dark"] .text-\[\#1F4A3A\],
+html[data-admin-theme="dark"] .text-\[\#245B36\],
+html[data-admin-theme="dark"] .text-emerald-800 {
+  color: var(--admin-teal);
+}
+
+html[data-admin-theme="dark"] .text-\[\#62645F\],
+html[data-admin-theme="dark"] .text-\[\#454945\],
+html[data-admin-theme="dark"] .text-\[\#777A74\],
+html[data-admin-theme="dark"] .text-\[\#8A8C86\],
+html[data-admin-theme="dark"] .placeholder\:text-\[\#777A74\]::placeholder,
+html[data-admin-theme="dark"] .placeholder\:text-\[\#8A8C86\]::placeholder {
+  color: var(--admin-stone);
+}
+
+html[data-admin-theme="dark"] .text-\[\#A33D36\],
+html[data-admin-theme="dark"] .text-\[\#8A3B34\],
+html[data-admin-theme="dark"] .text-\[\#965247\],
+html[data-admin-theme="dark"] .text-red-800,
+html[data-admin-theme="dark"] .text-red-700,
+html[data-admin-theme="dark"] .text-red-900,
+html[data-admin-theme="dark"] .hover\:text-red-700:hover,
+html[data-admin-theme="dark"] .hover\:text-rose-700:hover {
+  color: var(--admin-danger);
+}
+
+html[data-admin-theme="dark"] .text-\[\#6B5428\],
+html[data-admin-theme="dark"] .text-\[\#685333\],
+html[data-admin-theme="dark"] .text-\[\#695025\],
+html[data-admin-theme="dark"] .text-\[\#806331\] {
+  color: var(--admin-attention);
+}
+
+/* Shared hardcoded desk borders */
+html[data-admin-theme="dark"] .border-\[\#DEDAD4\],
+html[data-admin-theme="dark"] .border-\[\#DEDAD4\]\/70,
+html[data-admin-theme="dark"] .border-\[\#D7D2CC\],
+html[data-admin-theme="dark"] .border-\[\#ECE8E2\],
+html[data-admin-theme="dark"] .border-\[\#C8D2C5\],
+html[data-admin-theme="dark"] .hover\:border-\[\#C8D2C5\]:hover,
+html[data-admin-theme="dark"] .divide-\[\#DEDAD4\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--admin-line);
+}
+
+html[data-admin-theme="dark"] .border-\[\#103F38\],
+html[data-admin-theme="dark"] .border-\[\#103F38\]\/15,
+html[data-admin-theme="dark"] .hover\:border-\[\#103F38\]:hover,
+html[data-admin-theme="dark"] .hover\:border-\[\#103F38\]\/60:hover,
+html[data-admin-theme="dark"] .focus\:border-\[\#103F38\]:focus,
+html[data-admin-theme="dark"] .focus-visible\:border-\[\#103F38\]:focus-visible,
+html[data-admin-theme="dark"] .border-l-\[\#103F38\] {
+  border-color: var(--admin-teal);
+}
+
+html[data-admin-theme="dark"] .border-\[\#E4C8C1\],
+html[data-admin-theme="dark"] .border-\[\#E5CFCB\],
+html[data-admin-theme="dark"] .border-red-200,
+html[data-admin-theme="dark"] .hover\:border-red-300:hover,
+html[data-admin-theme="dark"] .hover\:border-\[\#8A3B34\]:hover {
+  border-color: #6d403c;
+}
+
+html[data-admin-theme="dark"] .border-\[\#DCCBA7\] {
+  border-color: #5c4d32;
+}
+
+html[data-admin-theme="dark"] .outline-\[\#103F38\] {
+  outline-color: var(--admin-teal);
+}
+
+html[data-admin-theme="dark"] input,
+html[data-admin-theme="dark"] textarea,
+html[data-admin-theme="dark"] select {
+  color-scheme: dark;
+}

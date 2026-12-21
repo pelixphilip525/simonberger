@@ -4,13 +4,17 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
 import { Button, Field } from "@/components/ui";
+import { AdminThemeToggle } from "@/components/admin/admin-theme";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5">
+    <div className="admin-login relative mx-auto flex min-h-screen max-w-md flex-col justify-center px-5">
+      <div className="absolute right-5 top-6">
+        <AdminThemeToggle tone="plain" />
+      </div>
       <h1 className="font-serif text-5xl">Studio desk</h1>
       <form
         className="mt-6 space-y-4"

@@ -4,6 +4,7 @@ import { requireAdmin, type SessionUser } from "@/lib/auth";
 import { getDeskCounts, type DeskCounts } from "@/lib/admin-counts";
 import { AdminNav, type AdminNavGroup } from "@/components/admin/admin-nav";
 import { AdminAlertBar, AdminLiveSync, AdminToast } from "@/components/admin/admin-alerts";
+import { AdminThemeToggle } from "@/components/admin/admin-theme";
 import { OfflineError, isDbConnectionError, toOfflineError } from "@/lib/db-errors";
 
 export const dynamic = "force-dynamic";
@@ -61,13 +62,16 @@ export default async function DeskLayout({ children }: { children: React.ReactNo
   ];
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-ivory text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="flex min-w-0 flex-col gap-7 bg-teal px-4 py-5 text-ivory lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:px-5 lg:py-7 [scrollbar-color:rgba(255,255,255,0.22)_transparent] [scrollbar-width:thin]">
+    <div className="admin-desk min-h-screen overflow-x-clip bg-ivory text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      <aside className="admin-desk__aside flex min-w-0 flex-col gap-7 bg-teal px-4 py-5 text-ivory lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:px-5 lg:py-7 [scrollbar-color:rgba(255,255,255,0.22)_transparent] [scrollbar-width:thin]">
         <div className="min-w-0 border-b border-white/10 pb-5">
           <Link href="/admin" className="font-serif text-[1.65rem] leading-none tracking-[-0.02em] text-white">
             Studio desk
           </Link>
           <p className="mt-2 truncate text-xs text-mist/80">{admin.email}</p>
+          <div className="mt-4">
+            <AdminThemeToggle />
+          </div>
         </div>
 
         <AdminNav groups={groups} />
