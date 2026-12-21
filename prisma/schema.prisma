@@ -162,6 +162,7 @@ model Product {
   @@index([categoryId])
   @@index([published, featured])
   @@index([availability])
+  @@index([published, availability, sortOrder])
 }
 
 model ProductImage {

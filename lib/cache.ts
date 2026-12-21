@@ -23,3 +23,9 @@ export function invalidateCache(prefix?: string) {
     if (key.startsWith(prefix)) store.delete(key);
   }
 }
+
+export function invalidatePromotionCaches() {
+  invalidateCache("promo:");
+  invalidateCache("catalog:");
+  invalidateCache("engine:");
+}

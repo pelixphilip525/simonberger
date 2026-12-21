@@ -29,7 +29,25 @@ export function isCallSlotPast(preferredDate: string, preferredTime: string) {
  * Move overdue REQUESTED/CONFIRMED calls forward by 3 days until their slot is in the future.
  * Returns how many rows were updated.
  */
+const RESCHEDULE_TTL_MS = 60_000;
+let lastRescheduleAt = 0;
+let rescheduleInflight: Promise<number> | null = null;
+
 export async function rescheduleOverdueCalls() {
+  if (rescheduleInflight) return rescheduleInflight;
+  if (Date.now() - lastRescheduleAt < RESCHEDULE_TTL_MS) return 0;
+  rescheduleInflight = rescheduleOverdueCallsNow()
+    .then((updated) => {
+      lastRescheduleAt = Date.now();
+      return updated;
+    })
+    .finally(() => {
+      rescheduleInflight = null;
+    });
+  return rescheduleInflight;
+}
+
+async function rescheduleOverdueCallsNow() {
   const open = await prisma.$queryRaw<
     { id: string; preferredDate: string; preferredTime: string }[]
   >`

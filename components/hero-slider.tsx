@@ -20,6 +20,7 @@ export function HeroSlider({
   const { markHeroReady } = useLoadingGate();
   const [videoReady, setVideoReady] = useState(false);
   const [usePosterOnly, setUsePosterOnly] = useState(false);
+  const [allowVideo, setAllowVideo] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const signaled = useRef(false);
 
@@ -36,7 +37,23 @@ export function HeroSlider({
   }, []);
 
   useEffect(() => {
-    if (!videoKey || usePosterOnly) return;
+    if (!videoKey) return;
+    let idleId = 0;
+    let timeoutId = 0;
+    const start = () => setAllowVideo(true);
+    if (typeof window.requestIdleCallback === "function") {
+      idleId = window.requestIdleCallback(start, { timeout: 1200 });
+    } else {
+      timeoutId = window.setTimeout(start, 350);
+    }
+    return () => {
+      if (idleId && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
+      if (timeoutId) window.clearTimeout(timeoutId);
+    };
+  }, [videoKey]);
+
+  useEffect(() => {
+    if (!videoKey || usePosterOnly || !allowVideo) return;
 
     const el = videoRef.current;
     if (!el) return;
@@ -67,6 +84,7 @@ export function HeroSlider({
     el.addEventListener("error", onError);
 
     if (el.readyState >= 2) onReady();
+    else el.load();
 
     const tryPlay = () => {
       el.muted = true;
@@ -99,9 +117,9 @@ export function HeroSlider({
       el.removeEventListener("playing", onReady);
       el.removeEventListener("error", onError);
     };
-  }, [videoKey, usePosterOnly]);
+  }, [videoKey, usePosterOnly, allowVideo]);
 
-  const showVideo = Boolean(videoKey) && !usePosterOnly;
+  const showVideo = Boolean(videoKey) && !usePosterOnly && allowVideo;
 
   return (
     <section
@@ -125,7 +143,7 @@ export function HeroSlider({
           muted
           loop
           playsInline
-          preload="metadata"
+          preload="none"
           poster={image.src}
           aria-hidden
         >

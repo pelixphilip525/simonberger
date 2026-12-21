@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { randomBytes, createHash } from "crypto";
@@ -83,7 +84,7 @@ export async function clearSession() {
   jar.delete(COOKIE);
 }
 
-export async function getSession(): Promise<SessionUser | null> {
+export const getSession = cache(async (): Promise<SessionUser | null> => {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
   if (!token) return null;
@@ -94,11 +95,28 @@ export async function getSession(): Promise<SessionUser | null> {
     if (!sid) return null;
     const session = await prisma.session.findUnique({
       where: { id: sid },
-      include: { user: true },
+      select: {
+        id: true,
+        userId: true,
+        expiresAt: true,
+        revokedAt: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            phone: true,
+            avatarUrl: true,
+            emailVerifiedAt: true,
+            suspendedAt: true,
+          },
+        },
+      },
     });
     if (!session || session.revokedAt || session.expiresAt < new Date()) return null;
     if (session.userId !== payload.sub) return null;
-    if (await isSuspended(session.userId)) return null;
+    if (session.user.suspendedAt) return null;
     return {
       id: session.user.id,
       email: session.user.email,
@@ -116,7 +134,7 @@ export async function getSession(): Promise<SessionUser | null> {
     }
     return null;
   }
-}
+});
 
 export async function requireUser() {
   try {

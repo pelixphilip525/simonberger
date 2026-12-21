@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db";
+import { cached } from "@/lib/cache";
 import { evaluateWithContext, type EngineContext } from "./engine";
+import { effectivePromotionStatus } from "./time";
 import type { EvaluationInput, EvaluationResult, PromotionRecord } from "./types";
 
 function mapPromotion(row: {
@@ -48,12 +50,16 @@ export async function loadPromotionsForEvaluation(includeDraft = false): Promise
   const statuses = includeDraft
     ? ["DRAFT", "SCHEDULED", "ACTIVE", "PAUSED"]
     : ["SCHEDULED", "ACTIVE"];
-  const rows = await prisma.promotion.findMany({
-    where: { status: { in: statuses } },
-    include: { products: true },
-    orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
-  });
-  return rows.map(mapPromotion);
+  const loader = async () => {
+    const rows = await prisma.promotion.findMany({
+      where: { status: { in: statuses } },
+      include: { products: true },
+      orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+    });
+    return rows.map(mapPromotion);
+  };
+  if (includeDraft) return loader();
+  return cached("promo:eval:live", 20_000, loader);
 }
 
 export async function buildEngineContext(userId?: string | null): Promise<EngineContext> {
@@ -65,11 +71,13 @@ export async function buildEngineContext(userId?: string | null): Promise<Engine
   const redemptionCounts: Record<string, number> = {};
   const userRedemptionCounts: Record<string, number> = {};
 
-  const redemptions = await prisma.promotionRedemption.groupBy({
-    by: ["promotionId"],
-    where: { status: "APPLIED", promotionId: { not: null } },
-    _count: true,
-  });
+  const redemptions = await cached("engine:redemption-counts", 20_000, () =>
+    prisma.promotionRedemption.groupBy({
+      by: ["promotionId"],
+      where: { status: "APPLIED", promotionId: { not: null } },
+      _count: true,
+    }),
+  );
   for (const r of redemptions) {
     if (r.promotionId) redemptionCounts[r.promotionId] = r._count;
   }
@@ -165,6 +173,37 @@ export async function evaluateAcquisitionBenefits(input: EvaluationInput): Promi
 export async function getPublicAnnouncement(now = new Date()) {
   const result = await evaluateAcquisitionBenefits({ userId: null, lines: [], now });
   return result.announcement;
+}
+
+export type PublicAnnouncement = {
+  message: string;
+  href: string | null;
+  promotionId: string;
+};
+
+/** Cheap public announcement lookup for the site chrome. */
+export async function getCachedAnnouncement(_now = new Date()): Promise<PublicAnnouncement | null> {
+  return cached("promo:announcement", 20_000, async () => {
+    const promos = await prisma.promotion.findMany({
+      where: { showAnnouncement: true, status: { in: ["ACTIVE", "SCHEDULED"] } },
+      orderBy: { priority: "desc" },
+      select: {
+        id: true,
+        status: true,
+        startAt: true,
+        endAt: true,
+        announcementMessage: true,
+        announcementHref: true,
+      },
+    });
+    const live = promos.find((p) => effectivePromotionStatus(p.status, new Date(), p.startAt, p.endAt) === "ACTIVE");
+    if (!live?.announcementMessage) return null;
+    return {
+      message: live.announcementMessage,
+      href: live.announcementHref,
+      promotionId: live.id,
+    };
+  });
 }
 
 export async function getHomepageBenefitCards() {

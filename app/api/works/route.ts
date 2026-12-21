@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { releaseExpiredReservations } from "@/lib/checkout";
-import { cardInclude, toCard } from "@/lib/catalog";
+import { cardListInclude, toCard } from "@/lib/catalog";
 import { withCataloguePricing } from "@/lib/catalog-pricing";
 import { getSession } from "@/lib/auth";
 import { buildWorksOrder, buildWorksWhere, oneParam } from "@/lib/works-query";
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
       prisma.product.count({ where }),
       prisma.product.findMany({
         where,
-        include: cardInclude,
+        include: cardListInclude,
         orderBy: buildWorksOrder(oneParam(params.sort)),
         skip: (page - 1) * pageSize,
         take: pageSize,

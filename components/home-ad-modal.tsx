@@ -299,7 +299,7 @@ export function HomeAdModal({ ads = HOME_ADS, signedIn = false }: { ads?: HomeAd
                         inert={!selected}
                       >
                         <div className="home-ad-modal__banner">
-                          <img src={ad.bannerImage} alt={selected ? ad.bannerAlt : ""} />
+                          {selected ? <img src={ad.bannerImage} alt={ad.bannerAlt} /> : null}
                         </div>
                         <div className="home-ad-modal__copy">
                           <h2 id={selected ? titleId : undefined} className="home-ad-modal__title">

@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { evaluateWithContext, type EngineContext } from "@/lib/acquisition-benefits/engine";
 import { jsonError } from "@/lib/utils";
+import { invalidatePromotionCaches } from "@/lib/cache";
 import { randomUUID } from "crypto";
 
 export const dynamic = "force-dynamic";
@@ -126,6 +127,7 @@ export async function POST(request: Request) {
         reason: typeof body.reason === "string" ? body.reason : null,
       },
     });
+    invalidatePromotionCaches();
     return NextResponse.json({ promotion: updated });
   }
 
@@ -189,6 +191,7 @@ export async function POST(request: Request) {
         updatedValues: JSON.parse(JSON.stringify(data)),
       },
     });
+    invalidatePromotionCaches();
     return NextResponse.json({ promotion: updated });
   }
 
@@ -198,6 +201,7 @@ export async function POST(request: Request) {
       create: { id: "default", ...(body.settings as object) },
       update: (body.settings as object) || {},
     });
+    invalidatePromotionCaches();
     return NextResponse.json({ settings });
   }
 
@@ -218,5 +222,6 @@ export async function POST(request: Request) {
       updatedBy: session.email,
     },
   });
+  invalidatePromotionCaches();
   return NextResponse.json({ promotion: created });
 }

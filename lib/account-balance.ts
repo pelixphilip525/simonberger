@@ -79,12 +79,20 @@ export async function ensureBalanceTables() {
 }
 
 export async function getUserBalanceCents(userId: string): Promise<number> {
-  await ensureBalanceTables();
-  const rows = await prisma.$queryRawUnsafe<{ balanceCents: number }[]>(
-    `SELECT "balanceCents" FROM "AccountBalance" WHERE "userId" = $1 LIMIT 1`,
-    userId,
-  );
-  return rows[0]?.balanceCents ?? 0;
+  try {
+    const rows = await prisma.$queryRawUnsafe<{ balanceCents: number }[]>(
+      `SELECT "balanceCents" FROM "AccountBalance" WHERE "userId" = $1 LIMIT 1`,
+      userId,
+    );
+    return rows[0]?.balanceCents ?? 0;
+  } catch {
+    await ensureBalanceTables();
+    const rows = await prisma.$queryRawUnsafe<{ balanceCents: number }[]>(
+      `SELECT "balanceCents" FROM "AccountBalance" WHERE "userId" = $1 LIMIT 1`,
+      userId,
+    );
+    return rows[0]?.balanceCents ?? 0;
+  }
 }
 
 export async function listUserDeposits(userId: string): Promise<BalanceDepositRow[]> {

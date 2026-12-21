@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Icon } from "@/components/icons";
 import { ProgressiveImage } from "@/components/progressive-image";
@@ -16,7 +17,14 @@ export function ProductCard({
   actionMode?: "menu" | "wishlist";
 }) {
   const ui = useUi();
+  const router = useRouter();
   const [pending, setPending] = useState(false);
+  const workHref = `/works/${product.slug}`;
+  const customizeHref = `/works/${product.slug}/customize`;
+  const prefetchWork = () => {
+    router.prefetch(workHref);
+    router.prefetch(customizeHref);
+  };
   const [expandVisible, setExpandVisible] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -122,7 +130,7 @@ export function ProductCard({
       onPointerLeave={onPointerLeave}
     >
       <div className="artwork-card__media">
-        <Link href={`/works/${product.slug}`} className="artwork-card__media-link">
+        <Link href={workHref} prefetch={false} onMouseEnter={prefetchWork} onFocus={prefetchWork} className="artwork-card__media-link">
           {product.image ? (
             <ProgressiveImage src={product.image} alt={product.imageAlt} />
           ) : (
@@ -146,7 +154,10 @@ export function ProductCard({
         <div className="artwork-card__heading">
           <h3 className="artwork-card__title">
             <Link
-              href={`/works/${product.slug}`}
+              href={workHref}
+              prefetch={false}
+              onMouseEnter={prefetchWork}
+              onFocus={prefetchWork}
               className="transition hover:text-[#103F38] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103F38]"
             >
               {product.title}
@@ -190,14 +201,17 @@ export function ProductCard({
               <span className="artwork-card__cta-label">Purchase</span>
             </button>
           ) : (
-            <Link href={`/works/${product.slug}/customize`} className="artwork-card__cta">
+            <Link href={customizeHref} prefetch={false} onMouseEnter={prefetchWork} onFocus={prefetchWork} className="artwork-card__cta">
               <Icon name="sliders" className="artwork-card__cta-icon" />
               <span className="artwork-card__cta-label">Customize</span>
             </Link>
           )}
 
           <Link
-            href={`/works/${product.slug}/customize`}
+            href={customizeHref}
+            prefetch={false}
+            onMouseEnter={prefetchWork}
+            onFocus={prefetchWork}
             className="artwork-card__wish artwork-card__enquire"
             aria-label={`Customize ${product.title} to your requirements`}
             title="Request a customization of this existing work"
@@ -307,6 +321,7 @@ export function ProductCard({
                 {inCart ? (
                   <Link
                     href="/cart"
+                    prefetch={false}
                     role="menuitem"
                     className="artwork-card__menu-item is-active"
                     tabIndex={menuOpen ? 0 : -1}
@@ -332,7 +347,8 @@ export function ProductCard({
                   </button>
                 )}
                 <Link
-                  href={`/works/${product.slug}/customize`}
+                  href={customizeHref}
+                  prefetch={false}
                   role="menuitem"
                   className="artwork-card__menu-item"
                   tabIndex={menuOpen ? 0 : -1}
@@ -343,6 +359,7 @@ export function ProductCard({
                 {callMark ? (
                   <Link
                     href="/account/calls"
+                    prefetch={false}
                     role="menuitem"
                     className={cn(
                       "artwork-card__menu-item is-active",

@@ -1,15 +1,18 @@
+import nextDynamic from "next/dynamic";
 import { getSession } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
+import { getCachedAnnouncement } from "@/lib/acquisition-benefits";
 import { Providers } from "@/components/providers";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
-import { Modals } from "@/components/modals";
 import { AnnouncementBar } from "@/components/announcement-bar";
 import { UserLiveSync } from "@/components/user-live-sync";
 import { UserVisitTracker } from "@/components/user-visit-tracker";
 import { LoadingGateProvider } from "@/components/loading-gate";
 import { ResponsiveProvider } from "@/components/responsive-provider";
 import type { Metadata } from "next";
+
+const Modals = nextDynamic(() => import("@/components/modals").then((mod) => mod.Modals));
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +31,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [session, settings] = await Promise.all([getSession(), getSettings()]);
+  const [session, settings, announcement] = await Promise.all([
+    getSession(),
+    getSettings(),
+    getCachedAnnouncement().catch(() => null),
+  ]);
   const user = session
     ? {
         id: session.id,
@@ -44,7 +51,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <Providers user={user}>
       <ResponsiveProvider>
         <LoadingGateProvider>
-          <AnnouncementBar />
+          <AnnouncementBar initial={announcement} />
           <Header brand={settings.brand} />
           <main id="content" className="overflow-x-clip">
             {children}

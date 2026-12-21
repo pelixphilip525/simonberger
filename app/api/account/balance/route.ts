@@ -6,9 +6,15 @@ import { jsonError } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await getSession();
   if (!session) return jsonError("Sign in to view your account balance.", 401);
+
+  const lite = new URL(request.url).searchParams.get("lite") === "1";
+  if (lite) {
+    const balanceCents = await getUserBalanceCents(session.id);
+    return NextResponse.json({ balanceCents });
+  }
 
   const [balanceCents, deposits, transactions, wallets] = await Promise.all([
     getUserBalanceCents(session.id),

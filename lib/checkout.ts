@@ -12,7 +12,24 @@ const include = {
   },
 } satisfies Prisma.CartInclude;
 
+const RELEASE_TTL_MS = 30_000;
+let lastReleaseAt = 0;
+let releaseInflight: Promise<void> | null = null;
+
 export async function releaseExpiredReservations() {
+  if (releaseInflight) return releaseInflight;
+  if (Date.now() - lastReleaseAt < RELEASE_TTL_MS) return;
+  releaseInflight = releaseExpiredReservationsNow()
+    .then(() => {
+      lastReleaseAt = Date.now();
+    })
+    .finally(() => {
+      releaseInflight = null;
+    });
+  return releaseInflight;
+}
+
+async function releaseExpiredReservationsNow() {
   await prisma.product.updateMany({
     where: {
       reservedUntil: { lt: new Date() },
@@ -29,25 +46,41 @@ export async function releaseExpiredReservations() {
     },
     select: { id: true, reservedOrderId: true },
   });
-  for (const product of held) {
-    if (!product.reservedOrderId) continue;
-    const order = await prisma.order.findUnique({
-      where: { id: product.reservedOrderId },
-      select: { status: true, paymentStatus: true },
+  const orderIds = [...new Set(held.map((product) => product.reservedOrderId).filter((id): id is string => Boolean(id)))];
+  const orders = orderIds.length
+    ? await prisma.order.findMany({
+        where: { id: { in: orderIds } },
+        select: { id: true, status: true, paymentStatus: true },
+      })
+    : [];
+  const orderById = new Map(orders.map((order) => [order.id, order]));
+  const staleIds = held
+    .filter((product) => {
+      if (!product.reservedOrderId) return false;
+      const order = orderById.get(product.reservedOrderId);
+      return (
+        !order ||
+        order.status === "CANCELLED" ||
+        order.paymentStatus === "PAID" ||
+        order.paymentStatus === "REFUNDED" ||
+        order.paymentStatus === "NOT_REQUIRED"
+      );
+    })
+    .map((product) => product.id);
+  if (staleIds.length) {
+    await prisma.product.updateMany({
+      where: { id: { in: staleIds } },
+      data: { reservedUntil: null, reservedOrderId: null },
     });
-    const stale =
-      !order ||
-      order.status === "CANCELLED" ||
-      order.paymentStatus === "PAID" ||
-      order.paymentStatus === "REFUNDED" ||
-      order.paymentStatus === "NOT_REQUIRED";
-    if (stale) {
-      await prisma.product.update({
-        where: { id: product.id },
-        data: { reservedUntil: null, reservedOrderId: null },
-      });
-    }
   }
+}
+
+export async function getExistingCart(userId: string | null, guestKey: string | null) {
+  if (userId) {
+    return prisma.cart.findUnique({ where: { userId }, include });
+  }
+  if (!guestKey) return null;
+  return prisma.cart.findUnique({ where: { guestKey }, include });
 }
 
 export async function getOrCreateCart(userId: string | null, guestKey: string | null) {

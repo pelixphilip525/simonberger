@@ -109,7 +109,7 @@ export function CollectionCard({
         )}
       </div>
 
-      <Link href={href} className="collection-card__link">
+      <Link href={href} prefetch={false} className="collection-card__link">
         <span className="collection-card__caption">
           <span className="collection-card__title">{title}</span>
           {line ? <span className="collection-card__line">{line}</span> : null}

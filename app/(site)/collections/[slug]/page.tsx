@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
-import { cardInclude, toCard } from "@/lib/catalog";
+import { cardListInclude, toCard } from "@/lib/catalog";
 import { withCataloguePricing } from "@/lib/catalog-pricing";
 import { getSession } from "@/lib/auth";
 import { getArchive } from "@/lib/archive";
@@ -79,7 +79,7 @@ async function CollectionCatalog({
     prisma.product.count({ where }),
     prisma.product.findMany({
       where,
-      include: cardInclude,
+      include: cardListInclude,
       orderBy: buildWorksOrder(oneParam(query.sort)),
       skip: (page - 1) * 12,
       take: 12,

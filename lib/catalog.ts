@@ -7,6 +7,12 @@ export const cardInclude = {
   images: { orderBy: { sortOrder: "asc" as const } },
 };
 
+/** Catalogue cards only need the first image. */
+export const cardListInclude = {
+  category: true,
+  images: { orderBy: { sortOrder: "asc" as const }, take: 1 },
+};
+
 export type Card = {
   id: string;
   slug: string;
@@ -89,7 +95,7 @@ export async function searchProducts(query: string, take = 8) {
         { material: { contains: q } },
       ],
     },
-    include: cardInclude,
+    include: cardListInclude,
     take,
     orderBy: [{ featured: "desc" }, { title: "asc" }],
   });

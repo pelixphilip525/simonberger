@@ -1,15 +1,34 @@
+const REQUEST_TIMEOUT_MS = 20_000;
+
 export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const isForm = init?.body instanceof FormData;
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      ...(isForm ? {} : { "Content-Type": "application/json" }),
-      ...(init?.headers || {}),
-    },
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error((data as { error?: string }).error || "Something went wrong.");
-  return data as T;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const upstream = init?.signal;
+  const onAbort = () => controller.abort();
+  upstream?.addEventListener("abort", onAbort);
+
+  try {
+    const response = await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        ...(isForm ? {} : { "Content-Type": "application/json" }),
+        ...(init?.headers || {}),
+      },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error((data as { error?: string }).error || "Something went wrong.");
+    return data as T;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error("The request timed out. Please try again.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    upstream?.removeEventListener("abort", onAbort);
+  }
 }
 
 export type PublicUser = {

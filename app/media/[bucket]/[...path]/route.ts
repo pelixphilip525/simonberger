@@ -8,7 +8,7 @@ export async function GET(request: Request, context: { params: Promise<{ bucket:
   const response = await streamFile(
     bucket as "archive" | "upload",
     parts,
-    bucket === "archive" ? "public, max-age=86400, immutable" : "public, max-age=3600",
+    bucket === "archive" ? "public, max-age=31536000, immutable" : "public, max-age=3600",
     request.headers.get("range"),
   );
   return response || jsonError("Not found.", 404);

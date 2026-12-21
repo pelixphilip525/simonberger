@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatUsd, statusLabel } from "@/lib/utils";
 
-const POLL_MS = 5000;
+const POLL_MS = 15000;
 const TOAST_MS = 9000;
 
 type UserActivityPayload = {

@@ -243,7 +243,7 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
       return;
     }
     try {
-      const data = await api<{ balanceCents: number }>("/api/account/balance");
+      const data = await api<{ balanceCents: number }>("/api/account/balance?lite=1");
       setBalanceCents(typeof data.balanceCents === "number" ? data.balanceCents : 0);
     } catch {
       // Keep previous balance on transient failure

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cached } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
-import { cardInclude, toCard } from "@/lib/catalog";
+import { cardListInclude, toCard } from "@/lib/catalog";
 import { withCataloguePricing } from "@/lib/catalog-pricing";
 import { aboutImages, getArchive } from "@/lib/archive";
 import { mediaUrl } from "@/lib/files";
@@ -77,7 +77,7 @@ function getHomeCatalog() {
     const [rows, collections] = await Promise.all([
       prisma.product.findMany({
         where: { published: true, slug: { in: [...HOME_WORK_SLUGS] }, availability: { not: "ARCHIVED" } },
-        include: cardInclude,
+        include: cardListInclude,
       }),
       prisma.collection.findMany({
         where: { published: true },
@@ -143,6 +143,7 @@ export default async function HomePage() {
 
   return (
     <div className="home-page">
+      <link rel="preload" as="image" href="/videos/hero-poster.webp" />
       <HomeAdModal signedIn={Boolean(session)} />
       <HeroSlider image={{ src: wall, alt: "A framed glass portrait hanging on a sunlit wall" }} video={heroVideo}>
         <h1 className="whitespace-pre-line font-serif text-[clamp(2.85rem,4.8vw,4.85rem)] font-medium leading-[0.94] text-white">
@@ -183,7 +184,7 @@ export default async function HomePage() {
             kicker="Featured works"
             title="Selected Artworks"
             action={
-              <Link href="/works" className="shrink-0 text-sm text-teal">
+              <Link href="/works" prefetch={false} className="shrink-0 text-sm text-teal">
                 View All Works →
               </Link>
             }
@@ -222,7 +223,7 @@ export default async function HomePage() {
                 dimensions — inviting reflection on the delicate relationship between fragility, strength and perception.
               </p>
             </div>
-            <Link href="/process" className="feature-split__link">
+            <Link href="/process" prefetch={false} className="feature-split__link">
               Discover the Process
               <Icon name="arrow" className="feature-split__link-icon" />
             </Link>
@@ -254,7 +255,7 @@ export default async function HomePage() {
             </div>
 
             <div className="commission-feature__cta">
-              <Link href="/commissions/new" className="commission-feature__button">
+              <Link href="/commissions/new" prefetch={false} className="commission-feature__button">
                 Start Your Commission
                 <Icon name="arrowRight" className="commission-feature__button-icon" />
               </Link>
@@ -301,7 +302,7 @@ export default async function HomePage() {
                 Through light, texture and fractured glass, personal inspiration becomes a distinctive artistic
                 expression.
               </p>
-              <Link href="/commissions" className="commission-feature__story-link">
+              <Link href="/commissions" prefetch={false} className="commission-feature__story-link">
                 Discover the Possibilities
                 <Icon name="arrowRight" className="commission-feature__story-icon" />
               </Link>
@@ -332,7 +333,7 @@ export default async function HomePage() {
           <SectionHeading
             kicker="Explore by collection"
             title="Curated Collections"
-            action={<Link href="/collections" className="shrink-0 text-sm text-teal">View All Collections →</Link>}
+            action={<Link href="/collections" prefetch={false} className="shrink-0 text-sm text-teal">View All Collections →</Link>}
           />
           <div className="grid gap-4 md:grid-cols-2 min-[1440px]:grid-cols-4">
             {collections.map((collection) => {
@@ -391,10 +392,10 @@ export default async function HomePage() {
 
       <section className="home-band home-band--cream">
         <div className="page-shell home-band__inner">
-          <SectionHeading kicker="Selected exhibitions" title="From the Archive" action={<Link href="/exhibitions" className="shrink-0 text-sm text-teal">All exhibitions</Link>} />
+          <SectionHeading kicker="Selected exhibitions" title="From the Archive" action={<Link href="/exhibitions" prefetch={false} className="shrink-0 text-sm text-teal">All exhibitions</Link>} />
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {exhibitions.map((entry) => (
-              <Link key={entry.slug} href={`/exhibitions/${entry.slug}`} className="block">
+              <Link key={entry.slug} href={`/exhibitions/${entry.slug}`} prefetch={false} className="block">
                 {entry.images[0]?.src ? (
                   <ProgressiveImage
                     src={entry.images[0].src}

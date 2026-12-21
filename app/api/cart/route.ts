@@ -1,25 +1,18 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { ensureGuestKey, getSession } from "@/lib/auth";
-import { addToCart, getOrCreateCart } from "@/lib/checkout";
+import { getSession } from "@/lib/auth";
+import { addToCart, getExistingCart } from "@/lib/checkout";
 import { toCard } from "@/lib/catalog";
 import { withCataloguePricing } from "@/lib/catalog-pricing";
 import { jsonError, sameOrigin } from "@/lib/utils";
 import { sweepAbandonedCartsNow } from "@/lib/abandoned-carts";
 
-async function identity() {
-  const session = await getSession();
-  const guestKey = session ? null : await ensureGuestKey();
-  return { session, guestKey };
-}
-
 export async function GET() {
-  await sweepAbandonedCartsNow().catch(() => undefined);
+  void sweepAbandonedCartsNow().catch(() => undefined);
   const session = await getSession();
   const { readGuestKey } = await import("@/lib/auth");
   const guestKey = session ? null : await readGuestKey();
   if (!session && !guestKey) return NextResponse.json({ items: [], count: 0 });
-  const cart = await getOrCreateCart(session?.id || null, guestKey);
+  const cart = await getExistingCart(session?.id || null, guestKey);
   const cards = await withCataloguePricing(
     (cart?.items || []).map((item) => toCard(item.product)),
     session?.id ?? null,

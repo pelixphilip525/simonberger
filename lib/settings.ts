@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { prisma } from "@/lib/db";
 
 export type BrandSettings = {
@@ -96,7 +97,7 @@ async function fetchSettingsRows() {
   }
 }
 
-export async function getSettings(): Promise<Settings> {
+export const getSettings = cache(async (): Promise<Settings> => {
   if (cachedSettings && cachedSettings.expiresAt > Date.now()) {
     return cachedSettings.value;
   }
@@ -119,7 +120,7 @@ export async function getSettings(): Promise<Settings> {
     console.warn("SiteSetting query timed out; using cached/default settings.");
     return cachedSettings?.value ?? defaultSettings;
   }
-}
+});
 
 export async function saveSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
   await prisma.siteSetting.upsert({

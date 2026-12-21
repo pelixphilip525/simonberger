@@ -3,43 +3,43 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import type { PublicAnnouncement } from "@/lib/acquisition-benefits/service";
 
 const DISMISS_KEY = "sb_announce_dismiss";
 
-export function AnnouncementBar() {
-  const [message, setMessage] = useState<string | null>(null);
-  const [href, setHref] = useState<string | null>("/acquisition-benefits");
-  const [visible, setVisible] = useState(false);
+export function AnnouncementBar({ initial = null }: { initial?: PublicAnnouncement | null }) {
+  const [message, setMessage] = useState<string | null>(initial?.message ?? null);
+  const [href, setHref] = useState<string | null>(initial?.href || "/acquisition-benefits");
+  const [promotionId, setPromotionId] = useState<string | null>(initial?.promotionId ?? null);
+  const [visible, setVisible] = useState(Boolean(initial?.message));
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch("/api/promotions?mode=announcement", { cache: "no-store" });
-        if (!res.ok) return;
-        const data = await res.json();
-        const ann = data.announcement;
-        if (!ann?.message || cancelled) return;
-        const dismissed = sessionStorage.getItem(DISMISS_KEY);
-        if (dismissed === ann.promotionId) return;
-        setMessage(ann.message);
-        setHref(ann.href || "/acquisition-benefits");
-        setVisible(true);
-        document.documentElement.style.setProperty("--announce-h", "40px");
-      } catch {
-        // ignore
+    if (!initial?.message) {
+      document.documentElement.style.setProperty("--announce-h", "0px");
+      return;
+    }
+    try {
+      const dismissed = sessionStorage.getItem(DISMISS_KEY);
+      if (dismissed === initial.promotionId || dismissed === "1") {
+        setVisible(false);
+        document.documentElement.style.setProperty("--announce-h", "0px");
+        return;
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    } catch {
+      // sessionStorage may be unavailable
+    }
+    setMessage(initial.message);
+    setHref(initial.href || "/acquisition-benefits");
+    setPromotionId(initial.promotionId);
+    setVisible(true);
+    document.documentElement.style.setProperty("--announce-h", "40px");
+  }, [initial]);
 
   if (!visible || !message) return null;
 
   return (
     <div className="announce-bar" role="region" aria-label="Promotional announcement">
-      <Link href={href || "/acquisition-benefits"} className="announce-bar__link">
+      <Link href={href || "/acquisition-benefits"} prefetch={false} className="announce-bar__link">
         <Icon name="gift" className="announce-bar__icon" />
         <span>{message}</span>
         <Icon name="arrowRight" className="announce-bar__arrow" />
@@ -52,7 +52,7 @@ export function AnnouncementBar() {
           setVisible(false);
           document.documentElement.style.setProperty("--announce-h", "0px");
           try {
-            sessionStorage.setItem(DISMISS_KEY, "1");
+            sessionStorage.setItem(DISMISS_KEY, promotionId || "1");
           } catch {
             // ignore
           }

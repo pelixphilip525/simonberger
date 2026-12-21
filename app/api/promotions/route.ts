@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { evaluateAcquisitionBenefits, effectivePromotionStatus } from "@/lib/acquisition-benefits";
+import { evaluateAcquisitionBenefits, effectivePromotionStatus, getCachedAnnouncement } from "@/lib/acquisition-benefits";
 import { jsonError } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -13,19 +13,15 @@ export async function GET(request: Request) {
   const now = new Date();
 
   if (mode === "announcement") {
-    const promos = await prisma.promotion.findMany({
-      where: { showAnnouncement: true, status: { in: ["ACTIVE", "SCHEDULED"] } },
-      orderBy: { priority: "desc" },
-    });
-    const live = promos.find((p) => effectivePromotionStatus(p.status, now, p.startAt, p.endAt) === "ACTIVE");
-    if (!live?.announcementMessage) return NextResponse.json({ announcement: null });
-    return NextResponse.json({
-      announcement: {
-        message: live.announcementMessage,
-        href: live.announcementHref,
-        promotionId: live.id,
+    const announcement = await getCachedAnnouncement(now);
+    return NextResponse.json(
+      { announcement },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=20, stale-while-revalidate=60",
+        },
       },
-    });
+    );
   }
 
   if (mode === "homepage") {

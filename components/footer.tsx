@@ -44,7 +44,7 @@ export function Footer({
             {contact.phone && <p>{contact.phone}</p>}
             {contact.address && <p className="whitespace-pre-line text-stone">{contact.address}</p>}
             {contact.hours && <p className="text-stone">{contact.hours}</p>}
-            <Link href="/contact" className="inline-block pt-2 text-teal">
+            <Link href="/contact" prefetch={false} className="inline-block pt-2 text-teal">
               Contact the studio
             </Link>
           </div>
@@ -62,7 +62,7 @@ export function Footer({
               ["/wishlist", "Wishlist"],
             ].map(([href, label]) => (
               <li key={href}>
-                <Link href={href} className="hover:text-teal">
+                <Link href={href} prefetch={false} className="hover:text-teal">
                   {label}
                 </Link>
               </li>
@@ -81,7 +81,7 @@ export function Footer({
               ["/faq", "FAQ"],
             ].map(([href, label]) => (
               <li key={href}>
-                <Link href={href} className="hover:text-teal">
+                <Link href={href} prefetch={false} className="hover:text-teal">
                   {label}
                 </Link>
               </li>

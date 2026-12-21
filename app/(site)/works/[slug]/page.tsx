@@ -1,7 +1,8 @@
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { cardInclude, toCard } from "@/lib/catalog";
+import { cardInclude, cardListInclude, toCard } from "@/lib/catalog";
 import { withCataloguePricing } from "@/lib/catalog-pricing";
 import { getSession } from "@/lib/auth";
 import { mediaUrl } from "@/lib/files";
@@ -17,12 +18,16 @@ import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
 
+const getPublishedWork = cache(async (slug: string) =>
+  prisma.product.findFirst({
+    where: { slug, published: true },
+    include: { ...cardInclude, category: true },
+  }),
+);
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const product = await prisma.product.findUnique({
-    where: { slug },
-    include: { images: { orderBy: { sortOrder: "asc" }, take: 1 } },
-  });
+  const product = await getPublishedWork(slug);
   if (!product) return { title: "Work" };
   const image = product.images[0];
   return {
@@ -56,23 +61,25 @@ function formatAvailability(availability: string) {
 export default async function WorkPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   await releaseExpiredReservations();
-  const product = await prisma.product.findFirst({
-    where: { slug, published: true },
-    include: { ...cardInclude, category: true },
-  });
+  const product = await getPublishedWork(slug);
   if (!product) notFound();
 
   const [related, session] = await Promise.all([
     prisma.product.findMany({
       where: { published: true, categoryId: product.categoryId, NOT: { id: product.id } },
-      include: cardInclude,
+      include: cardListInclude,
       take: 4,
     }),
     getSession(),
   ]);
 
-  const [card] = await withCataloguePricing([toCard(product)], session?.id ?? null);
-  const relatedCards = await withCataloguePricing(related.map(toCard), session?.id ?? null);
+  const priced = await withCataloguePricing(
+    [toCard(product), ...related.map(toCard)],
+    session?.id ?? null,
+  );
+  const card = priced[0];
+  if (!card) notFound();
+  const relatedCards = priced.slice(1);
   const purchasable = isPurchasable(product);
   const listed = hasListedPrice(product);
   const { medium, frame } = splitMaterial(product.material);

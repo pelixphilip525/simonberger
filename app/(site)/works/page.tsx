@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { cached } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { releaseExpiredReservations } from "@/lib/checkout";
-import { cardInclude, toCard } from "@/lib/catalog";
+import { cardListInclude, toCard } from "@/lib/catalog";
 import { withCataloguePricing } from "@/lib/catalog-pricing";
 import { getSession } from "@/lib/auth";
 import { buildWorksOrder, buildWorksWhere, oneParam } from "@/lib/works-query";
@@ -24,7 +24,7 @@ function getWorksCatalog(params: Record<string, string | string[] | undefined>, 
     const orderBy = buildWorksOrder(oneParam(params.sort));
     const [total, rows, categories] = await Promise.all([
       prisma.product.count({ where }),
-      prisma.product.findMany({ where, include: cardInclude, orderBy, skip: (page - 1) * 12, take: 12 }),
+      prisma.product.findMany({ where, include: cardListInclude, orderBy, skip: (page - 1) * 12, take: 12 }),
       prisma.category.findMany({
         orderBy: { sortOrder: "asc" },
         select: { slug: true, name: true, description: true },

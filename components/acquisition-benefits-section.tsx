@@ -54,7 +54,7 @@ export async function AcquisitionBenefitsSection() {
                 </p>
               ) : null}
               <p className="acq-home__card-text">{card.customerDescription || card.description}</p>
-              <Link href="/acquisition-benefits" className="acq-home__cta">
+              <Link href="/acquisition-benefits" prefetch={false} className="acq-home__cta">
                 Learn more
                 <Icon name="arrowRight" className="h-4 w-4" />
               </Link>
@@ -62,7 +62,7 @@ export async function AcquisitionBenefitsSection() {
           ))}
         </div>
         <div className="acq-home__footer">
-          <Link href="/acquisition-benefits" className="acq-home__all">
+          <Link href="/acquisition-benefits" prefetch={false} className="acq-home__all">
             Discover All Acquisition Benefits
           </Link>
         </div>

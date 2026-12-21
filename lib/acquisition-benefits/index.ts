@@ -5,6 +5,7 @@ export {
   buildEngineContext,
   loadPromotionsForEvaluation,
   getPublicAnnouncement,
+  getCachedAnnouncement,
   getHomepageBenefitCards,
   saveEvaluationSnapshot,
 } from "./service";

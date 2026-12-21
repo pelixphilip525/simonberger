@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Logo } from "@/components/logo";
@@ -36,6 +36,7 @@ const COMPACT_HEADER_MAX = 500;
 
 export function Header({ brand }: { brand: BrandSettings }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, cartCount, wishes, open } = useUi();
   const wishCount = wishes.length;
   const { width: w } = useResponsive();
@@ -223,6 +224,9 @@ export function Header({ brand }: { brand: BrandSettings }) {
                 <Link
                   key={href}
                   href={href}
+                  prefetch={false}
+                  onMouseEnter={() => router.prefetch(href)}
+                  onFocus={() => router.prefetch(href)}
                   tabIndex={desktop ? undefined : -1}
                   className={cn(
                     "relative shrink-0 py-1 transition-colors duration-300",
@@ -244,7 +248,7 @@ export function Header({ brand }: { brand: BrandSettings }) {
             <HeaderSearch overlay={overlay} show={showSearch} hoverClass={hoverIcon} />
 
             {accountHref ? (
-              <Link href={accountHref} className={cn("header-icon grid place-items-center", hoverIcon, !showAccount && "is-collapsed")} aria-label="Account" tabIndex={showAccount ? undefined : -1} aria-hidden={!showAccount}>
+              <Link href={accountHref} prefetch={false} className={cn("header-icon grid place-items-center", hoverIcon, !showAccount && "is-collapsed")} aria-label="Account" tabIndex={showAccount ? undefined : -1} aria-hidden={!showAccount}>
                 <Glyph name="user" />
               </Link>
             ) : (
@@ -255,6 +259,7 @@ export function Header({ brand }: { brand: BrandSettings }) {
 
             <Link
               href="/wishlist"
+              prefetch={false}
               className={cn(
                 "header-icon relative grid place-items-center",
                 hoverIcon,
@@ -276,6 +281,7 @@ export function Header({ brand }: { brand: BrandSettings }) {
 
             <Link
               href="/cart"
+              prefetch={false}
               className={cn(
                 "header-icon relative grid place-items-center",
                 pathname === "/cart"
@@ -296,7 +302,7 @@ export function Header({ brand }: { brand: BrandSettings }) {
               )}
             </Link>
 
-            <Link href="/commissions/new" className="header-cta ml-1 inline-flex lg:ml-3">
+            <Link href="/commissions/new" prefetch={false} className="header-cta ml-1 inline-flex lg:ml-3">
               <span className="hidden min-[500px]:inline">Commission a Work</span>
               <span className="min-[500px]:hidden">Commission</span>
             </Link>
