@@ -2,9 +2,8 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
-import { cardListInclude, toCard } from "@/lib/catalog";
+import { cardListInclude, catalogJoin, toCard } from "@/lib/catalog";
 import { withCataloguePricing } from "@/lib/catalog-pricing";
-import { getSession } from "@/lib/auth";
 import { getArchive } from "@/lib/archive";
 import { buildWorksOrder, buildWorksWhere, oneParam } from "@/lib/works-query";
 import { PageHero } from "@/components/ui";
@@ -13,7 +12,8 @@ import { ProductGridSkeleton } from "@/components/product-grid-skeleton";
 import { ProgressiveImage } from "@/components/progressive-image";
 import Link from "next/link";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
+export const preferredRegion = "sin1";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -75,7 +75,7 @@ async function CollectionCatalog({
   delete where.category;
 
   const page = Math.max(1, Number(oneParam(query.page) || 1));
-  const [total, products, session] = await Promise.all([
+  const [total, products] = await Promise.all([
     prisma.product.count({ where }),
     prisma.product.findMany({
       where,
@@ -83,11 +83,11 @@ async function CollectionCatalog({
       orderBy: buildWorksOrder(oneParam(query.sort)),
       skip: (page - 1) * 12,
       take: 12,
+      ...catalogJoin,
     }),
-    getSession(),
   ]);
   const pages = Math.max(1, Math.ceil(total / 12));
-  const pricedProducts = await withCataloguePricing(products.map(toCard), session?.id ?? null);
+  const pricedProducts = await withCataloguePricing(products.map(toCard), null);
 
   return (
     <WorksExplorer

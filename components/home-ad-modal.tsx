@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { HOME_ADS, HOME_AD_DELAY_MS, HOME_AD_DISMISS_KEY, type HomeAd } from "@/lib/home-ad-modal";
+import { useUi } from "@/components/providers";
 
 function todayKey() {
   const now = new Date();
@@ -74,7 +75,9 @@ function whenPageFullyLoaded(callback: () => void) {
   return () => window.removeEventListener("load", onLoad);
 }
 
-export function HomeAdModal({ ads = HOME_ADS, signedIn = false }: { ads?: HomeAd[]; signedIn?: boolean }) {
+export function HomeAdModal({ ads = HOME_ADS, signedIn }: { ads?: HomeAd[]; signedIn?: boolean }) {
+  const ui = useUi();
+  const signedInNow = signedIn ?? Boolean(ui.user);
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -289,8 +292,8 @@ export function HomeAdModal({ ads = HOME_ADS, signedIn = false }: { ads?: HomeAd
                 <div className="home-ad-modal__stages">
                   {ads.map((ad, index) => {
                     const selected = index === activeIndex;
-                    const href = !signedIn && ad.guestHref ? ad.guestHref : ad.href;
-                    const buttonText = !signedIn && ad.guestButtonText ? ad.guestButtonText : ad.buttonText;
+                    const href = !signedInNow && ad.guestHref ? ad.guestHref : ad.href;
+                    const buttonText = !signedInNow && ad.guestButtonText ? ad.guestButtonText : ad.buttonText;
                     return (
                       <div
                         key={ad.id}

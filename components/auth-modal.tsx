@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons";
 import { AuthForms } from "@/components/auth-forms";
+import { mediaSizes, mediaSrcSet, mediaUrl } from "@/lib/media-url";
 
 export type AuthMode = "login" | "register" | "forgot";
 
@@ -78,7 +79,9 @@ export function AuthModal({
 
         <div className="auth-modal-brand">
           <img
-            src="/media/archive/logo/logo.png"
+            src={mediaUrl("archive/logo/logo.png")}
+            srcSet={mediaSrcSet(mediaUrl("archive/logo/logo.png"))}
+            sizes={mediaSizes("logo")}
             alt="Simon Berger Glass Art"
             className="auth-modal-logo"
             width={240}

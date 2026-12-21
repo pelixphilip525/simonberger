@@ -49,6 +49,7 @@ export type ProductCallMark = {
 
 type UiValue = {
   user: PublicUser | null;
+  sessionReady: boolean;
   setUser: (user: PublicUser | null) => void;
   modal: ModalState;
   open: (modal: ModalState) => void;
@@ -88,6 +89,7 @@ const WISH_KEY = "sb_wishlist";
 
 export function Providers({ user: initialUser, children }: { user: PublicUser | null; children: React.ReactNode }) {
   const [user, setUser] = useState(initialUser);
+  const [sessionReady, setSessionReady] = useState(Boolean(initialUser));
   const [modal, setModal] = useState<ModalState>({ name: "none" });
   const [cartItems, setCartItems] = useState<CartLine[]>([]);
   const [balanceCents, setBalanceCents] = useState<number>(0);
@@ -211,9 +213,27 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
 
   useEffect(() => {
     setUser(initialUser);
+    if (initialUser) setSessionReady(true);
   }, [initialUser]);
 
   useEffect(() => {
+    if (initialUser) return;
+    let cancelled = false;
+    api<{ user: PublicUser | null }>("/api/auth/session")
+      .then((data) => {
+        if (!cancelled) setUser(data.user);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setSessionReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialUser]);
+
+  useEffect(() => {
+    if (!sessionReady) return;
     const stored = window.localStorage.getItem(WISH_KEY);
     const local = stored ? (JSON.parse(stored) as string[]) : [];
     if (user) {
@@ -235,7 +255,7 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
       setWishes(local);
     }
     refreshCart().catch(() => undefined);
-  }, [user, refreshCart]);
+  }, [user, refreshCart, sessionReady]);
 
   const refreshBalance = useCallback(async () => {
     if (!user) {
@@ -310,6 +330,7 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
 
     return {
       user,
+      sessionReady,
       setUser,
       modal,
       open: setModal,
@@ -349,6 +370,7 @@ export function Providers({ user: initialUser, children }: { user: PublicUser | 
     };
   }, [
     user,
+    sessionReady,
     modal,
     cartItems,
     cartCount,

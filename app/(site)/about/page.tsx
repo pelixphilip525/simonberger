@@ -5,7 +5,8 @@ import { ArtistFilmsSection } from "@/components/artist-films";
 import { Icon } from "@/components/icons";
 import { ProgressiveImage } from "@/components/progressive-image";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+export const preferredRegion = "sin1";
 export const metadata = {
   title: "About",
   description: "About Simon Berger — contemporary glass portraits and sculptures created through controlled impact.",

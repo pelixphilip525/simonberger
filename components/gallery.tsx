@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ProgressiveImage } from "@/components/progressive-image";
+import { mediaSizes } from "@/lib/media-url";
 
 export type GalleryImage = { src: string; alt: string; credit?: string | null };
 
@@ -182,6 +183,7 @@ export function Gallery({
             alt={current.alt}
             className="work-gallery__img"
             loading="eager"
+            sizes={mediaSizes("gallery")}
             draggable={false}
           />
 

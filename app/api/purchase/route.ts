@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { invalidateCatalogCaches } from "@/lib/cache";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { deductBalanceForPurchase } from "@/lib/account-balance";
@@ -222,6 +223,7 @@ export async function POST(request: Request) {
         .catch(() => undefined);
     }
 
+    invalidateCatalogCaches();
     revalidatePath("/");
     revalidatePath("/works");
     revalidatePath(`/works/${product.slug}`);

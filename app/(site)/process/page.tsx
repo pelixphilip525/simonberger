@@ -4,7 +4,8 @@ import { getProcessArtistFilms } from "@/lib/artist-films";
 import { Icon } from "@/components/icons";
 import { ProcessGallery, type ProcessPhoto } from "@/components/process-gallery";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+export const preferredRegion = "sin1";
 export const metadata = {
   title: "Process",
   description: "From Impact to Image — Simon Berger's controlled glass-fracturing process in the studio.",

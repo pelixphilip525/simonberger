@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db";
 import { mediaUrl } from "@/lib/files";
 import { Icon } from "@/components/icons";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
+export const preferredRegion = "sin1";
 export const metadata = {
   title: "Commissions",
   description:

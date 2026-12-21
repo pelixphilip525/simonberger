@@ -1,5 +1,4 @@
 import nextDynamic from "next/dynamic";
-import { getSession } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { getCachedAnnouncement } from "@/lib/acquisition-benefits";
 import { Providers } from "@/components/providers";
@@ -14,7 +13,9 @@ import type { Metadata } from "next";
 
 const Modals = nextDynamic(() => import("@/components/modals").then((mod) => mod.Modals));
 
-export const dynamic = "force-dynamic";
+/** Public chrome is cacheable. Account identity is loaded by the client from a private API. */
+export const revalidate = 60;
+export const preferredRegion = "sin1";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings();
@@ -25,30 +26,18 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title,
       description: settings.homepage.heroText.replace(/\s+/g, " "),
-      images: [{ url: "/media/archive/WORKS/Jupiter_web.webp", alt: "Jupiter, a glass portrait" }],
+      images: [{ url: "/media/archive/WORKS/Jupiter_web.webp?v=20261222", alt: "Jupiter, a glass portrait" }],
     },
   };
 }
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [session, settings, announcement] = await Promise.all([
-    getSession(),
+  const [settings, announcement] = await Promise.all([
     getSettings(),
     getCachedAnnouncement().catch(() => null),
   ]);
-  const user = session
-    ? {
-        id: session.id,
-        email: session.email,
-        name: session.name,
-        role: session.role,
-        phone: session.phone,
-        avatarUrl: session.avatarUrl,
-        emailVerified: session.emailVerified,
-      }
-    : null;
   return (
-    <Providers user={user}>
+    <Providers user={null}>
       <ResponsiveProvider>
         <LoadingGateProvider>
           <AnnouncementBar initial={announcement} />
@@ -58,7 +47,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           </main>
           <Footer brand={settings.brand} contact={settings.contact} social={settings.social} blurb={settings.homepage.footerText} />
           <Modals />
-          <UserLiveSync enabled={Boolean(user)} />
+          <UserLiveSync />
           <UserVisitTracker enabled />
         </LoadingGateProvider>
       </ResponsiveProvider>

@@ -1,6 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { invalidateCatalogCaches, invalidateSettingsCaches } from "@/lib/cache";
 import { OfflineError, isDbConnectionError, toOfflineError } from "@/lib/db-errors";
 
 export const ADMIN_NOTICE_COOKIE = "sb_admin_notice";
@@ -40,8 +41,15 @@ export async function finishAdminMutation(options: {
   layout?: boolean;
   redirectTo?: string;
 }) {
-  for (const path of options.paths || []) {
+  const paths = options.paths || [];
+  for (const path of paths) {
     revalidatePath(path);
+  }
+  if (paths.some((path) => path === "/" || path.startsWith("/works") || path.startsWith("/collections"))) {
+    invalidateCatalogCaches();
+  }
+  if (paths.includes("/") || paths.some((path) => path.startsWith("/admin/content"))) {
+    invalidateSettingsCaches();
   }
   if (options.layout) {
     revalidatePath("/admin", "layout");

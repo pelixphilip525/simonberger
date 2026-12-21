@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { prisma } from "@/lib/db";
+import { cached, invalidateSettingsCaches } from "@/lib/cache";
 
 export type BrandSettings = {
   monogram: string;
@@ -85,9 +86,6 @@ function merge<T>(base: T, value: unknown): T {
   return { ...(base as object), ...(value as object) } as T;
 }
 
-let cachedSettings: { value: Settings; expiresAt: number } | null = null;
-const SETTINGS_TTL_MS = 60_000;
-
 async function fetchSettingsRows() {
   try {
     return await prisma.siteSetting.findMany();
@@ -97,15 +95,11 @@ async function fetchSettingsRows() {
   }
 }
 
-export const getSettings = cache(async (): Promise<Settings> => {
-  if (cachedSettings && cachedSettings.expiresAt > Date.now()) {
-    return cachedSettings.value;
-  }
-
+async function loadSettings(): Promise<Settings> {
   try {
     const rows = await fetchSettingsRows();
     const map = new Map(rows.map((row) => [row.key, row.value]));
-    const value: Settings = {
+    return {
       brand: merge(defaultSettings.brand, map.get("brand")),
       contact: merge(defaultSettings.contact, map.get("contact")),
       social: merge(defaultSettings.social, map.get("social")),
@@ -114,12 +108,14 @@ export const getSettings = cache(async (): Promise<Settings> => {
       policies: merge(defaultSettings.policies, map.get("policies")),
       commissions: merge(defaultSettings.commissions, map.get("commissions")),
     };
-    cachedSettings = { value, expiresAt: Date.now() + SETTINGS_TTL_MS };
-    return value;
   } catch {
     console.warn("SiteSetting query timed out; using cached/default settings.");
-    return cachedSettings?.value ?? defaultSettings;
+    return defaultSettings;
   }
+}
+
+export const getSettings = cache(async (): Promise<Settings> => {
+  return cached("settings:all", 60_000, loadSettings);
 });
 
 export async function saveSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
@@ -128,5 +124,5 @@ export async function saveSetting<K extends keyof Settings>(key: K, value: Setti
     create: { key, value },
     update: { value },
   });
-  cachedSettings = null;
+  invalidateSettingsCaches();
 }

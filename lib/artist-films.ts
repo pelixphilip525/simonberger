@@ -22,8 +22,7 @@ export function getHomeArtistFilms(): ArtistFilm[] {
       title: "Beauty in Destruction — Live Demonstration",
       description:
         "Filmed during Simon Berger’s Beauty in Destruction solo exhibition at West Chelsea Contemporary in Austin, this demonstration follows the artist as he strikes tempered laminated glass with a hammer. Each controlled impact builds light, shadow and contour until a portrait emerges from the fractures — destruction becoming the instrument of creation before a live audience.",
-      // Hosted on GitHub Releases (file exceeds GitHub's 100MB git limit). No WebM twin published yet.
-      src: "https://github.com/pelixphilip525/simonberger/releases/download/v1.0.0/film-live-creation.mp4",
+      src: "/videos/film-live-creation.20261222.mp4",
       poster: "/videos/film-01-poster.webp",
       posterAlt: "Simon Berger hammering laminated glass during the Beauty in Destruction live demonstration",
       posterPosition: "center 38%",

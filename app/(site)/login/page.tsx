@@ -1,4 +1,5 @@
 import { AuthForms } from "@/components/auth-forms";
+import { mediaSizes, mediaSrcSet, mediaUrl } from "@/lib/media-url";
 
 export const metadata = { title: "Sign in" };
 
@@ -22,7 +23,9 @@ export default async function LoginPage({
       <div className="auth-modal-panel auth-modal-panel--standalone">
         <div className="auth-modal-brand">
           <img
-            src="/media/archive/logo/logo.png"
+            src={mediaUrl("archive/logo/logo.png")}
+            srcSet={mediaSrcSet(mediaUrl("archive/logo/logo.png"))}
+            sizes={mediaSizes("logo")}
             alt="Simon Berger Glass Art"
             className="auth-modal-logo"
             width={240}

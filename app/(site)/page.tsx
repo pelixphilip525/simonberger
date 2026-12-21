@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cached } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
-import { cardListInclude, toCard } from "@/lib/catalog";
+import { cardListInclude, catalogJoin, toCard } from "@/lib/catalog";
 import { withCataloguePricing } from "@/lib/catalog-pricing";
 import { aboutImages, getArchive } from "@/lib/archive";
 import { mediaUrl } from "@/lib/files";
@@ -16,9 +16,9 @@ import { Icon } from "@/components/icons";
 import { ProgressiveImage } from "@/components/progressive-image";
 import { AcquisitionBenefitsSection } from "@/components/acquisition-benefits-section";
 import { HomeAdModal } from "@/components/home-ad-modal";
-import { getSession } from "@/lib/auth";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
+export const preferredRegion = "sin1";
 
 const trust = [
   ["award", "Original Artworks", "Authentic works from the studio archive."],
@@ -78,6 +78,7 @@ function getHomeCatalog() {
       prisma.product.findMany({
         where: { published: true, slug: { in: [...HOME_WORK_SLUGS] }, availability: { not: "ARCHIVED" } },
         include: cardListInclude,
+        ...catalogJoin,
       }),
       prisma.collection.findMany({
         where: { published: true },
@@ -102,12 +103,8 @@ function getHomeCatalog() {
 }
 
 export default async function HomePage() {
-  const [settings, { featured, collections }, session] = await Promise.all([
-    getSettings(),
-    getHomeCatalog(),
-    getSession(),
-  ]);
-  const featuredCards = await withCataloguePricing(featured.map(toCard), session?.id ?? null);
+  const [settings, { featured, collections }] = await Promise.all([getSettings(), getHomeCatalog()]);
+  const featuredCards = await withCataloguePricing(featured.map(toCard), null);
   const archive = getArchive();
   const exhibitions = archive.filter((entry) => entry.kind === "exhibition" && entry.slug !== "exhibition-photographs").slice(0, 3);
   const installationImages = archive
@@ -139,12 +136,12 @@ export default async function HomePage() {
   const asideCaption = "Glass Portrait · Jupiter";
   // Static public files — App Router /media streams drop Content-Length and break mobile video/poster
   const wall = "/videos/hero-poster.webp";
-  const heroVideo = { webm: "/videos/hero.webm", mp4: "/videos/hero.mp4" };
+  const heroVideo = { webm: "/videos/hero.20261222.webm", mp4: "/videos/hero.20261222.mp4" };
 
   return (
     <div className="home-page">
       <link rel="preload" as="image" href="/videos/hero-poster.webp" />
-      <HomeAdModal signedIn={Boolean(session)} />
+      <HomeAdModal />
       <HeroSlider image={{ src: wall, alt: "A framed glass portrait hanging on a sunlit wall" }} video={heroVideo}>
         <h1 className="whitespace-pre-line font-serif text-[clamp(2.85rem,4.8vw,4.85rem)] font-medium leading-[0.94] text-white">
           {settings.homepage.heroTitle}

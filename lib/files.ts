@@ -2,6 +2,9 @@ import { createReadStream } from "fs";
 import { access, open, readFile, stat } from "fs/promises";
 import path from "path";
 import { Readable } from "stream";
+import { MEDIA_ASSET_VERSION, mediaSizes, mediaSrcSet, mediaUrl } from "@/lib/media-url";
+
+export { MEDIA_ASSET_VERSION, mediaSizes, mediaSrcSet, mediaUrl };
 
 const ROOTS = {
   archive: path.join(process.cwd(), "images"),
@@ -92,13 +95,6 @@ export function safeFile(bucket: Bucket, parts: string[]) {
   return target;
 }
 
-/** Public media URLs always prefer .webp for catalogue/archive image keys. */
-export function mediaUrl(storageKey: string) {
-  const optimized = storageKey.replace(/\.(jpe?g|png)$/i, ".webp");
-  const parts = optimized.split("/").filter(Boolean).map((part) => encodeURIComponent(part));
-  return `/media/${parts.join("/")}`;
-}
-
 async function readSlice(file: string, start: number, end: number) {
   const length = end - start + 1;
   const handle = await open(file, "r");
@@ -121,11 +117,34 @@ function mediaHeaders(type: string, cache: string, extra: Record<string, string>
   };
 }
 
-export async function streamFile(bucket: Bucket, parts: string[], cache: string, rangeHeader?: string | null) {
+function variantPath(file: string, width?: number) {
+  if (!width || ![480, 960, 1440].includes(width)) return file;
+  const ext = path.extname(file);
+  if (!ext) return file;
+  return `${file.slice(0, -ext.length)}-w${width}${ext}`;
+}
+
+export async function streamFile(
+  bucket: Bucket,
+  parts: string[],
+  cache: string,
+  rangeHeader?: string | null,
+  width?: number,
+) {
   const requested = safeFile(bucket, parts);
   if (!requested) return null;
   try {
-    const file = await resolveOptimizedImagePath(requested);
+    const optimized = await resolveOptimizedImagePath(requested);
+    let file = optimized;
+    const variant = variantPath(optimized, width);
+    if (variant !== optimized) {
+      try {
+        await access(variant);
+        file = variant;
+      } catch {
+        file = optimized;
+      }
+    }
     const info = await stat(file);
     if (!info.isFile()) return null;
     const type = MIME[path.extname(file).toLowerCase()] || "application/octet-stream";

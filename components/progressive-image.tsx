@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
+import { mediaSizes, mediaSrcSet } from "@/lib/media-url";
 
 type ProgressiveImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "onLoad"> & {
   /** Soft placeholder tone behind the image while it loads. */
@@ -20,6 +21,8 @@ export function ProgressiveImage({
   decoding = "async",
   src,
   alt,
+  sizes,
+  srcSet,
   ...rest
 }: ProgressiveImageProps) {
   const ref = useRef<HTMLImageElement>(null);
@@ -41,6 +44,8 @@ export function ProgressiveImage({
       {...rest}
       ref={ref}
       src={src}
+      srcSet={srcSet ?? mediaSrcSet(typeof src === "string" ? src : undefined)}
+      sizes={sizes ?? (srcSet || mediaSrcSet(typeof src === "string" ? src : undefined) ? mediaSizes("card") : undefined)}
       alt={alt ?? ""}
       loading={loading}
       decoding={decoding}

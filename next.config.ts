@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   experimental: {
+    staticGenerationMaxConcurrency: 2,
     staleTimes: {
       dynamic: 30,
       static: 180,

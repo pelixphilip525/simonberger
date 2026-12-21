@@ -13,6 +13,9 @@ export const cardListInclude = {
   images: { orderBy: { sortOrder: "asc" as const }, take: 1 },
 };
 
+/** One SQL round-trip for product + category + images. */
+export const catalogJoin = { relationLoadStrategy: "join" as const };
+
 export type Card = {
   id: string;
   slug: string;
@@ -98,6 +101,7 @@ export async function searchProducts(query: string, take = 8) {
     include: cardListInclude,
     take,
     orderBy: [{ featured: "desc" }, { title: "asc" }],
+    ...catalogJoin,
   });
   return rows.map(toCard);
 }

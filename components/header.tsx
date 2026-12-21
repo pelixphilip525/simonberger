@@ -37,7 +37,7 @@ const COMPACT_HEADER_MAX = 500;
 export function Header({ brand }: { brand: BrandSettings }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, cartCount, wishes, open } = useUi();
+  const { user, sessionReady, cartCount, wishes, open } = useUi();
   const wishCount = wishes.length;
   const { width: w } = useResponsive();
   const [menu, setMenu] = useState(false);
@@ -110,12 +110,12 @@ export function Header({ brand }: { brand: BrandSettings }) {
   const compact = w < COMPACT_HEADER_MAX;
   const showSearch = (w >= ICON_MIN_WIDTH && w < DESKTOP_MIN) || w >= 880;
   const showAccount = iconsVisible;
-  const showWishlist = Boolean(user) && ((w >= 500 && w < DESKTOP_MIN) || w >= 960);
-  const showBag = Boolean(user) && !compact;
+  const showWishlist = Boolean(sessionReady && user) && ((w >= 500 && w < DESKTOP_MIN) || w >= 960);
+  const showBag = Boolean(sessionReady && user) && !compact;
   const showMenu = w < DESKTOP_MIN;
 
   const overlay = home && !solid && !menu;
-  const accountHref = user ? (user.role === "ADMIN" ? "/admin" : "/account") : null;
+  const accountHref = sessionReady && user ? (user.role === "ADMIN" ? "/admin" : "/account") : null;
   const hoverIcon = overlay ? "hover:text-white/80" : "hover:text-teal";
 
   const drawer =

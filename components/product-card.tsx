@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Icon } from "@/components/icons";
 import { ProgressiveImage } from "@/components/progressive-image";
 import { useUi } from "@/components/providers";
 import { cn, formatUsd } from "@/lib/utils";
 import type { Card } from "@/lib/catalog";
+import { api } from "@/lib/client";
+import { mediaSizes } from "@/lib/media-url";
 
 export function ProductCard({
   product,
@@ -132,7 +134,7 @@ export function ProductCard({
       <div className="artwork-card__media">
         <Link href={workHref} prefetch={false} onMouseEnter={prefetchWork} onFocus={prefetchWork} className="artwork-card__media-link">
           {product.image ? (
-            <ProgressiveImage src={product.image} alt={product.imageAlt} />
+            <ProgressiveImage src={product.image} alt={product.imageAlt} sizes={mediaSizes("card")} />
           ) : (
             <span className="text-sm text-[var(--gallery-muted,#62645F)]">Photograph to follow</span>
           )}
@@ -417,7 +419,31 @@ export function ProductGrid({
   actionMode?: "menu" | "wishlist";
   gridClassName?: string;
 }) {
-  if (!products.length) {
+  const ui = useUi();
+  const [priced, setPriced] = useState(products);
+  const ids = useMemo(() => products.map((product) => product.id).join(","), [products]);
+
+  useEffect(() => {
+    setPriced(products);
+  }, [products]);
+
+  useEffect(() => {
+    if (!ui.sessionReady || !ui.user || !products.length) return;
+    let cancelled = false;
+    api<{ products: Card[] }>("/api/catalog/prices", {
+      method: "POST",
+      body: JSON.stringify({ ids: products.map((product) => product.id) }),
+    })
+      .then((data) => {
+        if (!cancelled && Array.isArray(data.products)) setPriced(data.products);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [ui.sessionReady, ui.user, ids, products]);
+
+  if (!priced.length) {
     return (
       <p className="rounded-lg border border-[#E5E0DA] bg-[#FAF7F3] px-6 py-16 text-center text-[#62645F]">
         No works match these filters.
@@ -427,7 +453,7 @@ export function ProductGrid({
   return (
     <div className="artwork-gallery">
       <div className={cn("artwork-grid", gridClassName)}>
-        {products.map((product) => (
+        {priced.map((product) => (
           <ProductCard key={product.id} product={product} actionMode={actionMode} />
         ))}
       </div>

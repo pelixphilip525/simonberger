@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { invalidateCatalogCaches } from "@/lib/cache";
 import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
         },
       });
 
+      invalidateCatalogCaches();
       revalidatePath("/");
       revalidatePath("/works");
       revalidatePath("/collections");
@@ -251,6 +253,7 @@ export async function POST(request: Request) {
         },
       });
 
+      invalidateCatalogCaches();
       revalidatePath("/");
       revalidatePath("/works");
       revalidatePath("/collections");

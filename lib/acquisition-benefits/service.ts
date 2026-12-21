@@ -207,11 +207,13 @@ export async function getCachedAnnouncement(_now = new Date()): Promise<PublicAn
 }
 
 export async function getHomepageBenefitCards() {
-  const promos = await prisma.promotion.findMany({
-    where: { status: "ACTIVE", showHomepage: true },
-    orderBy: [{ priority: "desc" }, { name: "asc" }],
-    take: 8,
-  });
+  const promos = await cached("promo:homepage-cards", 20_000, () =>
+    prisma.promotion.findMany({
+      where: { status: "ACTIVE", showHomepage: true },
+      orderBy: [{ priority: "desc" }, { name: "asc" }],
+      take: 8,
+    }),
+  );
   // Also surface SCHEDULED that are already in window via effective check in engine;
   // for homepage, only ACTIVE status as stored — admins publish to ACTIVE.
   return promos.map((p) => ({

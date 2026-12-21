@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { useUi } from "@/components/providers";
 import { updateProfile } from "@/app/(site)/account/actions";
@@ -21,7 +20,6 @@ export function AccountProfileForms({
   initialBirthDay?: number | null;
 }) {
   const ui = useUi();
-  const router = useRouter();
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState(initialPhone);
   const [birthMonth, setBirthMonth] = useState(initialBirthMonth ? String(initialBirthMonth) : "");
@@ -48,7 +46,7 @@ export function AccountProfileForms({
       const result = await updateProfile(data);
       if (result.ok) {
         ui.setNotice("Personal details saved.", "normal");
-        router.refresh();
+        if (ui.user) ui.setUser({ ...ui.user, name, phone: phone || null });
       } else {
         setProfileError(result.error || "Could not update personal details.");
       }

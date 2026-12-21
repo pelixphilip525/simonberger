@@ -6,7 +6,8 @@ import { getArchive } from "@/lib/archive";
 import { PageHero } from "@/components/ui";
 import { ProgressiveImage } from "@/components/progressive-image";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
+export const preferredRegion = "sin1";
 export const metadata = { title: "Collections" };
 
 function getPublishedCollections() {

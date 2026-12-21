@@ -2,28 +2,42 @@ import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { cardInclude, cardListInclude, toCard } from "@/lib/catalog";
+import { cardInclude, cardListInclude, catalogJoin, toCard } from "@/lib/catalog";
 import { withCataloguePricing } from "@/lib/catalog-pricing";
-import { getSession } from "@/lib/auth";
 import { mediaUrl } from "@/lib/files";
 import { formatDimensions, formatUsd, hasListedPrice, isPurchasable } from "@/lib/utils";
-import { releaseExpiredReservations } from "@/lib/checkout";
 import { Gallery } from "@/components/gallery";
 import { Icon } from "@/components/icons";
 import { ProductGrid } from "@/components/product-card";
 import { PurchaseActions } from "@/components/purchase-actions";
+import { WorkPrice } from "@/components/work-price";
 import { ArtworkConsultation } from "@/components/artwork-consultation";
 import { buyerFeedbackFor } from "@/lib/buyer-feedback";
 import type { Metadata } from "next";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
+export const preferredRegion = "sin1";
 
 const getPublishedWork = cache(async (slug: string) =>
   prisma.product.findFirst({
     where: { slug, published: true },
     include: { ...cardInclude, category: true },
+    ...catalogJoin,
   }),
 );
+
+export async function generateStaticParams() {
+  try {
+    const rows = await prisma.product.findMany({
+      where: { published: true },
+      select: { slug: true },
+    });
+    return rows.map((row) => ({ slug: row.slug }));
+  } catch {
+    // Pooler drops should not fail the production build; pages still render on demand.
+    return [];
+  }
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -60,23 +74,17 @@ function formatAvailability(availability: string) {
 
 export default async function WorkPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  await releaseExpiredReservations();
   const product = await getPublishedWork(slug);
   if (!product) notFound();
 
-  const [related, session] = await Promise.all([
-    prisma.product.findMany({
-      where: { published: true, categoryId: product.categoryId, NOT: { id: product.id } },
-      include: cardListInclude,
-      take: 4,
-    }),
-    getSession(),
-  ]);
+  const related = await prisma.product.findMany({
+    where: { published: true, categoryId: product.categoryId, NOT: { id: product.id } },
+    include: cardListInclude,
+    take: 4,
+    ...catalogJoin,
+  });
 
-  const priced = await withCataloguePricing(
-    [toCard(product), ...related.map(toCard)],
-    session?.id ?? null,
-  );
+  const priced = await withCataloguePricing([toCard(product), ...related.map(toCard)], null);
   const card = priced[0];
   if (!card) notFound();
   const relatedCards = priced.slice(1);
@@ -181,7 +189,7 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
 
           <hr className="work-detail__divider" />
 
-          <p className="work-detail__price">{priceText}</p>
+          <WorkPrice slug={product.slug} initialText={priceText} sold={sold} />
           <p className="work-detail__desc">{product.description}</p>
 
           {feedback ? (

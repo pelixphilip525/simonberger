@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useUi } from "@/components/providers";
 import { formatUsd, statusLabel } from "@/lib/utils";
 
 const POLL_MS = 15000;
@@ -71,8 +72,10 @@ function callStatusText(status: string) {
  * Changes the collector makes themselves (drafts, submissions, bookings, cancellations,
  * and their own payments) are intentionally not announced.
  */
-export function UserLiveSync({ enabled }: { enabled: boolean }) {
+export function UserLiveSync({ enabled }: { enabled?: boolean }) {
   const router = useRouter();
+  const { user, sessionReady } = useUi();
+  const active = enabled ?? Boolean(sessionReady && user);
   const baseline = useRef<UserActivityPayload | null>(null);
   const busy = useRef(false);
   const paused = useRef(false);
@@ -102,7 +105,7 @@ export function UserLiveSync({ enabled }: { enabled: boolean }) {
   }
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!active) return;
     let cancelled = false;
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
     const activeTimers = timers.current;
@@ -215,7 +218,9 @@ export function UserLiveSync({ enabled }: { enabled: boolean }) {
 
         if (updates.length > 0) {
           pushNotices(updates);
-          router.refresh();
+          if (window.location.pathname.startsWith("/account") || window.location.pathname.startsWith("/checkout")) {
+            router.refresh();
+          }
         }
       } catch {
         /* Network blip — retry on next interval. */
@@ -245,7 +250,7 @@ export function UserLiveSync({ enabled }: { enabled: boolean }) {
       document.removeEventListener("visibilitychange", onFocusOrVisible);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, router]);
+  }, [active, router]);
 
   if (notices.length === 0) return null;
 

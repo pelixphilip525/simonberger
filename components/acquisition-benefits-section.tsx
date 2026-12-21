@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { prisma } from "@/lib/db";
+import { cached } from "@/lib/cache";
 import { effectivePromotionStatus } from "@/lib/acquisition-benefits";
 
 const TYPE_ICON: Record<string, string> = {
@@ -22,10 +23,12 @@ const TYPE_ICON: Record<string, string> = {
 
 export async function AcquisitionBenefitsSection() {
   const now = new Date();
-  const promos = await prisma.promotion.findMany({
-    where: { showHomepage: true, status: { in: ["ACTIVE", "SCHEDULED"] } },
-    orderBy: [{ priority: "desc" }, { name: "asc" }],
-  });
+  const promos = await cached("promo:home-section", 20_000, () =>
+    prisma.promotion.findMany({
+      where: { showHomepage: true, status: { in: ["ACTIVE", "SCHEDULED"] } },
+      orderBy: [{ priority: "desc" }, { name: "asc" }],
+    }),
+  );
   const cards = promos
     .filter((p) => effectivePromotionStatus(p.status, now, p.startAt, p.endAt) === "ACTIVE")
     .slice(0, 4);

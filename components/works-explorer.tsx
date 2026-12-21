@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { Card } from "@/lib/catalog";
 import { ProductGrid } from "@/components/product-card";
-import { ProductGridSkeleton } from "@/components/product-grid-skeleton";
 import { PageHero } from "@/components/ui";
 import { WorksToolbar } from "@/components/works-toolbar";
 import { cn } from "@/lib/utils";
@@ -36,6 +35,10 @@ function buildHref(base: string, query: URLSearchParams, page?: number) {
   return qs ? `${base}?${qs}` : base;
 }
 
+function cacheKey(base: string, collectionSlug: string | undefined, query: string) {
+  return `${base}|${collectionSlug || ""}|${query}`;
+}
+
 export function WorksExplorer({
   base = "/works",
   collectionSlug,
@@ -61,57 +64,96 @@ export function WorksExplorer({
   const [pending, setPending] = useState(false);
   const [, startTransition] = useTransition();
   const requestId = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const cacheRef = useRef(new Map<string, WorksResponse>());
   const skipFirst = useRef(true);
 
   const params = useMemo(() => new URLSearchParams(query), [query]);
 
+  const apply = useCallback((data: WorksResponse, nextQuery: string) => {
+    startTransition(() => {
+      setProducts(data.products);
+      setTotal(data.total);
+      setPages(data.pages);
+      setPage(data.page);
+      setTitle(data.title);
+      setText(data.text);
+      setQuery(nextQuery);
+    });
+  }, []);
+
   const load = useCallback(
     async (nextQuery: string, opts?: { replaceUrl?: boolean; href?: string }) => {
       const id = ++requestId.current;
-      setPending(true);
+      const key = cacheKey(base, collectionSlug, nextQuery);
+      const cached = cacheRef.current.get(key);
+      if (cached) {
+        apply(cached, nextQuery);
+        setPending(false);
+        if (opts?.replaceUrl !== false) {
+          const href = opts?.href ?? buildHref(base, new URLSearchParams(nextQuery), cached.page);
+          window.history.replaceState(window.history.state, "", href);
+        }
+      } else {
+        setPending(true);
+      }
+
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       try {
         const search = new URLSearchParams(nextQuery);
         if (collectionSlug) search.set("collection", collectionSlug);
         const response = await fetch(`/api/works?${search.toString()}`, {
-          cache: "no-store",
           credentials: "same-origin",
+          signal: controller.signal,
         });
         if (!response.ok) throw new Error("Could not load works.");
         const data = (await response.json()) as WorksResponse;
         if (id !== requestId.current) return;
-        startTransition(() => {
-          setProducts(data.products);
-          setTotal(data.total);
-          setPages(data.pages);
-          setPage(data.page);
-          setTitle(data.title);
-          setText(data.text);
-          setQuery(nextQuery);
-        });
+        cacheRef.current.set(key, data);
+        apply(data, nextQuery);
         if (opts?.replaceUrl !== false) {
           const href = opts?.href ?? buildHref(base, new URLSearchParams(nextQuery), data.page);
           window.history.replaceState(window.history.state, "", href);
         }
-      } catch {
+      } catch (error) {
+        if (controller.signal.aborted) {
+          if (id === requestId.current) setPending(false);
+          return;
+        }
         if (id === requestId.current) setPending(false);
         return;
       }
       if (id === requestId.current) setPending(false);
     },
-    [base, collectionSlug],
+    [apply, base, collectionSlug],
   );
 
-  // Soft-load when the browser back/forward buttons change the query string.
+  useEffect(() => {
+    cacheRef.current.set(cacheKey(base, collectionSlug, initial.query), {
+      products: initial.products,
+      total: initial.total,
+      pages: initial.pages,
+      page: initial.page,
+      title: initial.title,
+      text: initial.text,
+    });
+  }, [base, collectionSlug, initial]);
+
   useEffect(() => {
     function onPopState() {
       const qs = window.location.search.replace(/^\?/, "");
       void load(qs, { replaceUrl: false });
     }
     window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      abortRef.current?.abort();
+    };
   }, [load]);
 
-  // Sync if the server remounts with fresh initial props (rare).
   useEffect(() => {
     if (skipFirst.current) {
       skipFirst.current = false;
@@ -143,7 +185,7 @@ export function WorksExplorer({
 
   const goToPage = useCallback(
     (nextPage: number) => {
-      if (nextPage === page || pending) return;
+      if (nextPage === page) return;
       const next = new URLSearchParams(query);
       if (nextPage > 1) next.set("page", String(nextPage));
       else next.delete("page");
@@ -153,7 +195,7 @@ export function WorksExplorer({
       void load(qs, { replaceUrl: false, href });
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
-    [base, load, page, pending, query],
+    [base, load, page, query],
   );
 
   return (
@@ -167,8 +209,8 @@ export function WorksExplorer({
         softNavigate={onSoftNavigate}
         queryString={query}
       />
-      <div className={cn("works-explorer__grid", pending && "is-pending")}>
-        {pending ? <ProductGridSkeleton count={Math.min(8, Math.max(4, products.length || 8))} /> : <ProductGrid products={products} />}
+      <div className={cn("works-explorer__grid", pending && "is-pending")} aria-busy={pending || undefined}>
+        <ProductGrid products={products} />
       </div>
       {pages > 1 && (
         <nav className="works-pagination" aria-label="Pagination">

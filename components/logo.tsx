@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { mediaSizes, mediaSrcSet, mediaUrl } from "@/lib/media-url";
 
 export function Logo({
   name,
@@ -22,7 +23,9 @@ export function Logo({
       )}
     >
       <img
-        src="/media/archive/logo/logo.png"
+        src={mediaUrl("archive/logo/logo.png")}
+        srcSet={mediaSrcSet(mediaUrl("archive/logo/logo.png"))}
+        sizes={mediaSizes("logo")}
         alt={compact ? "" : `${name} ${studio}`}
         className={cn("h-full w-auto max-w-full object-contain object-left", variant === "light" && "brightness-0 invert")}
         width={400}

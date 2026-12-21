@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { ContactForm } from "@/components/contact-form";
 
-export const dynamic = "force-dynamic";
+export const preferredRegion = "sin1";
 export const metadata = {
   title: "Contact",
   description: "Connect with Simon Berger Studio for artwork acquisitions, bespoke commissions, exhibitions, or general inquiries.",

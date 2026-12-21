@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { searchProducts } from "@/lib/catalog";
 import { withCataloguePricing } from "@/lib/catalog-pricing";
-import { getSession } from "@/lib/auth";
 import { getArchive } from "@/lib/archive";
 import { ProductGrid } from "@/components/product-card";
 import { PageHero } from "@/components/ui";
@@ -11,9 +10,8 @@ export const metadata = { title: "Search" };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
-  const session = await getSession();
   const found = q.trim().length >= 2 ? await searchProducts(q, 24) : [];
-  const products = await withCataloguePricing(found, session?.id ?? null);
+  const products = await withCataloguePricing(found, null);
   const archive = q.trim().length < 2 ? [] : getArchive().filter((entry) => `${entry.title} ${entry.credit || ""}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <div className="mx-auto max-w-page px-page-x py-12">

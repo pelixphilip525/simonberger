@@ -1,16 +1,15 @@
 import { Suspense } from "react";
 import { cached } from "@/lib/cache";
 import { prisma } from "@/lib/db";
-import { releaseExpiredReservations } from "@/lib/checkout";
-import { cardListInclude, toCard } from "@/lib/catalog";
+import { cardListInclude, catalogJoin, toCard } from "@/lib/catalog";
 import { withCataloguePricing } from "@/lib/catalog-pricing";
-import { getSession } from "@/lib/auth";
 import { buildWorksOrder, buildWorksWhere, oneParam } from "@/lib/works-query";
 import { PageHero } from "@/components/ui";
 import { WorksExplorer } from "@/components/works-explorer";
 import { ProductGridSkeleton } from "@/components/product-grid-skeleton";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
+export const preferredRegion = "sin1";
 
 export const metadata = { title: "Works" };
 
@@ -24,7 +23,7 @@ function getWorksCatalog(params: Record<string, string | string[] | undefined>, 
     const orderBy = buildWorksOrder(oneParam(params.sort));
     const [total, rows, categories] = await Promise.all([
       prisma.product.count({ where }),
-      prisma.product.findMany({ where, include: cardListInclude, orderBy, skip: (page - 1) * 12, take: 12 }),
+      prisma.product.findMany({ where, include: cardListInclude, orderBy, skip: (page - 1) * 12, take: 12, ...catalogJoin }),
       prisma.category.findMany({
         orderBy: { sortOrder: "asc" },
         select: { slug: true, name: true, description: true },
@@ -47,19 +46,15 @@ async function WorksBody({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await releaseExpiredReservations();
   const params = await searchParams;
   const page = Math.max(1, Number(oneParam(params.page) || 1));
-  const [{ total, rows, categories }, session] = await Promise.all([
-    getWorksCatalog(params, page),
-    getSession(),
-  ]);
+  const { total, rows, categories } = await getWorksCatalog(params, page);
   const pages = Math.max(1, Math.ceil(total / 12));
   const categorySlug = oneParam(params.category);
   const activeCategory = categories.find((item) => item.slug === categorySlug);
   const title = activeCategory?.name || "Works";
   const text = activeCategory?.description || defaultIntro;
-  const products = await withCataloguePricing(rows.map(toCard), session?.id ?? null);
+  const products = await withCataloguePricing(rows.map(toCard), null);
 
   return (
     <WorksExplorer
