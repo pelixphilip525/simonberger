@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { saveWallet } from "@/app/admin/actions";
 import { EmptyState, PageHeader, Panel, Pill, btnPrimary, btnRow, btnSecondary } from "@/components/admin/ui";
 import { WalletFields } from "@/components/admin/wallet-fields";
+import { CopyAddressButton } from "@/components/admin/copy-address-button";
 import { CryptoIcon } from "@/components/crypto-icon";
 import { findCryptoOptionForWallet } from "@/lib/crypto-methods";
 
@@ -65,7 +66,10 @@ export default async function WalletsPage({
                         <p className="text-stone">
                           {wallet.tokenSymbol} on {wallet.networkName}
                         </p>
-                        <p className="break-all font-mono text-xs text-stone">{wallet.address}</p>
+                        <div className="flex items-end gap-2">
+                          <p className="min-w-0 break-all font-mono text-xs text-stone">{wallet.address}</p>
+                          <CopyAddressButton address={wallet.address} />
+                        </div>
                       </div>
                     </div>
                     <Link
